@@ -122,6 +122,11 @@ class O2MSteps:
                                       add_ground_geom = self.add_ground_geom,\
                                       treat_as_normal_path_point = self.treat_as_normal_path_point)
     		
+            # MOTOR: the wraps OpenSim uses in the given poses, so step 1 adds each of them (PathWrap.parse)
+            if self.wrap_poses is not None:
+                from myoconverter.xml import config as xml_config
+                from myoconverter.optimization.utils.UtilsOpensim import wrapsUsed
+                xml_config.WRAPS_USED = wrapsUsed(self.osim_model_file, self.wrap_poses)
             if self.convert: # General model conversion, generate xxxx_cvt1.xml model
                 logger.info("Started step 1 conversion - cvt1.")
                 mjcModel_Cvt1_path = Step1.cvt1_ModelConvert()

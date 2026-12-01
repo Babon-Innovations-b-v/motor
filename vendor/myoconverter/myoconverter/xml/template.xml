@@ -6,7 +6,7 @@
             inertiagrouprange="0 1">
     <lengthrange inttotal="50" useexisting="true"/>
   </compiler>
-  <option collision="predefined"/>
+  <option/>
   <visual>
     <scale framelength="0.5" framewidth="0.01"/>
   </visual>

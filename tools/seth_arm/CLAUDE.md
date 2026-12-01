@@ -20,12 +20,10 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   coordinates at a full turn; MyoConverter fits over the range Seth's recorded trials cover plus 10 degrees, and keeps
   for each muscle only the wrap surfaces OpenSim bends it around in 400 trial poses. The paper's zip is an argument
   (from the bucket); nothing of it enters the repository.
-- **Measured** (2026-12-01, the converted file against OpenSim 4.6's chain model on 60 trial poses, the arm and
-  clavicle at random): 27 of 33 muscles' moment arms within 15 % of OpenSim's at their worst joint, 19 exact. Left:
-  SerratusAnterior_M 50 %, PectoralisMajorThorax_M 30 %, Subscapularis_M and _S, Infraspinatus_S and _I 21 to 30 % (2.5
-  to 7.7 mm). With their wrap surfaces taken out of both models all six match exactly: the gap is MuJoCo bending them
-  less often than OpenSim (Subscapularis_S never, against always). OpenSim's one-sided wrap surfaces push a path round
-  their allowed side even when its straight line misses them; MuJoCo 3 bends a path only when the line hits. MuJoCo
-  4.0's side site rule does what OpenSim does, but Newton (1.8.0, 2026-11-11) still needs MuJoCo 3.17. A move of MOTOR
-  to MuJoCo 4 changes every side site: rerun and recheck this conversion then. Steps 1 to 3 take 21 minutes on this
-  PC's 24 cores.
+- **Measured** (2026-12-01, MuJoCo 4.0.1, the converted file against OpenSim 4.6's chain model on 60 trial poses, the
+  arm and clavicle at random): 29 of 33 muscles' moment arms within 15 % of OpenSim's at their worst joint, 22 exact.
+  Left: Subscapularis_M 30 %, Infraspinatus_I 26 %, Infraspinatus_S 21 %, SerratusAnterior_M 19 % (2.4 to 4.4 mm).
+  The three cuff muscles bend round two wrap surfaces on one stretch in OpenSim (a cylinder and the humeral head's);
+  MuJoCo 4.0 holds one wrap surface between two points, so one is left out. MuJoCo 4.0's side sites (a tendon goes
+  round the side its side site shows, even when its straight line misses) do what OpenSim's one-sided surfaces do.
+  Steps 1 to 3 take about 21 minutes on this PC's 24 cores.

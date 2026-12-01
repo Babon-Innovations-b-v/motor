@@ -88,6 +88,12 @@ vendor/myoconverter/
     optimization/utils/UtilsLengthOpt.py
                                   an ellipsoid's cylinder stand-in also fitted for its tilt, within 50 % of its size
                                   and place, over up to 100 search rounds
+    xml/template.xml, optimization/utils/UtilsMujoco.py (denseMoments, eq_active0)
+                                  MuJoCo 4 (MOTOR's own, so the fit runs under the rules MOTOR runs): no collision
+                                  option, the actuators' sparse moment arms read dense, eq_active0
+    xml/config.py, xml/path_wraps/PathWrap.py, conversion_steps/O2MSteps.py
+                                  step 1 places every wrapping object OpenSim bends a muscle around in the given poses
+                                  (on its nearest segment when none passes near it) and none it never does
     optimization/model_states/OsimMuscleStates.py
                                   the OpenSim moment arms and force maps computed for the muscles side by side, one
                                   process each

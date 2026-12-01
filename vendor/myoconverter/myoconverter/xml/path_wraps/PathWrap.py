@@ -4,11 +4,12 @@
 """
 
 import numpy as np
+from loguru import logger
 
 from myoconverter.xml.parsers import IParser
 from myoconverter.xml import config as cfg
 from myoconverter.xml.utils import calculate_mujoco_position, str2vec
-from myoconverter.xml.path_wraps.utils import add_wrapping_site, maybe_add_wrapping_site
+from myoconverter.xml.path_wraps.utils import add_wrapping_site, maybe_add_wrapping_site, segment_distance_to_wrapping_object
 from myoconverter.xml.wrap_objects.utils import mujoco_wrap_object_name
 
 
@@ -51,6 +52,12 @@ class PathWrap(IParser):
     # Get muscle name
     muscle_name = xml.getparent().getparent().getparent().getparent().attrib['name']
 
+    # MOTOR: with OpenSim's own use known (cfg.WRAPS_USED), a wrapping object OpenSim never bends this muscle around is
+    # not placed at all: a segment holds one wrap in MuJoCo, and an unused one nearer it took the place of the used one
+    # (Seth 2019's upper subscapularis: the humeral head's ball, never used, over its cylinder, always used)
+    if cfg.WRAPS_USED and (muscle_name, osim_wrap_object_name) not in cfg.WRAPS_USED:
+      return False
+
     # Check range
     if xml.find("range") is not None:
       idxs = str2vec(xml.find("range").text)
@@ -78,6 +85,7 @@ class PathWrap(IParser):
     else:
 
       # Go through all segments, add wrapping sites where applicable
+      added = False
       for idx in range(1, len(sites)):
         p, issue_warning = maybe_add_wrapping_site(idx, sites, muscle_name, wrap_object_name,
                                                    wrap_object_pos, wrap_object_radius, wrap_object_body,
@@ -85,5 +93,17 @@ class PathWrap(IParser):
 
         if p is not None:
           params[idx] = p
+          added = True
+
+      # MOTOR: a wrapping object OpenSim bends this muscle around (cfg.WRAPS_USED, OpenSim's own paths in the given
+      # poses) is added even when no segment passes within 1.5 radii of its centre at the zero pose, on the segment
+      # nearest it: Seth 2019's upper subscapularis, bent round its cylinder in every trial pose, got none
+      if not added and (muscle_name, osim_wrap_object_name) in cfg.WRAPS_USED:
+        nearest = min(range(1, len(sites)), key=lambda idx: np.min(segment_distance_to_wrapping_object(
+          sites[idx-1], sites[idx], wrap_object_pos, cfg.M_WORLDBODY)[0]))
+        params[nearest] = add_wrapping_site(nearest, sites, muscle_name, wrap_object_name, wrap_object_pos,
+                                            wrap_object_radius, wrap_object_body, wrap_object_body_pos,
+                                            cfg.M_WORLDBODY)
+        logger.info(f"{muscle_name}: {osim_wrap_object_name} added on segment {nearest}, OpenSim bends it around it")
 
     return issue_warning

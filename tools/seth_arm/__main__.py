@@ -4,9 +4,9 @@ Its ScapulothoracicJoint is written as plain joints first (`_chain`), MyoConvert
 vendor/myoconverter at its commit cadf380, MOTOR's fixes listed in NOTICE) converts that model and fits its muscle
 paths and forces against OpenSim, and its last file gets the AC joint back (`_placed.finished`).
 
-MyoConverter runs in its own Python, not MOTOR's: OpenSim 4.6 and MuJoCo 2.3.7 (its own MuJoCo; OpenSim 4.6's numpy 2
-works with it). From the repository's root:
-    uv run --no-project --python 3.11 --with opensim==4.6 --with mujoco==2.3.7 --with lxml --with loguru \
+MyoConverter runs in its own Python, not MOTOR's: OpenSim 4.6 and MuJoCo 4.0.1, MOTOR's own, so it fits under the rules MOTOR
+runs (#15; MuJoCo 4's side sites). From the repository's root:
+    uv run --no-project --python 3.11 --with opensim==4.6 --with mujoco==4.0.1 --with lxml --with loguru \
         --with scipy --with scikit-learn --with matplotlib --with trimesh --with pyvista --with networkx \
         --with fpdf2 --with seaborn python tools/seth_arm <ThoracoscapularShoulderPaperMaterials.zip> <work folder>
 The zip is the paper's, from simtk.org/projects/thoracoscapular (a SimTK login), fetched by the caller from the

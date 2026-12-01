@@ -104,7 +104,7 @@ def calculateEndPoints_mjc(mjc_model_path, end_points, n_eval):
 def dependencyJointAng(mjc_model, free_jnt_id_array, jnt_ang_array):
     
     couplingJnt = mjc_model.eq_type == 2
-    activeEqu = mjc_model.eq_active == 1
+    activeEqu = mjc_model.eq_active0 == 1  # MOTOR: eq_active0 (MuJoCo 3+ has no model.eq_active)
     
     dependencyJntAngs = []
     dependencyJnts = []
@@ -157,7 +157,7 @@ def lockedJointAng(mjc_model):
     """
 
     # find locked constraints that satisfy all three conditions
-    lockedCons = np.logical_and(np.logical_and(mjc_model.eq_type == 2, mjc_model.eq_active == 1), mjc_model.eq_obj2id == -1)
+    lockedCons = np.logical_and(np.logical_and(mjc_model.eq_type == 2, mjc_model.eq_active0 == 1), mjc_model.eq_obj2id == -1)  # MOTOR: eq_active0 (MuJoCo 3+)
 
     lockedJnts = []
     lockedJntAngs = []
@@ -348,6 +348,16 @@ def updateSiteSide(mjc_model):
 #     return mujoco_py.MjSim(mujocoModel)
 
 
+def denseMoments(mjc_model, mjc_data):
+    '''
+    MOTOR: the actuators' moment arms as a dense (actuators x dofs) table. MuJoCo 3 and later keep actuator_moment
+    sparse (moment_rownnz, moment_rowadr, moment_colind); MyoConverter indexed MuJoCo 2's dense table.
+    '''
+    dense = np.zeros((mjc_model.nu, mjc_model.nv))
+    mujoco.mju_sparse2dense(dense, mjc_data.actuator_moment, mjc_data.moment_rownnz, mjc_data.moment_rowadr,
+                            mjc_data.moment_colind)
+    return dense
+
 def openSimDefaults(mjc_model):
     '''
     MOTOR: the pose a sweep starts from, each joint at its OpenSim coordinate's default value (step 1 writes it as the
@@ -363,7 +373,7 @@ def openSimDefaults(mjc_model):
             qpos[mjc_model.jnt_qposadr[joint]] = mjc_model.jnt_user[joint][0]
     # a joint coupled to another follows its leader's default, as OpenSim's assembly has it
     for eq in range(mjc_model.neq):
-        if int(mjc_model.eq_type[eq]) == int(mujoco.mjtEq.mjEQ_JOINT) and mjc_model.eq_active[eq] \
+        if int(mjc_model.eq_type[eq]) == int(mujoco.mjtEq.mjEQ_JOINT) and mjc_model.eq_active0[eq] \
                 and mjc_model.eq_obj2id[eq] >= 0:
             leader = qpos[mjc_model.jnt_qposadr[mjc_model.eq_obj2id[eq]]]
             qpos[mjc_model.jnt_qposadr[mjc_model.eq_obj1id[eq]]] = np.polynomial.polynomial.polyval(
@@ -390,7 +400,7 @@ def coupledMomentArms(mjc_model, mjc_data, muscle_idx, joints_idx, angles):
     '''
     shares = np.zeros(len(joints_idx))
     for eq in range(mjc_model.neq):
-        if mjc_model.eq_type[eq] != mujoco.mjtEq.mjEQ_JOINT or not mjc_model.eq_active[eq]:
+        if mjc_model.eq_type[eq] != mujoco.mjtEq.mjEQ_JOINT or not mjc_model.eq_active0[eq]:
             continue
         leader = mjc_model.eq_obj2id[eq]
         if leader < 0 or leader not in joints_idx:
@@ -399,7 +409,7 @@ def coupledMomentArms(mjc_model, mjc_data, muscle_idx, joints_idx, angles):
         coefficients = mjc_model.eq_data[eq][:5]
         slope = sum(power * coefficients[power] * angles[place] ** (power - 1) for power in range(1, 5))
         follower_dof = mjc_model.jnt_dofadr[mjc_model.eq_obj1id[eq]]
-        shares[place] += mjc_data.actuator_moment[muscle_idx, follower_dof] * slope
+        shares[place] += denseMoments(mjc_model, mjc_data)[muscle_idx, follower_dof] * slope
     return shares
 
 def computeMomentArmMuscleJoints(mjc_model, muscle, joints, ang_ranges, evalN):
@@ -442,7 +452,7 @@ def computeMomentArmMuscleJoints(mjc_model, muscle, joints, ang_ranges, evalN):
 
         mujoco.mj_step(mjc_model, mjc_data)
             
-        mom_arm_sub = mjc_data.actuator_moment[muscles_idx, joints_idx].copy()
+        mom_arm_sub = denseMoments(mjc_model, mjc_data)[muscles_idx, joints_idx].copy()
         mom_arm_sub += coupledMomentArms(mjc_model, mjc_data, muscles_idx, joints_idx, setAngleDofs)
 
         # if dependencyJnts: 

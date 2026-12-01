@@ -26,6 +26,8 @@ TREAT_AS_NORMAL_PATH_POINT = None
 
 # Variables for parsed OpenSim XML
 OPENSIM = None
+# MOTOR: the (muscle, OpenSim wrapping object) pairs OpenSim bends a muscle around in the given poses; step 1 adds them
+WRAPS_USED = set()
 O_GROUND = None
 O_BODYSET = None
 O_JOINTSET = None
