@@ -36,6 +36,11 @@ Glossary only; how things work lives in [`docs/bible.md`](docs/bible.md). Format
   never copied from a licensed dataset's marker set. _Avoid_: markers, keypoints.
 - **ISB conventions** — the International Society of Biomechanics' joint coordinate systems and angle orders that
   MOTOR's output follows. _Avoid_: standard angles.
+- **wrap surface** — a simple shape (sphere, cylinder, ellipsoid) fixed to a bone that a muscle's path must bend
+  around instead of passing through the bone; it shapes the path's length and moment arms, nothing collides with it.
+  _Avoid_: wrap object, wrapping geom.
+- **moment arm** — how much a muscle's length changes as a joint turns; with its force it sets the muscle's turning
+  effect on that joint. _Avoid_: lever arm.
 
 ## The method
 
