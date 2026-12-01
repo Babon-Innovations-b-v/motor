@@ -13,8 +13,9 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   polynomial couplings, a coupled joint's moment arm, a muscle's joints across two branches. It still reads no
   PointConstraint and writes MuJoCo 2: the AC joint and MuJoCo 3's options are added after it (`_placed.finished`).
   It finds a joint's bodies from frame names `<body>_offset`.
-- **An ellipsoid wrap is a sphere in MuJoCo** (MuJoCo has none): each muscle gets its own copy for step 2 to move and
-  size. The ribcage's (74 x 170 x 70 mm) is the one that matters.
+- **An ellipsoid wrap surface has a stand-in in MuJoCo** (MuJoCo wraps only spheres and cylinders): an elongated one
+  (the ribcage, 74 x 170 x 70 mm; the deltoid's) a cylinder along its long axis, a rounder one a sphere; each muscle
+  gets its own copy, started and fitted with the muscle's points on that bone outside it, for step 2 to move and size.
 - **Fitted over the trials' ranges** (`_trials`, owner, 2026-12-01): Seth leaves the scapula's and clavicle's
   coordinates at a full turn; MyoConverter fits over the range Seth's recorded trials cover plus 10 degrees, and keeps
   for each muscle only the wrap surfaces OpenSim bends it around in 400 trial poses. The paper's zip is an argument
