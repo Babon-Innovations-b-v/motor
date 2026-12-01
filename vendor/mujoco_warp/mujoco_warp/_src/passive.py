@@ -4753,7 +4753,10 @@ def _add_con_dof(
 ) -> int:
   for idx in range(nnz):
     if efm_con_dof_out[cid, idx] == dof:
-      efm_con_val_out[cid, idx] += val
+      # MOTOR: a plain read and write, not +=: a thread owns its contact's row (_eff_contact_build, one thread a
+      # contact), and Warp 1.19's deterministic mode refuses an array both added to (+= is an atomic add) and written
+      # directly, which failed the whole passive module's compile there.
+      efm_con_val_out[cid, idx] = efm_con_val_out[cid, idx] + val
       return nnz
   if nnz >= max_dof:
     wp.printf("Warning: efm_con_max_dof overflow (%d >= %d)\n", nnz, max_dof)

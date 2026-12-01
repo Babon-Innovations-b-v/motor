@@ -34,8 +34,15 @@ class NotConverged(RuntimeError):
 
 
 def weighted_errors(configuration, tasks):
-    """Every task's and constraint's error times its cost, stacked: what of the objective a step can change."""
-    return np.concatenate([task.cost * task.compute_error(configuration) for task in tasks])
+    """Every task's and constraint's error times its cost, stacked: what of the objective a step can change. Each
+    error is computed before its cost is read: mink's EqualityConstraintTask sets its cost to the active equalities'
+    rows there, and before that holds every equality's (a weld switched off, as Newton's MuJoCo 4 models carry, gave
+    6 costs against 0 rows, #15)."""
+    found = []
+    for task in tasks:
+        error = task.compute_error(configuration)
+        found.append(task.cost * error)
+    return np.concatenate(found)
 
 
 def solved(configuration, tasks, limits, constraints, refresh=None, judged_from=None, gain=None):

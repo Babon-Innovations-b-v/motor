@@ -6,13 +6,15 @@ readme = "README.md"
 license = "MIT"
 # The Python of the newton image SCORE runs the sim body in (3.12).
 requires-python = ">=3.12,<3.13"
-# The sim body's pins, exactly as SCORE's newton image and newton_env.sh hold them on 2026-11-08: newton 1.7.0 with
-# mujoco-warp 3.15.0 is the first set that builds deterministic mode. A pin changes here and in those images together.
+# The sim body's pins (#15, the owner, 2026-12-01: MuJoCo 4 now): Newton's development branch on MuJoCo 4.0.1, ahead of
+# Newton 1.9; MuJoCo Warp vendored (vendor/mujoco_warp) for Warp's deterministic mode. Until 2026-12-01: newton 1.7.0,
+# mujoco and mujoco-warp 3.15.0, warp-lang 1.18.0. A pin changes here and in SCORE's newton image and newton_env.sh
+# together.
 dependencies = [
-    "newton==1.7.0",
-    "mujoco==3.15.0",
-    "mujoco-warp==3.15.0",
-    "warp-lang==1.18.0",
+    "newton @ git+https://github.com/newton-physics/newton@4430544f8a334879c1e601f16d57ffceda64bc8b",
+    "mujoco==4.0.1",
+    "mujoco-warp==4.0.1",
+    "warp-lang==1.19.0",
     "usd-core==26.8",
     "newton-usd-schemas==0.5.0",
     "numpy==2.5.3",
@@ -33,3 +35,7 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
+
+# MuJoCo Warp 4.0.1 vendored with MOTOR's fix (vendor/mujoco_warp, NOTICE; #15).
+[tool.uv.sources]
+mujoco-warp = { path = "vendor/mujoco_warp" }

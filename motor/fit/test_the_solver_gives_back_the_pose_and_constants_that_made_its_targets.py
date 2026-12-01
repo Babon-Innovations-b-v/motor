@@ -684,8 +684,9 @@ def a_pose_measured_once_gives_the_same_fit():
         calls[0] += 1
         return measure(meshes, points, frames)
 
-    found, problems, saved = [], [], _frames.SEEN
+    found, problems, saved, card = [], [], _frames.SEEN, fit.LEVEL3_CARD
     _skin.SkinMeshes.apart = counted
+    fit.LEVEL3_CARD = False  # mink's own frames, whose SkinTask keeps the measure: the card's route measures its own way
     try:
         with tempfile.TemporaryDirectory() as folder:
             fitting = toy_fitting(folder)
@@ -705,6 +706,7 @@ def a_pose_measured_once_gives_the_same_fit():
     finally:
         _skin.SkinMeshes.apart = measure
         _frames.SEEN = saved
+        fit.LEVEL3_CARD = card
     (again, every), (kept, fewer) = found
     if again.tobytes() != kept.tobytes():
         problems.append(f"the kept measure's angles {np.abs(again - kept).max():.3g} rad off measuring every ask")

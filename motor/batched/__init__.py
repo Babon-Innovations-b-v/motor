@@ -161,7 +161,7 @@ def stages(mjw, mjw_model, data):
     mjw.transmission(mjw_model, data)
     wp.launch(forward._actuator_velocity, dim=(data.nworld, mjw_model.nactuator),
               inputs=[data.qvel, data.moment_rownnz, data.moment_rowadr, data.moment_colind, data.actuator_moment],
-              outputs=[data.actuator_velocity], block_dim=mjw_model.block_dim.actuator_velocity)
+              outputs=[data.actuator_velocity])  # as MuJoCo Warp 4's own fwd_velocity launches it
     wp.launch(forward._tendon_velocity, dim=(data.nworld, mjw_model.ntendon),
               inputs=[mjw_model.ten_J_rownnz, mjw_model.ten_J_rowadr, mjw_model.ten_J_colind, data.qvel, data.ten_J],
               outputs=[data.ten_velocity])

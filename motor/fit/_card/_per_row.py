@@ -12,6 +12,7 @@ from newton._src.sim.enums import BodyFlags, JointType
 def _per_row_fk(
     articulation_start: wp.array[wp.int32],
     articulation_end: wp.array[wp.int32],
+    joint_order: wp.array[int],
     joint_articulation: wp.array[int],
     joint_q: wp.array2d[wp.float32],
     joint_qd: wp.array2d[wp.float32],
@@ -27,25 +28,27 @@ def _per_row_fk(
     joint_dof_dim: wp.array2d[wp.int32],
     body_com: wp.array[wp.vec3],
     body_flags: wp.array[wp.int32],
+    joint_mask: wp.array[bool],
     body_q: wp.array2d[wp.transform],
     body_qd: wp.array2d[wp.spatial_vector],
 ):
     problem_idx, articulation_idx = wp.tid()
     eval_single_articulation_fk(
-        articulation_start[articulation_idx], articulation_end[articulation_idx], joint_articulation,
+        articulation_start[articulation_idx], articulation_end[articulation_idx], joint_order, joint_articulation,
         joint_q[problem_idx], joint_qd[problem_idx], joint_q_start, joint_qd_start, joint_type, joint_parent,
         joint_child, set_places[row_set[problem_idx]], joint_X_c, joint_axis, joint_dof_dim, body_com, body_flags,
-        int(BodyFlags.ALL), body_q[problem_idx], body_qd[problem_idx])
+        int(BodyFlags.ALL), joint_mask, body_q[problem_idx], body_qd[problem_idx])
 
 
 def per_row_fk(model, set_places, row_set, joint_q, joint_qd, body_q, body_qd):
     """Body frames of every row, row r with joint places set_places[row_set[r]] ([sets, joints] transforms)."""
     wp.launch(
         kernel=_per_row_fk, dim=[joint_q.shape[0], model.articulation_count],
-        inputs=[model.articulation_start, model.articulation_end, model.joint_articulation, joint_q, joint_qd,
+        inputs=[model.articulation_start, model.articulation_end, model._fk_joint_order, model.joint_articulation,
+                joint_q, joint_qd,
                 model.joint_q_start, model.joint_qd_start, model.joint_type, model.joint_parent, model.joint_child,
                 set_places, row_set, model.joint_X_c, model.joint_axis, model.joint_dof_dim, model.body_com,
-                model.body_flags],
+                model.body_flags, None],
         outputs=[body_q, body_qd], device=model.device)
 
 
@@ -105,7 +108,9 @@ def rowwise(optimizer, set_places, row_set):
                   inputs=[model.joint_type, joint_q, model.joint_q_start, model.joint_qd_start, model.joint_axis,
                           model.joint_dof_dim, set_places, row_set, model.joint_X_c], outputs=[X_local],
                   device=model.device)
-        wp.launch(fk_accum, dim=[n_batch, model.joint_count], inputs=[model.joint_parent, X_local],
+        wp.launch(fk_accum, dim=[n_batch, model.joint_count],
+                  inputs=[model.joint_parent, model.joint_child, model.joint_ancestor, model.joint_articulation,
+                          X_local],
                   outputs=[body_q], device=model.device)
 
     def motion_subspace(*, joint_q_in, body_q, joint_S_s_out):

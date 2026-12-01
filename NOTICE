@@ -100,6 +100,16 @@ vendor/myoconverter/
                                   a muscle's joints are those between its two bodies, below the body their ways to the
                                   root share (walking to the root took every joint when the bodies sit on two branches)
 
+vendor/mujoco_warp/
+  MuJoCo Warp 4.0.1 (github.com/google-deepmind/mujoco_warp; its PyPI source release, sha256
+  e1e40c16b944afe0e4f0ea646852df4cde110a31bdda9d4190c194906efa84c4), Apache License 2.0, copyright its authors
+  (AUTHORS); its tests and test data left out. Installed from here (pyproject.toml's tool.uv.sources). MOTOR's
+  changes, each marked MOTOR: in its file:
+    mujoco_warp/_src/passive.py   _add_con_dof adds by a plain read and write, not +=, so Warp 1.19's deterministic
+                                  mode compiles the passive module (a thread owns its contact's row)
+    pyproject.toml                its uv indexes, sources and override removed (uv honours a path dependency's
+                                  sources; MOTOR installs every package from PyPI)
+
 ================================================================================
 Downloaded at run time, never kept in this repository
 ================================================================================
