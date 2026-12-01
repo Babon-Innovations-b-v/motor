@@ -997,3 +997,52 @@ def getMuscleProperties(osim_muscle):
                             'penna_opt': penna_opt, 'fmax': fmax}
     
     return muscle_property_dict
+
+
+# MOTOR: the poses sampled to find which wrapping objects OpenSim bends each muscle around, when none are given
+WRAP_POSES = 300
+
+
+def randomPoses(model, state, count, seed=0):
+    """ MOTOR: `count` poses, each free coordinate drawn within its range: {coordinate: value} each. """
+    coords = model.getCoordinateSet()
+    free = [coords.get(index) for index in range(coords.getSize())
+            if not coords.get(index).getLocked(state) and not coords.get(index).isConstrained(state)]
+    rng = np.random.default_rng(seed)
+    return [{coordinate.getName(): rng.uniform(coordinate.getRangeMin(), coordinate.getRangeMax())
+             for coordinate in free} for _ in range(count)]
+
+
+def wrapsUsed(osim_file, poses=None):
+    """ MOTOR: the (muscle, wrapping object) pairs OpenSim bends a muscle's path around in at least one pose of
+    `poses` ({coordinate: value} each; recorded movement when the caller has it, else WRAP_POSES random ones), each
+    coupled coordinate set from its constraint. A wrapping object OpenSim never uses for a muscle only bends it wrongly
+    in MuJoCo (Seth 2019's levator and trapezius over the ribcage stand-in: never bent in its trials, bent in 2 to 8 %
+    of random poses, where the scapula's angles are drawn apart). """
+    model = opensim.Model(osim_file)
+    state = model.initSystem()
+    coords = model.getCoordinateSet()
+    if poses is None:
+        poses = randomPoses(model, state, WRAP_POSES)
+    couplers = [opensim.CoordinateCouplerConstraint.safeDownCast(model.getConstraintSet().get(index))
+                for index in range(model.getConstraintSet().getSize())]
+    couplers = [coupler for coupler in couplers if coupler is not None]
+    used = set()
+    for pose in poses:
+        for name, value in pose.items():
+            if coords.contains(name) and not coords.get(name).getLocked(state):
+                coords.get(name).setValue(state, float(value), False)
+        for coupler in couplers:
+            leader = coupler.getIndependentCoordinateNames().get(0)
+            value = opensim.Vector(1, coords.get(leader).getValue(state))
+            coords.get(coupler.getDependentCoordinateName()).setValue(
+                state, coupler.getFunction().calcValue(value), False)
+        model.realizePosition(state)
+        for index in range(model.getMuscles().getSize()):
+            muscle = model.getMuscles().get(index)
+            current = muscle.getGeometryPath().getCurrentPath(state)
+            for point in range(current.getSize()):
+                wrap_point = opensim.PathWrapPoint.safeDownCast(current.get(point))
+                if wrap_point is not None:
+                    used.add((muscle.getName(), wrap_point.getWrapObject().getName()))
+    return used

@@ -214,3 +214,26 @@ def drop_free_side_sites(osim_file, mjc_file):
       dropped += 1
   tree.write(mjc_file)
   return dropped
+
+def drop_unused_wraps(mjc_file, used):
+  """ MOTOR: take out of each muscle's path every wrapping geom whose OpenSim object OpenSim never bends that muscle
+  around (`used`: (muscle, object) pairs, from `UtilsOpensim.wrapsUsed`). A MuJoCo wrapping geom is named after its
+  OpenSim object: '<object>_<shape>', with '_<muscle>' for a muscle's own copy.
+
+  :param mjc_file: MuJoCo model file, changed in place
+  :param used: The (muscle, wrapping object) pairs OpenSim uses
+  :return: The (muscle, geom) pairs dropped
+  """
+  shapes = ("_sphere", "_ellipsoid", "_cylinder", "_torus")
+  tree = etree.parse(mjc_file)
+  dropped = []
+  for tendon in tree.getroot().iter("spatial"):
+    muscle = tendon.attrib["name"][:-len("_tendon")]
+    for wrap in tendon.findall("geom"):
+      geom = wrap.attrib["geom"]
+      cut = min((geom.find(shape) for shape in shapes if shape in geom), default=-1)
+      if cut > 0 and (muscle, geom[:cut]) not in used:
+        tendon.remove(wrap)
+        dropped.append((muscle, geom))
+  tree.write(mjc_file)
+  return dropped

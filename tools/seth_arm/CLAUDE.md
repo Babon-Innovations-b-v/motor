@@ -15,10 +15,11 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   It finds a joint's bodies from frame names `<body>_offset`.
 - **An ellipsoid wrap is a sphere in MuJoCo** (MuJoCo has none): each muscle gets its own copy for step 2 to move and
   size. The ribcage's (74 x 170 x 70 mm) is the one that matters.
-- **Measured** (2026-12-01, the converted file against OpenSim 4.6's chain model, every muscle's length on 150 poses
-  of Seth's trials, the arm and clavicle posed at random): 21 of 33 muscles within 1.1 mm, 11 more within 7.3 mm,
-  SerratusAnterior_M within 23 mm (its ribcage sphere). Steps 1 to 3 take about 40 minutes on this PC's CPU.
-- **Its own Python**: MyoConverter needs OpenSim; it runs under `uv run --no-project` with the packages `__main__.py`
-  lists, never in MOTOR's environment. The test reads only the converted file and Seth's released one, in MOTOR's.
-- **Not yet validated against EMG** (owner, 2026-12-01): Seth as published is; the converted file must be held to the
-  paper's motion and EMG, and the mix with Holzbaur's elbow muscles on its own.
+- **Fitted over the trials' ranges** (`_trials`, owner, 2026-12-01): Seth leaves the scapula's and clavicle's
+  coordinates at a full turn; MyoConverter fits over the range Seth's recorded trials cover plus 10 degrees, and keeps
+  for each muscle only the wrap surfaces OpenSim bends it around in 400 trial poses. The paper's zip is an argument
+  (from the bucket); nothing of it enters the repository.
+- **Measured** (2026-12-01, the converted file against OpenSim 4.6's chain model on 60 trial poses, the arm and
+  clavicle at random): 27 of 33 muscles' moment arms within 15 % of OpenSim's at their worst joint, 20 exact; left:
+  SerratusAnterior_M 78 % (12 mm), PectoralisMajorThorax_M 31 %, Subscapularis_M and _S, Infraspinatus_S and _I 22 to
+  30 % (3 to 4 mm). Steps 1 to 3 take 21 minutes on this PC's 24 cores.

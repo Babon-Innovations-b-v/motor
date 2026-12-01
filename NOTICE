@@ -70,6 +70,19 @@ vendor/myoconverter/
                                   a side site put back after the probe of whether its wrap matters (it was left 10
                                   radii out when the wrap did not); a fitted ellipsoid stand-in's side site placed
                                   around its fitted centre
+    xml/wrap_objects/WrapEllipsoid.py
+                                  an elongated ellipsoid (longest radius over 1.5 times the middle one) written as a
+                                  cylinder along its long axis, not a sphere of its smallest radius
+    xml/path_wraps/PathWrapSet.py, optimization/utils/UtilsLengthOpt.py
+                                  a muscle's own copy of an ellipsoid stand-in starts, and is fitted, with the
+                                  muscle's points on its body outside it (MuJoCo wraps a path only between two points
+                                  outside the geom)
+    optimization/utils/UtilsOpensim.py, xml/path_wraps/utils.py, conversion_steps/O2MSteps.py, O2MPipeline.py
+                                  before step 2, a muscle's path keeps only the wrapping objects OpenSim bends it
+                                  around in at least one pose (recorded poses when given, option wrap_poses)
+    optimization/model_states/OsimMuscleStates.py
+                                  the OpenSim moment arms and force maps computed for the muscles side by side, one
+                                  process each
     xml/path_wraps/utils.py, conversion_steps/O2MSteps.py
                                   after step 3, the side site of a wrap OpenSim passes on any side (quadrant 'all')
                                   dropped: MuJoCo then takes the shorter way, as OpenSim does

@@ -10,6 +10,37 @@ from loguru import logger
 
 from myoconverter.xml.parsers import IParser
 from myoconverter.xml import config as cfg
+from myoconverter.xml.utils import str2vec, vec2str
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+# MOTOR: a muscle's own copy of an ellipsoid stand-in keeps its points at least this far outside, in radii
+OUTSIDE = 1.02
+
+
+def outside_ends(attrib, body, tendon):
+  """ MOTOR: the size of a muscle's copy of an ellipsoid stand-in, its radius cut until every one of the muscle's
+  sites on the same body lies outside it. MuJoCo bends a path around a geom only when both of its ends are outside;
+  the stand-in's one radius pokes through the ellipsoid where it narrows (Seth 2019's middle serratus: its rib point
+  at 0.95 of the ribcage stand-in's radius, never wrapped).
+
+  :param attrib: Attributes of the copy (type, pos, euler, size)
+  :param body: The MuJoCo body the geom and the sites are on
+  :param tendon: The muscle's spatial tendon
+  :return: The copy's size attribute
+  """
+  size = str2vec(attrib["size"])
+  to_geom = Rotation.from_euler("XYZ", str2vec(attrib.get("euler", "0 0 0"))).inv()
+  cylinder = attrib.get("type") == "cylinder"
+  for path_site in tendon.findall("site"):
+    site = body.find(f"site[@name='{path_site.attrib['site']}']")
+    if site is None:
+      continue
+    offset = to_geom.apply(str2vec(site.attrib["pos"]) - str2vec(attrib["pos"]))
+    distance = np.linalg.norm(offset[:2]) if cylinder else np.linalg.norm(offset)
+    size[0] = min(size[0], distance / OUTSIDE)
+  return vec2str(size)
 
 
 class PathWrapSet(IParser):
@@ -78,6 +109,9 @@ class PathWrapSet(IParser):
           # Copy the attributes, update name
           attrib = deepcopy(wrap_object.attrib)
           attrib["name"] = unique_name
+
+          # MOTOR: the copy starts small enough to leave the muscle's own points on its body outside it
+          attrib["size"] = outside_ends(attrib, wrap_object.getparent(), tendon)
 
           # Create the new wrapping object
           etree.SubElement(wrap_object.getparent(), wrap_object.tag, attrib)

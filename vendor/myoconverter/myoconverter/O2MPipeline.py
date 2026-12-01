@@ -37,6 +37,7 @@ def O2MPipeline(osim_file, geometry_folder, output_folder, **kwargs):
     speedy = kwargs.get("speedy", False)
     add_ground_geom = kwargs.get("add_ground_geom", False)
     treat_as_normal_path_point = kwargs.get("treat_as_normal_path_point", False)
+    wrap_poses = kwargs.get("wrap_poses", None)  # MOTOR: recorded poses to judge which wrapping objects are used
 
     # set logging
     MODEL_NAME = os.path.split(osim_file)[1][:-5]
@@ -59,7 +60,8 @@ def O2MPipeline(osim_file, geometry_folder, output_folder, **kwargs):
                  convert_steps = convert_steps, muscle_list = muscle_list,\
                  osim_data_overwrite = osim_data_overwrite, convert = conversion,\
                  validation = validation, generate_pdf = generate_pdf, speedy = speedy,\
-                 add_ground_geom = add_ground_geom, treat_as_normal_path_point = treat_as_normal_path_point)
+                 add_ground_geom = add_ground_geom, treat_as_normal_path_point = treat_as_normal_path_point,
+                 wrap_poses = wrap_poses)
     
     O2MSteps_inst.PipelineExecution()
 

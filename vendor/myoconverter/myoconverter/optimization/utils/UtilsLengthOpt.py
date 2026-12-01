@@ -91,9 +91,40 @@ def objMAMuscle(x, side_id, wrap_type, wrap_id, pos_wrap, size_wrap, rotation_wr
     # calculate moment arm differences
     # osim and mjc has opposite sign in MA, so 'add' is used ...
     # also change the value from m to cm to have better understanding...
-    rms_ma = np.sqrt(np.sum((np.array(osim_ma).flatten() + np.array(mjc_ma).flatten())**2)/len(np.array(mjc_ma).flatten())) 
-    
+    rms_ma = np.sqrt(np.sum((np.array(osim_ma).flatten() + np.array(mjc_ma).flatten())**2)/len(np.array(mjc_ma).flatten()))
+
+    # MOTOR: MuJoCo bends a path around a wrapping geom only when both of its ends are outside it; a geom that takes in
+    # one of the muscle's own points on its body leaves the muscle unwrapped whatever its size (Seth 2019's middle
+    # serratus, its rib point at 0.95 of the ribcage stand-in's radius). Such a candidate costs more than any fit.
+    rms_ma += ENDS_INSIDE_COST * endsInside(mjcModel, muscle, wrap_id)
+
     return rms_ma
+
+# MOTOR: the cost of each of a muscle's points inside its wrapping geom, in metres of moment arm (any fit costs less)
+ENDS_INSIDE_COST = 1.0
+
+def endsInside(mjc_model, muscle, wrap_id):
+    """ MOTOR: how many of `muscle`'s path points on the wrapping geom's own body lie inside the geom (a cylinder by
+    its distance from its axis, a sphere from its centre); a point on another body moves with the pose and is left
+    to the moment arms. """
+    tendon = mjc_model.actuator(muscle).trnid[0]
+    body = mjc_model.geom_bodyid[wrap_id]
+    to_geom = np.zeros(9)
+    mujoco.mju_quat2Mat(to_geom, mjc_model.geom_quat[wrap_id])
+    to_geom = to_geom.reshape(3, 3).T
+    radius = mjc_model.geom_size[wrap_id][0]
+    cylinder = int(mjc_model.geom_type[wrap_id]) == int(mujoco.mjtGeom.mjGEOM_CYLINDER)
+    inside = 0
+    for index in range(mjc_model.tendon_adr[tendon], mjc_model.tendon_adr[tendon] + mjc_model.tendon_num[tendon]):
+        if int(mjc_model.wrap_type[index]) != int(mujoco.mjtWrap.mjWRAP_SITE):
+            continue
+        site = mjc_model.wrap_objid[index]
+        if mjc_model.site_bodyid[site] != body:
+            continue
+        offset = to_geom @ (mjc_model.site_pos[site] - mjc_model.geom_pos[wrap_id])
+        distance = np.linalg.norm(offset[:2]) if cylinder else np.linalg.norm(offset)
+        inside += int(distance < radius)
+    return inside
 
 @logger.catch
 def getMomentArmDiff(mjc_model, muscle, joints, jnt_motion_range, osim_ma_joints, evalN):

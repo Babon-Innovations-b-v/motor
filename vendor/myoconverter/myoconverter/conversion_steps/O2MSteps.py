@@ -16,7 +16,7 @@ class O2MSteps:
                  osim_data_overwrite = False, convert = False,\
                  validation = False, generate_pdf = False, speedy = False,\
                  add_ground_geom = False,\
-                 treat_as_normal_path_point = False):
+                 treat_as_normal_path_point = False, wrap_poses = None):
             
         """
         Parameters:
@@ -98,6 +98,8 @@ class O2MSteps:
         self.speedy = speedy
         self.add_ground_geom = add_ground_geom
         self.treat_as_normal_path_point = treat_as_normal_path_point
+        # MOTOR: poses ({coordinate: value} each) in which OpenSim's use of wrapping objects is judged; None: random
+        self.wrap_poses = wrap_poses
 
     def PipelineExecution(self):
     	
@@ -176,6 +178,12 @@ class O2MSteps:
 
                 if os.path.exists(mjcModel_Cvt1_path):
                     cvt2_model_path = mjcModel_Cvt1_path
+
+                    # MOTOR: a muscle keeps only the wrapping geoms OpenSim bends it around somewhere in its ranges
+                    from myoconverter.optimization.utils.UtilsOpensim import wrapsUsed
+                    from myoconverter.xml.path_wraps.utils import drop_unused_wraps
+                    dropped = drop_unused_wraps(mjcModel_Cvt1_path, wrapsUsed(self.osim_model_file, self.wrap_poses))
+                    logger.info(f"Dropped {len(dropped)} wraps OpenSim never uses: {dropped}")
 
                 else:
                     logger.debug("xxx_cvt1 model file does not exist either, stopped!")

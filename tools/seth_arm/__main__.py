@@ -8,7 +8,9 @@ MyoConverter runs in its own Python, not MOTOR's: OpenSim 4.6 and MuJoCo 2.3.7 (
 works with it). From the repository's root:
     uv run --no-project --python 3.11 --with opensim==4.6 --with mujoco==2.3.7 --with lxml --with loguru \
         --with scipy --with scikit-learn --with matplotlib --with trimesh --with pyvista --with networkx \
-        --with fpdf2 --with seaborn python tools/seth_arm <work folder>
+        --with fpdf2 --with seaborn python tools/seth_arm <ThoracoscapularShoulderPaperMaterials.zip> <work folder>
+The zip is the paper's, from simtk.org/projects/thoracoscapular (a SimTK login), fetched by the caller from the
+bucket; the tool reads only its trials' joint ranges (`_trials`).
 The work folder is emptied first (MyoConverter starts from any later file it finds there) and holds MyoConverter's
 plots and logs afterwards; delete it when done.
 """
@@ -19,11 +21,14 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import _chain  # noqa: E402
 import _placed  # noqa: E402
+import _trials  # noqa: E402
+import xml.etree.ElementTree as ET  # noqa: E402
 
 CONVERTER = pathlib.Path(__file__).resolve().parents[2] / "vendor" / "myoconverter"
 VENDOR = pathlib.Path(__file__).resolve().parents[2] / "vendor" / "seth2019"
 SOURCE = VENDOR / "Model" / "ThoracoscapularShoulderModel.osim"
 NAME = "seth2019_shoulder"
+TRIAL_POSES = 400  # trial poses in which MyoConverter judges which wrap surfaces each muscle keeps
 
 
 def _converter():
@@ -33,23 +38,27 @@ def _converter():
     return O2MPipeline
 
 
-def _run(pipeline, chain_path, work, steps):
-    """MyoConverter's steps on the chain model, its validation reports off (the tool's test is the check)."""
+def _run(pipeline, chain_path, work, steps, poses):
+    """MyoConverter's steps on the chain model, judging wrap surfaces in `poses`, its validation reports off (the
+    tool's test is the check)."""
     pipeline(str(chain_path), str(SOURCE.parent / "Geometry"), str(work), convert_steps=steps, muscle_list=None,
              osim_data_overwrite=True, conversion=True, validation=False, speedy=False, generate_pdf=False,
-             add_ground_geom=False, treat_as_normal_path_point=False)
+             add_ground_geom=False, treat_as_normal_path_point=False, wrap_poses=poses)
 
 
-def main(work):
-    """Convert Seth's shoulder into vendor/seth2019/mujoco, using the folder `work`."""
+def main(paper_zip, work):
+    """Convert Seth's shoulder into vendor/seth2019/mujoco, fitting over the ranges of the trials in `paper_zip`,
+    using the folder `work`."""
     pipeline = _converter()
+    own = _trials.free(ET.parse(SOURCE).getroot())
+    ranges = _trials.fitted(own, _trials.seen(paper_zip))
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     chain_path = work / f"{NAME}.osim"
-    _chain.chained(SOURCE, chain_path)
-    _run(pipeline, chain_path, work, [1, 2, 3])
+    _chain.chained(SOURCE, chain_path, ranges)
+    _run(pipeline, chain_path, work, [1, 2, 3], _trials.poses(paper_zip, TRIAL_POSES))
     converted = work / f"{NAME}_cvt3.xml"
-    _placed.finished(SOURCE, converted)
+    _placed.finished(SOURCE, converted, {name: own[name] for name in ranges})
     target = VENDOR / "mujoco"
     shutil.rmtree(target, ignore_errors=True)
     shutil.copytree(work / "Geometry", target / "Geometry")
@@ -58,4 +67,4 @@ def main(work):
 
 
 if __name__ == "__main__":
-    main(pathlib.Path(sys.argv[1]))
+    main(pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]))

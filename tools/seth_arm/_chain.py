@@ -93,10 +93,19 @@ def _coupling(gap):
         "</CoordinateCouplerConstraint>")
 
 
-def chained(source, target):
-    """Write Seth's `source` model to `target` with its ScapulothoracicJoint as the chain and without its AC
-    PointConstraint (MyoConverter reads neither; `_placed` puts the AC joint back in MuJoCo)."""
+def _narrowed(root, ranges):
+    """Each coordinate named in `ranges` given that (low, high) range, in place."""
+    for coordinate in root.iter("Coordinate"):
+        if coordinate.get("name") in ranges:
+            coordinate.find("range").text = " ".join(repr(value) for value in ranges[coordinate.get("name")])
+
+
+def chained(source, target, ranges):
+    """Write Seth's `source` model to `target` with its ScapulothoracicJoint as the chain, without its AC
+    PointConstraint (MyoConverter reads neither; `_placed` puts the AC joint back in MuJoCo), and with the coordinates
+    in `ranges` given those ranges (the ones MyoConverter fits over, `_trials`)."""
     tree = ET.parse(source)
+    _narrowed(tree.getroot(), ranges)
     joint_set = tree.getroot().find(".//JointSet/objects")
     joint = joint_set.find("ScapulothoracicJoint")
     long_axis, short_axis = _radii(joint)

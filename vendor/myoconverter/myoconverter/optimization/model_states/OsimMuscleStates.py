@@ -11,6 +11,86 @@ from myoconverter.optimization.utils.UtilsOpensim import getJointsControlledByMu
         getMuscleLengthList, getMuscleForceMaps, getMuscleProperties
 from loguru import logger
 import pickle
+import multiprocessing as mp
+import opensim
+
+
+# MOTOR: the per-muscle work of getMomentArms and getMuscleForceMaps, run in a pool of processes, each with its own
+# copy of the OpenSim model (a model cannot be shared between processes); the bodies are the loops' own, unchanged.
+_worker_model = None
+
+
+def _loadModel(path):
+    """ MOTOR: a pool worker's own OpenSim model, from the model file. """
+    global _worker_model
+    _worker_model = opensim.Model(path)
+    _worker_model.initSystem()
+
+
+def evalNOf(joints, speedy):
+    """ The number of evaluation points per coordinate for a group of coupled coordinates (MyoConverter's own). """
+    if speedy:
+        return {1: 25, 2: 7, 3: 4, 4: 3}.get(len(joints), 2)
+    return {1: 25, 2: 11, 3: 7, 4: 5, 5: 4}.get(len(joints), 3)
+
+
+def momentArmsOf(muscle, wrapping_coordinates, save_path, speedy):
+    """ One muscle's moment arms over each group of its coordinates, saved as `<save_path>/<muscle>.pkl`. """
+    logger.info(f"Muscle: {muscle}")
+    osim_muscle = _worker_model.getMuscles().get(muscle)
+    mus_para = {'muscle_name': muscle, 'wrapping_coordinates': wrapping_coordinates}
+    motion_ranges, moment_arms_joints, evalN_list = [], [], []
+    for joints in wrapping_coordinates:
+        evalN = evalNOf(joints, speedy)
+        motion_range = [getJointRanges_array(_worker_model, joint) for joint in joints]
+        moment_arms_joints.append(computeMomentArm(_worker_model, osim_muscle, joints, motion_range, evalN))
+        motion_ranges.append(motion_range)
+        evalN_list.append(evalN)
+    mus_para['osim_coordinate_ranges'] = motion_ranges
+    mus_para['osim_ma_data'] = moment_arms_joints
+    mus_para['evalN'] = evalN_list
+    if save_path:
+        with open(save_path + '/' + muscle + '.pkl', 'wb') as muscle_file:
+            pickle.dump(mus_para, muscle_file)
+
+
+def forceMapOf(muscle, wrapping_coordinates, save_path, speedy):
+    """ One muscle's force map at full activation over its unique coordinates, saved as `<save_path>/<muscle>.pkl`. """
+    logger.info(f"Muscle: {muscle}")
+    osim_muscle = _worker_model.getMuscles().get(muscle)
+    force_map = {'mtu_par_set': getMuscleProperties(osim_muscle)}
+    motion_range, joints_uniq = [], []
+    for joints in wrapping_coordinates:
+        for joint in joints:
+            if joint not in joints_uniq:
+                joints_uniq.append(joint)
+                motion_range.append(getJointRanges_array(_worker_model, joint))
+    mtu_len_set, jit_list_set = getMuscleLengthList(_worker_model, osim_muscle, joints_uniq, motion_range, speedy)
+    force_map['muscle_name'] = muscle
+    force_map['mtu_length_osim'] = mtu_len_set
+    force_map['jit_list_set'] = jit_list_set
+    force_map['jit_uniq'] = joints_uniq
+    force_map['jit_uniq_ranges'] = motion_range
+    act_list = [1]  # only optimize when activation equal to 1
+    force_map['act_list'] = act_list
+    mtu_force_length, act_force_length, pas_force_length = \
+        getMuscleForceMaps(_worker_model, osim_muscle, joints_uniq, jit_list_set, act_list)
+    force_map['mtu_force_osim'] = mtu_force_length
+    force_map['act_force_osim'] = act_force_length
+    force_map['pas_force_osim'] = pas_force_length
+    if save_path:
+        with open(save_path + '/' + muscle + '.pkl', 'wb') as muscle_mf_file:
+            pickle.dump(force_map, muscle_mf_file)
+
+
+def eachMuscle(work, osim_model, wrapping_coordinate, save_path, speedy):
+    """ MOTOR: `work` for every muscle of `wrapping_coordinate`, in a pool of fresh processes (spawned, so none
+    inherits the parent's OpenSim state), each loading the model from its file. """
+    jobs = [(muscle, coordinates, save_path, speedy) for muscle, coordinates in wrapping_coordinate.items()]
+    workers = max(1, min(len(jobs), mp.cpu_count()))
+    with mp.get_context("spawn").Pool(workers, initializer=_loadModel,
+                                       initargs=(osim_model.getInputFileName(),)) as pool:
+        pool.starmap(work, jobs)
         
 
 class OsimMuscleStates:
@@ -162,85 +242,9 @@ class OsimMuscleStates:
 
         logger.info("Calculate moment arms from Osim model")
             
-        # self.moment_arms = {}  don't not export all the moment arm in one file anymore 
-        for muscle in self.wrapping_coordinate.keys():   # run through all muscles
+        # MOTOR: each muscle in its own process (OpenSim works one muscle at a time; 33 muscles took 33 minutes)
+        eachMuscle(momentArmsOf, self.osim_model, self.wrapping_coordinate, save_path, speedy)
 
-            logger.info(f"Muscle: {muscle}")
-        
-            osim_muscle  = self.osim_model.getMuscles().get(muscle)
-
-            mus_para = {}
-            mus_para['muscle_name'] = muscle
-            muscle_moment_arms = []
-            mus_para['wrapping_coordinates'] = self.wrapping_coordinate[muscle]
-
-            motion_ranges = []
-            moment_arms_joints = []
-            evalN_list = []
-
-            for joints in self.wrapping_coordinate[muscle]:  # run through all joints
-
-                if speedy:  # speedy optimization with lower number of evaluation nodes
-                
-                    # setup the maximum mesh points depends on the number of 
-                    # joint coupling together, otherwise it will take too long to
-                    # compute them!
-                    if len(joints) == 1:
-                        evalN = 25
-                    elif len(joints) == 2:
-                        evalN = 7
-                    elif len(joints) == 3:
-                        evalN = 4
-                    elif len(joints) == 4:
-                        evalN = 3
-                    else:
-                        evalN = 2
-                
-                else:
-                    # setup the maximum mesh points depends on the number of 
-                    # joint coupling together, otherwise it will take too long to
-                    # compute them!
-                    if len(joints) == 1:
-                        evalN = 25
-                    elif len(joints) == 2:
-                        evalN = 11
-                    elif len(joints) == 3:
-                        evalN = 7
-                    elif len(joints) == 4:
-                        evalN = 5
-                    elif len(joints) == 5:
-                        evalN = 4
-                    else:
-                        evalN = 3
-            
-                motion_range = []
-                for joint in joints:  # extract the motion range
-                    motion_range.append(getJointRanges_array(self.osim_model, joint))
-                
-                # calculate moment arms for this muscle and joints
-                # and save it to a list
-                moment_arms_joints.append(computeMomentArm(self.osim_model,\
-                                                 osim_muscle, joints, motion_range,\
-                                                 evalN))
-
-                motion_ranges.append(motion_range)
-                evalN_list.append(evalN)
-
-            # save joint motion ranges and moment arm lists
-            mus_para['osim_coordinate_ranges'] = motion_ranges
-            mus_para['osim_ma_data'] = moment_arms_joints
-            mus_para['evalN'] = evalN_list
-
-            # save moment arm data if a saving path is provided
-            if save_path:
-                with open(save_path + '/' + muscle + '.pkl', 'wb') as muscle_file:
-                    pickle.dump(mus_para, muscle_file)
-
-            # save the moment arms of the muscle into a dictionary, NO LONGER NEEDED
-            # self.moment_arms[muscle]= muscle_moment_arms
-            
-        # return self.moment_arms
-    
     def getMuscleForceMaps(self, save_path, speedy = False):
     
         """get the muscle force maps from OpenSim models. 
@@ -266,54 +270,8 @@ class OsimMuscleStates:
 
         logger.info("Calculate muscle force curves from Osim model")
             
-        # force_maps = {}
-        for muscle in self.wrapping_coordinate.keys():   # run through each muscle
+        # MOTOR: each muscle in its own process, as the moment arms
+        eachMuscle(forceMapOf, self.osim_model, self.wrapping_coordinate, save_path, speedy)
 
-            logger.info(f"Muscle: {muscle}")
-        
-            osim_muscle  = self.osim_model.getMuscles().get(muscle)
-            
-            # get a list of muscle lengths from minimal to maximum and the corresponding
-            # joint angle list
-            force_map = {}
-            
-            # extract the property parameters from the OpenSim models
-            force_map['mtu_par_set'] = getMuscleProperties(osim_muscle)
-            
-            motion_range = []
-            joints_uniq = []
-            for joints in self.wrapping_coordinate[muscle]:  # run through all joints           
-                for joint in joints:  # extract the motion range
-                    if joint not in joints_uniq:  # only go through the unique joint coordinates
-                        joints_uniq.append(joint)
-                        motion_range.append(getJointRanges_array(self.osim_model, joint))
-        
-            mtu_len_set, jit_list_set = getMuscleLengthList(self.osim_model,\
-                                                            osim_muscle, joints_uniq,\
-                                                            motion_range, speedy)
-            
-            force_map['muscle_name'] = muscle
-            force_map['mtu_length_osim'] = mtu_len_set
-            force_map['jit_list_set'] = jit_list_set
-            force_map['jit_uniq'] = joints_uniq
-            force_map['jit_uniq_ranges'] = motion_range
-                
-            # set the muscle activation shift from 0 to 1
-            # only optimize when activation equal to 1
-            act_list = [1] # np.linspace(0, 1, 5)
-            force_map['act_list'] = act_list
-                
-            # get muscle tendon force,  and active/passive forces
-            mtu_force_length, act_force_length, pas_force_length = \
-                getMuscleForceMaps(self.osim_model, osim_muscle, joints_uniq, jit_list_set, act_list)
-                
-            force_map['mtu_force_osim'] = mtu_force_length
-            force_map['act_force_osim'] = act_force_length
-            force_map['pas_force_osim'] = pas_force_length
-                
-            if save_path:
-                with open(save_path + '/' + muscle + '.pkl', 'wb') as muscle_mf_file:
-                    pickle.dump(force_map, muscle_mf_file)
-        
         # return force_maps
     
