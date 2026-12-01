@@ -35,6 +35,50 @@ vendor/myofullbody/musclemimic_models/
   So: MyoFullBody's arm and hand, and with them MyoFullBody as a whole, may be used here for non-commercial purposes
   only. MOTOR's MIT licence does not change that.
 
+vendor/seth2019/
+  The thoracoscapular shoulder model of Seth A, Dong M, Matias R, Delp SL, "Muscle contributions to upper-extremity
+  movement and work from a musculoskeletal model of the human shoulder", Frontiers in Neurorobotics 13:90 (2019),
+  doi:10.3389/fnbot.2019.00090, from its project simtk.org/projects/thoracoscapular, package FrontiersPubMaterials,
+  ThoracoscapularShoulderPaperMaterials.zip (sha256 e3f6e965b50ee8e48a892f633c4e6106653d3c1e046ec57c8ca5af2f12bb5fb2).
+  Copyright (c) 2019, Stanford University and the authors. Creative Commons Attribution 4.0 International
+  (creativecommons.org/licenses/by/4.0/legalcode): commercial use allowed, with credit, a link to the licence and a
+  note of changes. The licence as SimTK shows it: vendor/seth2019/LICENSE.txt. The model's own credits: Ajay Seth,
+  Meilin Dong, Ricardo Matias, Scott Delp; parameters from van der Helm 1994 and Klein-Breteler et al. 1996.
+    Model/            the model file and the seven bone meshes it uses, copied unchanged from the zip's Model folder.
+    mujoco/           CHANGED: the model converted to MuJoCo by tools/seth_arm, with MyoConverter (github.com/MyoHub/
+                      myoconverter, Apache-2.0) at commit cadf380. Changes: the ScapulothoracicJoint written as plain
+                      joints (two helper bodies, a slide coupled to the elevation by a cubic; the scapula within
+                      0.014 mm of the original), the AC point constraint as a MuJoCo connect, the meshes as STL,
+                      MyoConverter's muscle path and force fit. The file's own comment says MyoConverter's output is
+                      Apache-2.0; the model in it is Seth et al.'s, under CC BY 4.0 as above.
+  The zip's experimental data (EMG and markers of the study's participants) is not in this repository.
+
+vendor/myoconverter/
+  MyoConverter (github.com/MyoHub/myoconverter), the OpenSim to MuJoCo converter of MyoHub, at commit cadf380
+  (2023-09-28): its package's Python files and xml/template.xml, its LICENSE (Apache License 2.0) and README.md; its
+  tests and their resources left out. Copyright its authors (MyoHub). Used by tools/seth_arm only, in its own Python,
+  never by MOTOR's runs. MOTOR's changes to it, each also marked in the file it changes:
+    xml/bodies/Body.py            a body placed as its parent frame times its child frame's inverse (the child offset
+                                  was subtracted unturned and the rotations composed the other way round)
+    xml/joints/utils.py, CustomJoint.py, PinJoint.py, UniversalJoint.py
+                                  a joint at its child frame's origin (it was left at the body's origin)
+    xml/utils.py                  numbers written in full ('%.4g' rounded every position, axis and angle)
+    xml/constraints/CoordinateCouplerConstraint.py
+                                  a PolynomialFunction coupling read (up to the fourth power)
+    optimization/utils/UtilsMujoco.py
+                                  a coupled joint's share counted in its leading joint's moment arm, as OpenSim does;
+                                  a side site put back after the probe of whether its wrap matters (it was left 10
+                                  radii out when the wrap did not); a fitted ellipsoid stand-in's side site placed
+                                  around its fitted centre
+    xml/path_wraps/utils.py, conversion_steps/O2MSteps.py
+                                  after step 3, the side site of a wrap OpenSim passes on any side (quadrant 'all')
+                                  dropped: MuJoCo then takes the shorter way, as OpenSim does
+    optimization/utils/UtilsForceOpt.py
+                                  the previous best cost starts as None (numpy 2 refuses a float == [] test)
+    optimization/utils/UtilsOpensim.py
+                                  a muscle's joints are those between its two bodies, below the body their ways to the
+                                  root share (walking to the root took every joint when the bodies sit on two branches)
+
 ================================================================================
 Downloaded at run time, never kept in this repository
 ================================================================================

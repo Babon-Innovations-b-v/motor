@@ -259,6 +259,12 @@ class O2MSteps:
                 # optimize muscle parameters and save optimized model as cvt3
                 logger.info("Started step 3 conversion - cvt3.")
                 mjcModel_Cvt3_path = musForceOpt.optMuscleForce()
+                # MOTOR: a wrap OpenSim lets a muscle pass on any side (quadrant 'all': the shorter way) has no side
+                # site in MuJoCo, whose wrap without one takes the shorter way too; steps 1 and 2 still use one
+                # (imported here: myoconverter.xml's parsers import each other in an order this module must not start)
+                from myoconverter.xml.path_wraps.utils import drop_free_side_sites
+                dropped = drop_free_side_sites(self.osim_model_file, mjcModel_Cvt3_path)
+                logger.info(f"Dropped {dropped} side sites of wraps OpenSim passes on any side.")
                 logger.info("Finished step 3 conversion - cvt3.")
             else:
                 logger.info("Skipped step 3 conversion - cvt3.")

@@ -11,7 +11,7 @@ import os
 from loguru import logger
 
 from myoconverter.xml.joints.Joint import Joint
-from myoconverter.xml.joints.utils import parse_coordinates, estimate_axis, plot_and_save_figure
+from myoconverter.xml.joints.utils import parse_coordinates, estimate_axis, estimate_position, plot_and_save_figure
 from myoconverter.xml.utils import str2bool, str2vec, val2str, vec2str, filter_keys, fit_spline, is_linear
 from myoconverter.xml import config as cfg
 
@@ -90,6 +90,7 @@ class CustomJoint(Joint):
       # Get axis of this transform
       axis = str2vec(t.find("axis").text)
       params["axis"] = estimate_axis(socket_child_frame, axis)
+      params["pos"] = estimate_position(socket_child_frame)  # MOTOR: the joint at the child frame's origin
 
       # Figure out whether this is rotation or translation
       if params["_transform_type"] == 'rotation':

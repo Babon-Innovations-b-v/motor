@@ -190,3 +190,27 @@ def create_sidesite_name(tendon_name, wrap_object_name, idx):
   :return: Unique name for a sidesite
   """
   return f"{wrap_object_name}_{tendon_name}_{idx}_sidesite"
+
+def drop_free_side_sites(osim_file, mjc_file):
+  """ MOTOR: drop the side site of every tendon wrap whose OpenSim wrapping object has quadrant 'all'.
+
+  OpenSim wraps such an object the shorter way round; MuJoCo's wrap without a side site does the same, while a side
+  site fixes the side (Seth 2019's long biceps over the humeral head: 85 mm of length on the wrong side). A MuJoCo
+  wrapping geom is named after its OpenSim object: '<object>_<shape>', with '_<muscle>' for a muscle's own copy.
+
+  :param osim_file: OpenSim model file
+  :param mjc_file: MuJoCo model file, changed in place
+  :return: Number of side sites dropped
+  """
+  free = [wrap.attrib["name"] + "_" for wrap in etree.parse(osim_file).getroot().iter(
+    "WrapSphere", "WrapEllipsoid", "WrapCylinder", "WrapTorus")
+    if (wrap.findtext("quadrant") or "all").strip() == "all"]
+  tree = etree.parse(mjc_file)
+  dropped = 0
+  for wrap in tree.getroot().iter("geom"):
+    if wrap.getparent().tag == "spatial" and "sidesite" in wrap.attrib \
+        and any(wrap.attrib["geom"].startswith(name) for name in free):
+      del wrap.attrib["sidesite"]
+      dropped += 1
+  tree.write(mjc_file)
+  return dropped

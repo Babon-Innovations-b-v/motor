@@ -10,7 +10,7 @@ from lxml import etree
 from loguru import logger
 
 from myoconverter.xml.joints.Joint import Joint
-from myoconverter.xml.joints.utils import parse_coordinates, estimate_axis
+from myoconverter.xml.joints.utils import parse_coordinates, estimate_axis, estimate_position
 from myoconverter.xml.utils import val2str, filter_keys
 
 
@@ -58,6 +58,7 @@ class UniversalJoint(Joint):
       else:
         axis = estimate_axis(socket_child_frame, np.array([0, 1, 0]))
       params["axis"] = axis
+      params["pos"] = estimate_position(socket_child_frame)  # MOTOR: the joint at the child frame's origin
 
       all_joints.append(etree.SubElement(pointer, "joint", attrib=val2str(filter_keys(params))))
       all_params.append(params)

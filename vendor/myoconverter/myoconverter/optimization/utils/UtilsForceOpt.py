@@ -134,7 +134,7 @@ def fmOptPSO_cust(mjc_model_path, muscle, joints, jnt_arr, act_arr,\
     p = x  # assign the particle values
 
     obj_g = []  # initilize an empty global cost function value
-    obj_g_old = []  # old cost function value
+    obj_g_old = None  # old cost function value (MOTOR: None, not []: numpy 2 refuses a float == [] test)
     obj_g_iter = 0 # number of iterations that contain the same obj_g
 
     itera = 0  # interation starts

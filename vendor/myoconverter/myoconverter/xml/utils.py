@@ -29,7 +29,9 @@ def str2vec(string):
   return np.array(string.split(), dtype=float)
 
 def vec2str(vec):
-  return ' '.join(['%.4g' % num for num in vec])
+  # MOTOR: numbers written in full ('%.17g'); '%.4g' rounded every position, axis and angle to 4 digits (pi/2 as 1.571:
+  # 0.012 degrees; 0.05 mm on a 0.29 m offset).
+  return ' '.join(['%.17g' % num for num in vec])
 
 def num2str(x):
   if isinstance(x, (np.ndarray, list)):

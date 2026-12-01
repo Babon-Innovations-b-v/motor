@@ -304,30 +304,30 @@ def getJointsSpannedByMuscle(osimModel, OSMuscleName):
         DistalBodyName  = muscleAttach[0][0]
         ProximalBodyName= muscleAttach[-1][0]
 
-    # start from distal body, moving upward to proximal
-    bodyName = DistalBodyName  
+    # MOTOR: the joints between the two bodies are those on each body's way to the root below the body the two ways
+    # share. Walking from the distal body until the proximal one, or the ground, took every joint to the root when the
+    # two sit on different branches (Seth 2019's clavicle and humerus: the thorax's own three turns too, 3^10 poses in
+    # step 3).
+    def wayToRoot(name):
+        way = []
+        while name != 'ground':
+            joint = getChildBodyJoint(jointStructure, name)
+            way.append((joint, name))
+            name = jointStructure[joint]['parentFrame']
+        return way
 
-    spannedJointNameOld = ''
+    distalWay, proximalWay = wayToRoot(DistalBodyName), wayToRoot(ProximalBodyName)
+    sharedBodies = {'ground'} | {name for _, name in distalWay} & {name for _, name in proximalWay}
+    spanned = [joint for joint, name in distalWay if name not in sharedBodies]
+    spanned += [joint for joint, name in proximalWay if name not in sharedBodies]
+
     NoDofjointNameSet = []
     jointNameSet = []
-    
-    while (bodyName != ProximalBodyName and bodyName != 'ground'):
-        spannedJointName = getChildBodyJoint(jointStructure, bodyName)
-        spannedJoint = osimModel.getJointSet().get(spannedJointName)
-
-        if spannedJointName != spannedJointNameOld:
-
-            # bodyName = jointStructure[spannedJointName]['parentFrame']
-
-            # spannedJointNameOld = spannedJointName
-        # else:
-            if spannedJoint.numCoordinates() != 0:
-                jointNameSet.append(spannedJointName)
-            else:
-                NoDofjointNameSet.append(spannedJointName)
-
-        spannedJointNameOld = spannedJointName
-        bodyName = jointStructure[spannedJointName]['parentFrame']
+    for spannedJointName in spanned:
+        if osimModel.getJointSet().get(spannedJointName).numCoordinates() != 0:
+            jointNameSet.append(spannedJointName)
+        else:
+            NoDofjointNameSet.append(spannedJointName)
 
     if not jointNameSet:
         print(['No joint detected for muscle ',OSMuscleName])

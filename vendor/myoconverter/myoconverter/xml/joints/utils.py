@@ -81,6 +81,15 @@ def estimate_axis(socket_child_frame, axis):
   # Return new axis
   return child_rotation.apply(axis)
 
+def estimate_position(socket_child_frame):
+  """ MOTOR: a MuJoCo joint's position, the child frame's origin in the child body (it was left at the body's origin,
+  right only when the child frame sits there).
+
+  :param socket_child_frame: Child frame socket
+  :return: MuJoCo joint position
+  """
+  return str2vec(socket_child_frame.find("translation").text)
+
 def plot_and_save_figure(x_values, y_values, fit, params, independent_coordinate, output_dir):
 
   # Initialise figure

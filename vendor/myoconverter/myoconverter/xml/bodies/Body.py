@@ -32,11 +32,15 @@ class Body(IParser):
     parent_orientation = str2vec(socket_parent_frame.find("orientation").text)
 
     # Translate/rotate body position if needed
+    # MOTOR: the body is the parent frame times the child frame's inverse, X_p X_c^-1 (rotation R_p R_c^-1, position
+    # p_p - R_p R_c^-1 p_c); the child offset was subtracted unturned and the rotations composed the other way round,
+    # right only for a child frame at the body's origin with no turn (Seth 2019's scapula has both).
     child_position = str2vec(socket_child_frame.find("translation").text)
-    parent_position -= child_position
     child_orientation = str2vec(socket_child_frame.find("orientation").text)
     child_rotation = Rotation.from_euler("XYZ", child_orientation)
-    parent_orientation = (child_rotation.inv() * Rotation.from_euler("XYZ", parent_orientation)).as_euler("XYZ")
+    body_rotation = Rotation.from_euler("XYZ", parent_orientation) * child_rotation.inv()
+    parent_position = parent_position - body_rotation.apply(child_position)
+    parent_orientation = body_rotation.as_euler("XYZ")
 
     if root_body:
       # Does this apply to all models? Looks like it. Need to rotate by 90 degrees along x axis

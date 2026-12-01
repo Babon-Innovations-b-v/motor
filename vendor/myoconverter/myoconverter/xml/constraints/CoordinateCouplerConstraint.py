@@ -81,6 +81,18 @@ class CoordinateCouplerConstraint(IParser):
       # Dummy linear fit function
       fit = np.polynomial.polynomial.Polynomial.fit([0, 1], [0, 1], 1)
 
+    elif coupled_coordinates_function.tag == "PolynomialFunction":
+
+      # MOTOR: a polynomial up to the fourth power is MuJoCo's own coupling, taken as is. OpenSim lists the
+      # coefficients highest power first; MuJoCo's polycoef lowest first.
+      coefs = str2vec(coupled_coordinates_function.find("coefficients").text)[::-1]
+      if len(coefs) > 5 and np.any(coefs[5:] != 0):
+        logger.critical(f"PolynomialFunction of degree {len(coefs) - 1} in {xml.attrib['name']}: MuJoCo couplings "
+                        f"stop at the fourth power")
+        raise NotImplementedError
+      polycoef = np.zeros((5,))
+      polycoef[:min(len(coefs), 5)] = coefs[:5]
+
     else:
       logger.critical(f"Function type {coupled_coordinates_function.tag} has not been implemented")
       raise NotImplementedError

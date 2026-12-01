@@ -315,6 +315,10 @@ def sortMuscleWrapSiteJoint(mjc_model, muscle_para_osim):
 
                 # now move the wrapping object back to the origional location
                 mjc_model.geom(wrap_id).pos = wrapInfo[2]
+                # MOTOR: and its side site, whatever the probe found: it was put back only when the wrap changed the
+                # moment arms, so a wrap that did not was left with its side site 10 radii out on each axis (Seth
+                # 2019's lowest latissimus wrapped the ribcage on the wrong side: 338 mm of length).
+                mjc_model.site(siteInfo[0]).pos = siteInfo[1]
 
     return muscle_para_osim
 
@@ -343,6 +347,27 @@ def updateSiteSide(mjc_model):
 #     # load mujoco simulation models
 #     return mujoco_py.MjSim(mujocoModel)
 
+
+def coupledMomentArms(mjc_model, mjc_data, muscle_idx, joints_idx, angles):
+    '''
+    MOTOR: the share of each joint coupled to a swept joint in that joint's moment arm. OpenSim's moment arm about a
+    coordinate counts the coordinates a CoordinateCouplerConstraint ties to it; MuJoCo's actuator_moment is per dof,
+    so a coupled joint's moment arm times its polynomial's slope is added to its leading joint's. Without it a muscle
+    over Seth 2019's scapula missed the slide that follows scapula elevation (about 50 mm of moment arm).
+    '''
+    shares = np.zeros(len(joints_idx))
+    for eq in range(mjc_model.neq):
+        if mjc_model.eq_type[eq] != mujoco.mjtEq.mjEQ_JOINT or not mjc_model.eq_active[eq]:
+            continue
+        leader = mjc_model.eq_obj2id[eq]
+        if leader < 0 or leader not in joints_idx:
+            continue
+        place = list(joints_idx).index(leader)
+        coefficients = mjc_model.eq_data[eq][:5]
+        slope = sum(power * coefficients[power] * angles[place] ** (power - 1) for power in range(1, 5))
+        follower_dof = mjc_model.jnt_dofadr[mjc_model.eq_obj1id[eq]]
+        shares[place] += mjc_data.actuator_moment[muscle_idx, follower_dof] * slope
+    return shares
 
 def computeMomentArmMuscleJoints(mjc_model, muscle, joints, ang_ranges, evalN):
     '''
@@ -385,7 +410,8 @@ def computeMomentArmMuscleJoints(mjc_model, muscle, joints, ang_ranges, evalN):
         mujoco.mj_step(mjc_model, mjc_data)
             
         mom_arm_sub = mjc_data.actuator_moment[muscles_idx, joints_idx].copy()
-        
+        mom_arm_sub += coupledMomentArms(mjc_model, mjc_data, muscles_idx, joints_idx, setAngleDofs)
+
         # if dependencyJnts: 
         #     # if there are dependency joint, then calculate moment arm using
         #     # finite difference method, based on dTendon_Len/dJoint_ang
@@ -473,7 +499,8 @@ def updateWrapSites(mjc_model, wrap_type, wrap_id, pos_wrap, size_wrap, rot_wrap
         for isi, side_id in enumerate(side_ids):
             cylinderical_side = np.array([1.2*vec_optimized[0], vec_optimized[5 + 2*isi], vec_optimized[5 + 2*isi + 1]])
             cartesian_side = cylindarical2cartesian(np.array([0, 0, 0]), cylinderical_side)
-            rotation_side = quaternionRotaion(rot_wrap, cartesian_side)  + pos_wrap
+            # MOTOR: the side site around the cylinder's fitted centre, not its first one
+            rotation_side = quaternionRotaion(rot_wrap, cartesian_side) + vec_optimized[2:5]
             mjc_model.site(side_id).pos = rotation_side
         
     elif wrap_type == 'ELLIPSOID_SPHERE':
@@ -481,11 +508,13 @@ def updateWrapSites(mjc_model, wrap_type, wrap_id, pos_wrap, size_wrap, rot_wrap
         # update wrap size, location, as well as the site locations
         mjc_model.geom(wrap_id).size[0] = vec_optimized[0]
         mjc_model.geom(wrap_id).pos = vec_optimized[1:4]
-        
+
         for isi, side_id in enumerate(side_ids):
             spherical_side = np.array([1.2*vec_optimized[0], vec_optimized[4 + 2*isi], vec_optimized[4 + 2*isi + 1]])
             cartesian_side = spherical2cartesian(np.array([0, 0, 0]), spherical_side)
-            rotation_side = quaternionRotaion(rot_wrap, cartesian_side) + pos_wrap
+            # MOTOR: the side site around the sphere's fitted centre, not its first one (it was left behind when the
+            # sphere moved)
+            rotation_side = quaternionRotaion(rot_wrap, cartesian_side) + vec_optimized[1:4]
             mjc_model.site(side_id).pos = rotation_side
     
     elif wrap_type == 'SPHERE':
