@@ -348,6 +348,39 @@ def updateSiteSide(mjc_model):
 #     return mujoco_py.MjSim(mujocoModel)
 
 
+def openSimDefaults(mjc_model):
+    '''
+    MOTOR: the pose a sweep starts from, each joint at its OpenSim coordinate's default value (step 1 writes it as the
+    joint's first user value). OpenSim's moment arms and forces are computed with every coordinate not swept at its
+    default (initSystem's state); MuJoCo's started from zero, so the two were compared in different poses (Seth 2019:
+    the clavicle 17 degrees and the humerus' axial rotation 59 degrees apart).
+    '''
+    qpos = np.zeros(mjc_model.nq)
+    if mjc_model.nuser_jnt < 1:
+        return qpos
+    for joint in range(mjc_model.njnt):
+        if int(mjc_model.jnt_type[joint]) in (int(mujoco.mjtJoint.mjJNT_HINGE), int(mujoco.mjtJoint.mjJNT_SLIDE)):
+            qpos[mjc_model.jnt_qposadr[joint]] = mjc_model.jnt_user[joint][0]
+    # a joint coupled to another follows its leader's default, as OpenSim's assembly has it
+    for eq in range(mjc_model.neq):
+        if int(mjc_model.eq_type[eq]) == int(mujoco.mjtEq.mjEQ_JOINT) and mjc_model.eq_active[eq] \
+                and mjc_model.eq_obj2id[eq] >= 0:
+            leader = qpos[mjc_model.jnt_qposadr[mjc_model.eq_obj2id[eq]]]
+            qpos[mjc_model.jnt_qposadr[mjc_model.eq_obj1id[eq]]] = np.polynomial.polynomial.polyval(
+                leader, mjc_model.eq_data[eq][:5])
+    return qpos
+
+def tiltedQuat(quat, tilt):
+    '''
+    MOTOR: a geom's quaternion (w, x, y, z) turned by `tilt[0]` about its own x axis and `tilt[1]` about its own y.
+    '''
+    turn = np.zeros(4)
+    mujoco.mju_axisAngle2Quat(turn, np.array([tilt[0], tilt[1], 0.0]) / max(np.hypot(tilt[0], tilt[1]), 1e-12),
+                              np.hypot(tilt[0], tilt[1]))
+    tilted = np.zeros(4)
+    mujoco.mju_mulQuat(tilted, np.asarray(quat, dtype=float), turn)
+    return tilted
+
 def coupledMomentArms(mjc_model, mjc_data, muscle_idx, joints_idx, angles):
     '''
     MOTOR: the share of each joint coupled to a swept joint in that joint's moment arm. OpenSim's moment arm about a
@@ -394,7 +427,7 @@ def computeMomentArmMuscleJoints(mjc_model, muscle, joints, ang_ranges, evalN):
     mom_arm =[]
     #  for im, muscle in enumerate(muscles):  does not run through muscles, only one
     for setAngleDofs in itertools.product(*ang_meshes):
-        mjc_data.qpos[:] = np.zeros(len(mjc_data.qpos),)
+        mjc_data.qpos[:] = openSimDefaults(mjc_model)  # MOTOR: OpenSim's default pose, as OpenSim's side has it
         mjc_data.qvel[:] = np.zeros(len(mjc_data.qvel),)
         mjc_data.qpos[joints_idx] = setAngleDofs
         
@@ -495,12 +528,19 @@ def updateWrapSites(mjc_model, wrap_type, wrap_id, pos_wrap, size_wrap, rot_wrap
         
         mjc_model.geom(wrap_id).size[0:2] = vec_optimized[0:2]
         mjc_model.geom(wrap_id).pos = vec_optimized[2:5]
-        
+
+        # MOTOR: the cylinder's axis tilted too, by the last two values (about its own x and y): an ellipsoid is
+        # locally a cylinder across the muscle's way over it, which is the ellipsoid's long axis only for a muscle
+        # running round it level
+        tilt = vec_optimized[5 + 2*len(side_ids):7 + 2*len(side_ids)]
+        tilted = tiltedQuat(rot_wrap, tilt)
+        mjc_model.geom(wrap_id).quat = tilted
+
         for isi, side_id in enumerate(side_ids):
             cylinderical_side = np.array([1.2*vec_optimized[0], vec_optimized[5 + 2*isi], vec_optimized[5 + 2*isi + 1]])
             cartesian_side = cylindarical2cartesian(np.array([0, 0, 0]), cylinderical_side)
-            # MOTOR: the side site around the cylinder's fitted centre, not its first one
-            rotation_side = quaternionRotaion(rot_wrap, cartesian_side) + vec_optimized[2:5]
+            # MOTOR: the side site around the cylinder's fitted centre and axis, not its first ones
+            rotation_side = quaternionRotaion(tilted, cartesian_side) + vec_optimized[2:5]
             mjc_model.site(side_id).pos = rotation_side
         
     elif wrap_type == 'ELLIPSOID_SPHERE':
@@ -591,7 +631,7 @@ def getMuscleForceLengthCurvesSim(mjc_model, muscle, joints, jnt_arr, act_arr):
         
         for ij, setAngleDofs in enumerate(jnt_arr):
             
-            mjc_data.qpos[:] = np.zeros(len(mjc_data.qpos),)
+            mjc_data.qpos[:] = openSimDefaults(mjc_model)  # MOTOR: OpenSim's default pose, as OpenSim's side has it
             mjc_data.qvel[:] = np.zeros(len(mjc_data.qvel),)
             mjc_data.qpos[joints_idx] = setAngleDofs
             

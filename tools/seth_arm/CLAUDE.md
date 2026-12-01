@@ -21,6 +21,11 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   for each muscle only the wrap surfaces OpenSim bends it around in 400 trial poses. The paper's zip is an argument
   (from the bucket); nothing of it enters the repository.
 - **Measured** (2026-12-01, the converted file against OpenSim 4.6's chain model on 60 trial poses, the arm and
-  clavicle at random): 27 of 33 muscles' moment arms within 15 % of OpenSim's at their worst joint, 20 exact; left:
-  SerratusAnterior_M 78 % (12 mm), PectoralisMajorThorax_M 31 %, Subscapularis_M and _S, Infraspinatus_S and _I 22 to
-  30 % (3 to 4 mm). Steps 1 to 3 take 21 minutes on this PC's 24 cores.
+  clavicle at random): 27 of 33 muscles' moment arms within 15 % of OpenSim's at their worst joint, 19 exact. Left:
+  SerratusAnterior_M 50 %, PectoralisMajorThorax_M 30 %, Subscapularis_M and _S, Infraspinatus_S and _I 21 to 30 % (2.5
+  to 7.7 mm). With their wrap surfaces taken out of both models all six match exactly: the gap is MuJoCo bending them
+  less often than OpenSim (Subscapularis_S never, against always). OpenSim's one-sided wrap surfaces push a path round
+  their allowed side even when its straight line misses them; MuJoCo 3 bends a path only when the line hits. MuJoCo
+  4.0's side site rule does what OpenSim does, but Newton (1.8.0, 2026-11-11) still needs MuJoCo 3.17. A move of MOTOR
+  to MuJoCo 4 changes every side site: rerun and recheck this conversion then. Steps 1 to 3 take 21 minutes on this
+  PC's 24 cores.

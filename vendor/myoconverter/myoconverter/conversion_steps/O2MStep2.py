@@ -336,7 +336,9 @@ class MomentArmOpt:
                             
                             wrap_type_opt = 'ELLIPSOID_CYLINDER'
 
-                            opt_range = 0.25  # range of the wrap object size change
+                            # MOTOR: 0.5, not 0.25: the cylinder stands in for an ellipsoid as a whole, and its
+                            # best size and place for one muscle can lie well off the ellipsoid's own
+                            opt_range = 0.5  # range of the wrap object size change
                         
                             # bounds of cylinder radius
                             optParam_lb.append((1 - opt_range)*size_wrap[0])
@@ -356,7 +358,12 @@ class MomentArmOpt:
                             
                             optParam_lb.append(-size_wrap[1])  # the translation bounds
                             optParam_ub.append(size_wrap[1])
-                                                    
+
+                            # MOTOR: the cylinder's tilt about its own x and y axes (UtilsMujoco.tiltedQuat)
+                            for _ in range(2):
+                                optParam_lb.append(-pi/4)
+                                optParam_ub.append(pi/4)
+
                             # run optimization with PSO optimizer
                             opt_site, self.mjc_model  = maOptPSO_cust(cvt2_model_path, muscle, joints,\
                                                             muscle_para['mjc_coordinate_ranges'][i_jnt],\

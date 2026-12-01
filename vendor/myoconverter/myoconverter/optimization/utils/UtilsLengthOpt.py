@@ -239,7 +239,7 @@ def maOptPSO_cust(mjc_model_path, muscle, joints, joint_ranges, side_id, wrap_ty
         break_threshold = 0.25  # when more than #% particles have the same values, then stop the optimization,
     else:
         n_particles = 10*dimensions  # particle number is set to be 10 times the parameter demensions
-        iteration_max = 50
+        iteration_max = 100  # MOTOR: 100, not 50: quality is not traded for time (it still stops once settled)
         break_threshold = 0.5
         
     

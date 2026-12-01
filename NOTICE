@@ -80,6 +80,14 @@ vendor/myoconverter/
     optimization/utils/UtilsOpensim.py, xml/path_wraps/utils.py, conversion_steps/O2MSteps.py, O2MPipeline.py
                                   before step 2, a muscle's path keeps only the wrapping objects OpenSim bends it
                                   around in at least one pose (recorded poses when given, option wrap_poses)
+    optimization/utils/UtilsMujoco.py (openSimDefaults)
+                                  a MuJoCo sweep starts from OpenSim's default pose, coupled joints following, as
+                                  OpenSim's side does (it started from zero: Seth's clavicle 17 degrees and humeral
+                                  rotation 59 degrees apart)
+    xml/wrap_objects/WrapEllipsoid.py, optimization/utils/UtilsMujoco.py (tiltedQuat), conversion_steps/O2MStep2.py,
+    optimization/utils/UtilsLengthOpt.py
+                                  an ellipsoid's cylinder stand-in also fitted for its tilt, within 50 % of its size
+                                  and place, over up to 100 search rounds
     optimization/model_states/OsimMuscleStates.py
                                   the OpenSim moment arms and force maps computed for the muscles side by side, one
                                   process each
