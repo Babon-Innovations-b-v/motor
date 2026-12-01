@@ -20,10 +20,15 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   coordinates at a full turn; MyoConverter fits over the range Seth's recorded trials cover plus 10 degrees, and keeps
   for each muscle only the wrap surfaces OpenSim bends it around in 400 trial poses. The paper's zip is an argument
   (from the bucket); nothing of it enters the repository.
+- **Holzbaur's elbow muscles** (`_holzbaur`, owner, 2026-12-01): Seth's humerus, ulna and radius are Holzbaur 2005's
+  own frames (the same elbow and forearm places and axes), so TRIlat, TRImed, ANC, BRA and BRD and their wrap surfaces
+  are read from vendor/holzbaur2005's SIMM files and added as written, each with Seth's TRIlong's muscle model. The
+  elbow and forearm are unlocked (Seth's study held them locked), and Seth's TRIlong runs behind the elbow on
+  Holzbaur's two lower humerus points to his olecranon: Seth's ulna attachment, 4 cm lower, made it a flexor past
+  1.4 rad (+12.7 mm at 1.8). Not yet validated against EMG: the mix needs its own check (owner, 2026-12-01).
 - **Measured** (2026-12-01, MuJoCo 4.0.1, the converted file against OpenSim 4.6's chain model on 60 trial poses, the
-  arm and clavicle at random): 29 of 33 muscles' moment arms within 15 % of OpenSim's at their worst joint, 22 exact.
-  Left: Subscapularis_M 30 %, Infraspinatus_I 26 %, Infraspinatus_S 21 %, SerratusAnterior_M 19 % (2.4 to 4.4 mm).
-  The three cuff muscles bend round two wrap surfaces on one stretch in OpenSim (a cylinder and the humeral head's);
-  MuJoCo 4.0 holds one wrap surface between two points, so one is left out. MuJoCo 4.0's side sites (a tendon goes
-  round the side its side site shows, even when its straight line misses) do what OpenSim's one-sided surfaces do.
+  arm, elbow and clavicle at random): 34 of 38 muscles' moment arms within 15 % of OpenSim's at their worst joint, 22
+  exact; every elbow muscle within 7 %. Left: Subscapularis_M 30 %, Infraspinatus_S and _I 21 %, SerratusAnterior_M
+  19 to 36 % (step 2's search is random: it varies run to run). The three cuff muscles bend round two wrap surfaces
+  on one stretch in OpenSim (a cylinder and the humeral head's); MuJoCo 4.0 holds one wrap surface between two points.
   Steps 1 to 3 take about 21 minutes on this PC's 24 cores.

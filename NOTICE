@@ -49,9 +49,22 @@ vendor/seth2019/
                       myoconverter, Apache-2.0) at commit cadf380. Changes: the ScapulothoracicJoint written as plain
                       joints (two helper bodies, a slide coupled to the elevation by a cubic; the scapula within
                       0.014 mm of the original), the AC point constraint as a MuJoCo connect, the meshes as STL,
-                      MyoConverter's muscle path and force fit. The file's own comment says MyoConverter's output is
+                      MyoConverter's muscle path and force fit; Holzbaur 2005's five elbow muscles added and Seth's
+                      TRIlong held behind the elbow by Holzbaur's points (vendor/holzbaur2005); the elbow and forearm
+                      unlocked (Seth's study held them locked). The file's own comment says MyoConverter's output is
                       Apache-2.0; the model in it is Seth et al.'s, under CC BY 4.0 as above.
   The zip's experimental data (EMG and markers of the study's participants) is not in this repository.
+
+vendor/holzbaur2005/
+  The Stanford-VA upper limb model of Holzbaur KRS, Murray WM, Delp SL, "A model of the upper extremity for simulating
+  musculoskeletal surgery and analyzing neuromuscular control", Annals of Biomedical Engineering 33:829-840 (2005),
+  from simtk.org/projects/up-ext-model, UpperExtremityModel.zip (sha256
+  f6b38ec76d444ab14013fa850d2292685d2e692ca64346b3f1200a92a12916c9): its SIMM joint and muscle files, unchanged.
+  Copyright (c) 2005, Stanford University and VA Palo Alto Health Care System. BSD 3-Clause License, its use to be
+  acknowledged by citing that paper: vendor/holzbaur2005/LICENSE.txt (SimTK's text, its cut-off disclaimer completed
+  and marked). tools/seth_arm takes from it the elbow muscles Seth 2019 leaves out (TRIlat, TRImed, ANC, BRA, BRD), the
+  wrap surfaces they use (TRI, ANC, Elbow_BIC_BRD), and for Seth's TRIlong its two lower humerus points and its
+  olecranon attachment; vendor/seth2019/mujoco carries them (CHANGED as listed there).
 
 vendor/myoconverter/
   MyoConverter (github.com/MyoHub/myoconverter), the OpenSim to MuJoCo converter of MyoHub, at commit cadf380

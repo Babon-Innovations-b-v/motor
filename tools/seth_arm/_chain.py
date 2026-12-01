@@ -11,7 +11,10 @@ Rx(abduction) Ry(elevation) (0, 0, c), so the joint is the chain
 with st_slide held to (a - c) sin(elevation) by a coupling: a cubic, as MuJoCo's couplings stop at the fourth power.
 """
 import math
+import pathlib
 import xml.etree.ElementTree as ET
+
+import _holzbaur
 
 # sin(q) as c1 q + c3 q^3, least squares over +-45 degrees: within 0.036 mm of (a - c) sin(q) there for Seth's ellipsoid.
 SINE_CUBIC = (0.9992575521898673, -0.16102898755816497)
@@ -100,11 +103,18 @@ def _narrowed(root, ranges):
             coordinate.find("range").text = " ".join(repr(value) for value in ranges[coordinate.get("name")])
 
 
+HOLZBAUR = pathlib.Path(__file__).resolve().parents[2] / "vendor" / "holzbaur2005"
+
+
 def chained(source, target, ranges):
     """Write Seth's `source` model to `target` with its ScapulothoracicJoint as the chain, without its AC
     PointConstraint (MyoConverter reads neither; `_placed` puts the AC joint back in MuJoCo), and with the coordinates
-    in `ranges` given those ranges (the ones MyoConverter fits over, `_trials`)."""
+    in `ranges` given those ranges (the ones MyoConverter fits over, `_trials`); Holzbaur's elbow muscles added and
+    the elbow and forearm unlocked (`_holzbaur`)."""
     tree = ET.parse(source)
+    _holzbaur.unlocked(tree.getroot())
+    _holzbaur.added(tree.getroot(), (HOLZBAUR / "Stanford VA upper limb model.msl").read_text(),
+                    (HOLZBAUR / "Stanford VA upper limb model.jnt").read_text())
     _narrowed(tree.getroot(), ranges)
     joint_set = tree.getroot().find(".//JointSet/objects")
     joint = joint_set.find("ScapulothoracicJoint")
