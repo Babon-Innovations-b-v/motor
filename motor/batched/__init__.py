@@ -47,7 +47,7 @@ class Card:
         self.data = {}
         self.synced = None
         self.records = records_bound(model)
-        self.chunk = chunk_worlds(model, self.records)
+        self.chunk = chunk_worlds(model, self.records, int(getattr(mjw_model, "max_ten_J_rownnz", 0)))
 
     def sync(self):
         """The model's masses, inertias and centres of mass on the card as they stand on the CPU's model."""
@@ -177,10 +177,13 @@ def records_bound(model):
     return max(1, CHAIN_WALKS * int(np.max(model.ten_J_rownnz, initial=0)))
 
 
-def chunk_worlds(model, records):
-    """Worlds a launch so its widest summing kernel (a world's bodies, wraps or actuators, `records` each) keeps at most
-    RECORDS_MOST records an array; at most CHUNK, at least one."""
-    return int(min(CHUNK, max(1, RECORDS_MOST // (records * max(model.nbody, model.nwrap, model.nu, 1)))))
+def chunk_worlds(model, records, tendon_nonzeros=0):
+    """Worlds a launch so its widest summing kernel (a world's bodies, wraps or actuators, or MuJoCo Warp 4's tendon
+    passive launch, a thread a tendon and Jacobian nonzero, `tendon_nonzeros` the most a tendon has; `records` each)
+    keeps at most RECORDS_MOST records an array; at most CHUNK, at least one. The tendon launch asked 5.6 GB at 1024
+    worlds on MyoFullBody (#15, 2026-12-02); each world is solved on its own, so a smaller chunk changes no number."""
+    widest = max(model.nbody, model.nwrap, model.nu, model.ntendon * tendon_nonzeros, 1)
+    return int(min(CHUNK, max(1, RECORDS_MOST // (records * widest))))
 
 
 @contextlib.contextmanager
