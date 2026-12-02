@@ -120,7 +120,9 @@ vendor/myoconverter/
                                   its force-length curve's width, passive peak and force scale fitted by least squares
                                   to OpenSim's force at full activation and at rest; it replaces a random search of
                                   the length scale against the force at full activation alone, with the curve fixed
-                                  wide, which bent the scale (passive forces up to 4 times OpenSim's)
+                                  wide, which bent the scale (passive forces up to 4 times OpenSim's); the passive
+                                  curve gets its own width (biasprm apart from gainprm), kept when step 3 copies
+                                  gainprm into biasprm
     optimization/utils/UtilsOpensim.py
                                   a muscle's joints are those between its two bodies, below the body their ways to the
                                   root share (walking to the root took every joint when the bodies sit on two branches)

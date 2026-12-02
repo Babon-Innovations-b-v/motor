@@ -30,12 +30,17 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   searched each muscle's length scale at random against its force at full activation, with the force-length curve
   fixed wide, so the scale bent (passive forces up to 4 times OpenSim's). Now a rigid tendon's fibre length sets the
   scale and least squares fits the curve's width, passive peak and force scale to OpenSim's force at full activation
-  and at rest, against OpenSim's lengths (a fit pose by pose would bend the curve where MuJoCo's path is off).
+  and at rest, against OpenSim's lengths (a fit pose by pose would bend the curve where MuJoCo's path is off). The
+  passive curve has its own width (biasprm's lmax, apart from gainprm's): with one width the active curve set the
+  passive one's, and Infraspinatus_S pulled 354 N at rest in Seth's default pose where OpenSim's pulls 242 N (now
+  288 N). MuJoCo's passive curve is a parabola then a line, OpenSim's an exponential: Infraspinatus_I still pulls
+  121 N there against 71 N.
 - **Measured** (2026-12-02, MuJoCo 4.0.1, the converted file against OpenSim 4.6's chain model). Moment arms, 60 trial
   poses with the arm, elbow and clavicle at random: 34 of 38 muscles within 15 % of OpenSim's at their worst joint,
   21 exact; every elbow muscle within 7 %. Left: Subscapularis_M 30 %, Infraspinatus_S and _I 22 to 25 %,
   SerratusAnterior_M 19 to 52 % (step 2's search is random: it varies run to run). The three cuff muscles bend round
   two wrap surfaces on one stretch in OpenSim (a cylinder and the humeral head's); MuJoCo 4.0 holds one wrap surface
-  between two points. Muscle force, 54 trial poses (3 a trial): at rest median miss 4.7 N, 90th percentile 18 N,
-  worst 116 N (was 5.6, 62, 452); at full activation 19, 58, 171 N (was 28, 80, 272). EMG: tools/seth_emg. Steps 1
+  between two points. Muscle force, 54 trial poses (3 a trial): at rest median miss 4.7 N, 90th percentile 15 N,
+  worst 100 N (one curve width: 4.7, 18, 116; MyoConverter's search: 5.6, 62, 452); at full activation 17, 50, 171 N
+  (19, 58, 171; 28, 80, 272). EMG: tools/seth_emg. Steps 1
   to 3 take about 25 minutes on this PC's 24 cores.

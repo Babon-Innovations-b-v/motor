@@ -292,8 +292,10 @@ class MuscleForceOpt:
             muscle_inst.gainprm[6] = 10
             muscle_inst.gainprm[8] = 1.4
             
-            # copy the parameter from gainprm to biasprm
+            # copy the parameter from gainprm to biasprm, but for the passive curve's own width (MOTOR: fitForceShape)
+            passive_width = float(muscle_inst.biasprm[5])
             muscle_inst.biasprm = muscle_inst.gainprm
+            muscle_inst.biasprm[5] = passive_width
 
         # save the updated model
         cvt3_model_path = self.mjc_model_path[0:-8] + 'cvt3.xml'

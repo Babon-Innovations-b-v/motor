@@ -11,9 +11,10 @@ the repository.
   Seth's 0.28 is CMC on his subject-scaled model: a different method and model, shown for reference.
 - **The inverse dynamics run on the motion's own acceleration**: `mj_forward` writes its own into `data.qacc`, so it is
   put back before `mj_inverse` (that bug left 30 to 70 N m unexplained and an EMG r of -0.09).
-- **Measured** (2026-12-02, the arm of that day's tools/seth_arm run): mean r with EMG over Seth's 11 muscles, MuJoCo
-  0.21, OpenSim 0.22, Seth's CMC 0.28; MuJoCo's activations against OpenSim's for the 11 muscles OpenSim works,
-  median r 0.75 (TrapeziusClavicle_S lowest, 0.09); muscles' miss of the needed joint force 0.0035 N m (median).
-  Earlier arms of the same night scored 0.20 to 0.23: step 2's random search moves it by that much.
+- **Measured** (2026-12-02, the arm of that day's tools/seth_arm run with the passive curve's own width): mean r with
+  EMG over Seth's 11 muscles, MuJoCo 0.20, OpenSim 0.22, Seth's CMC 0.28; MuJoCo's activations against OpenSim's for
+  the 11 muscles OpenSim works, median r 0.80 (TrapeziusClavicle_S lowest, 0.20; one curve width: 0.75 and 0.09);
+  muscles' miss of the needed joint force 0.0035 N m (median). Arms of the same day scored 0.20 to 0.23: step 2's
+  random search moves it by that much.
 - **OpenSim runs one trial a process** and its .sto files are the record: OpenSim can end the process before Python's
   own buffered output is written.

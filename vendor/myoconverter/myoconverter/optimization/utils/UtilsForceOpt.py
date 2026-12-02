@@ -230,10 +230,12 @@ def fmOptPSO_cust(mjc_model_path, muscle, joints, jnt_arr, act_arr,\
 # fit the curve's shape: Seth 2019's Infraspinatus_S at 1.31 optimal fibre lengths where its fibres are at 1.11, its
 # passive force 4 times OpenSim's in his trials. Here the scale is a rigid tendon's, and least squares fits the
 # curve's width (lmin, lmax), its passive peak (fpmax) and the force scale to OpenSim's force at full activation and
-# at rest, against OpenSim's lengths at step 3's poses.
-SHAPE_START = [0.5, 1.6, 1.3, 1.0]  # lmin, lmax, fpmax, force scale: MuJoCo's own muscle defaults, scale 1
-SHAPE_LOW = [0.0, 1.05, 0.0, 0.5]
-SHAPE_HIGH = [0.95, 2.5, 5.0, 2.0]
+# at rest, against OpenSim's lengths at step 3's poses. The passive curve has its own width (biasprm's lmax, apart from
+# gainprm's): with one width for both, the active curve set the passive one's and Seth's Infraspinatus_S pulled 354 N
+# at rest in his default pose where OpenSim's pulls 242 N.
+SHAPE_START = [0.5, 1.6, 1.3, 1.0, 1.6]  # lmin, lmax, fpmax, force scale, passive lmax: MuJoCo's defaults, scale 1
+SHAPE_LOW = [0.0, 1.05, 0.0, 0.5, 1.05]
+SHAPE_HIGH = [0.95, 2.5, 5.0, 2.0, 4.0]
 
 
 def fibreLength(mtu_length, fiber_opt, tendon_slack, pennation):
@@ -242,10 +244,10 @@ def fibreLength(mtu_length, fiber_opt, tendon_slack, pennation):
     return np.sqrt(along ** 2 + (fiber_opt * np.sin(pennation)) ** 2) / fiber_opt
 
 
-def shapeForces(prm, lengthrange, lengths):
+def shapeForces(gain, bias, lengthrange, lengths):
     """MuJoCo's muscle force at full activation and at rest, at rest speed, over its force scale: (total, passive)."""
-    passive = np.array([-mujoco.mju_muscleBias(length, lengthrange, 1.0, prm) for length in lengths])
-    active = np.array([-mujoco.mju_muscleGain(length, 0.0, lengthrange, 1.0, prm) for length in lengths])
+    passive = np.array([-mujoco.mju_muscleBias(length, lengthrange, 1.0, bias) for length in lengths])
+    active = np.array([-mujoco.mju_muscleGain(length, 0.0, lengthrange, 1.0, gain) for length in lengths])
     return active + passive, passive
 
 
@@ -271,16 +273,21 @@ def fitForceShape(mjc_model, muscle, joints, jnt_arr, osim_lengths, osim_total, 
     prm[3] = 1.0
     target = np.concatenate([np.array(osim_total).flatten(), np.array(osim_passive)[:1].flatten()])
 
+    def curves(free):
+        """(gainprm, biasprm) of the free parameters."""
+        gain = prm.copy()
+        gain[4], gain[5], gain[7], gain[2] = free[:4]
+        bias = gain.copy()
+        bias[5] = free[4]
+        return gain, bias
+
     def misses(free):
-        trial = prm.copy()
-        trial[4], trial[5], trial[7], trial[2] = free
-        return np.concatenate(shapeForces(trial, [low, high], lengths)) - target
+        return np.concatenate(shapeForces(*curves(free), [low, high], lengths)) - target
 
     found = least_squares(misses, SHAPE_START, bounds=(SHAPE_LOW, SHAPE_HIGH))
-    lmin, lmax, fpmax, scale = found.x
-    for params in (actuator.gainprm, actuator.biasprm):
-        params[0:2] = prm[0:2]
-        params[2], params[3], params[4], params[5], params[7] = scale, 1.0, lmin, lmax, fpmax
+    for params, fitted in zip((actuator.gainprm, actuator.biasprm), curves(found.x)):
+        params[:9] = fitted
+    lmin, lmax, fpmax, scale, _ = found.x
     return {"cost_org": float(np.sqrt(np.mean(misses(SHAPE_START) ** 2))),
             "cost_opt": float(np.sqrt(np.mean(found.fun ** 2))),
             "res_opt": np.array([prm[0], prm[1], fpmax, scale])}
