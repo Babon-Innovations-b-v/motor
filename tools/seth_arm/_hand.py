@@ -23,9 +23,28 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
-HAND = ("ECRL ECRB ECU FCR FCU PL FDS2 FDS3 FDS4 FDS5 FDP2 FDP3 FDP4 FDP5 EDC2 EDC3 EDC4 EDC5 EDM EIP EPL EPB FPL APL"
-        ).split()  # cross the wrist or hand. Lee's intrinsic muscles (RI, LU_RB, UI_UB 2 to 5) are left out: his file
-# gives each FDS's numbers (61.24 N, tendon slack 275 mm) on a path of 32 to 118 mm, so none ever pulls, in OpenSim too
+HAND = ("ECRL ECRB ECU FCR FCU PL FDS2 FDS3 FDS4 FDS5 FDP2 FDP3 FDP4 FDP5 EDC2 EDC3 EDC4 EDC5 EDM EIP EPL EPB FPL APL "
+        "RI2 LU_RB2 UI_UB2 RI3 LU_RB3 UI_UB3 RI4 LU_RB4 UI_UB4 RI5 LU_RB5 UI_UB5").split()  # cross the wrist or hand
+# Mirakhorlo et al. 2016, "Anatomical parameters for musculoskeletal modeling of the hand and wrist", Int Biomech
+# 3(1):40-49, doi:10.1080/23335432.2016.1191373 (CC BY 4.0), Table 2 as printed: optimal fibre length (mm), pennation
+# (degrees; recorded only above 10, 0 below; none printed for Lumbricales I) and PCSA (mm2) of one specimen.
+MIRAKHORLO = {"Lumbricales I": (78.4, 0.0, 7.2), "Lumbricales 2FDPIII": (73.7, 0.0, 12.8),
+              "Lumbricales III": (68.8, 0.0, 11.0), "Lumbricales V": (61.1, 0.0, 7.7),
+              "Dorsal Interosseus 1MC1": (39.6, 15.0, 62.1), "Dorsal Interosseus 1MC2": (19.6, 40.0, 110.9),
+              "Dorsal Interosseus 2": (19.9, 15.0, 123.5), "Dorsal Interosseus 3": (16.9, 25.0, 112.2),
+              "Dorsal Interosseus IV": (18.2, 20.0, 114.2), "Palmar Interosseus II": (25.6, 0.0, 51.7),
+              "Palmar Interosseus III": (20.9, 19.0, 58.9), "Palmar Interosseus V": (17.6, 0.0, 64.6),
+              "Abductor Digiti Minimi": (37.7, 0.0, 90.4)}
+# Lee's intrinsic elements (Lee et al. 2015: RI the radial interosseous to the proximal phalanx, UI_UB the ulnar one
+# through the ulnar band, LU_RB the lumbrical through the radial band), each the muscle on that side of its finger. The
+# middle finger's two dorsal interossei by origin: Mirakhorlo's "Dorsal Interosseus 3" rises from MC2/MC3 (the radial
+# one), "2" from MC3/MC4. Dorsal interosseous 1's two heads are one element.
+INTRINSIC = {"RI2": ("Dorsal Interosseus 1MC1", "Dorsal Interosseus 1MC2"), "UI_UB2": ("Palmar Interosseus II",),
+             "LU_RB2": ("Lumbricales I",), "RI3": ("Dorsal Interosseus 3",), "UI_UB3": ("Dorsal Interosseus 2",),
+             "LU_RB3": ("Lumbricales 2FDPIII",), "RI4": ("Palmar Interosseus III",),
+             "UI_UB4": ("Dorsal Interosseus IV",), "LU_RB4": ("Lumbricales III",),
+             "RI5": ("Palmar Interosseus V",), "UI_UB5": ("Abductor Digiti Minimi",), "LU_RB5": ("Lumbricales V",)}
+SPECIFIC_TENSION = 0.55  # N/mm2: Mirakhorlo et al. 2018's (doi:10.1080/10255842.2018.1490952), from O'Brien et al.
 FOREARM = ("PT", "PQ")  # Holzbaur's pronators: on the humerus, ulna and radius only. His supinator (SUP) is left out:
 # OpenSim 4.6 takes its path the long way round its cylinder past the neutral forearm (64 mm to 105 mm at once, #19)
 SETH_HAND, SETH_WRIST = "hand", "rc"  # Seth's rigid hand and its weld to the radius
@@ -249,8 +268,46 @@ def identities(root):
     return root
 
 
+def architecture(labels):
+    """One element's (optimal fibre length m, pennation rad, PCSA mm2) from Mirakhorlo's rows: PCSAs summed, fibre
+    length and pennation weighted by PCSA."""
+    rows = np.array([MIRAKHORLO[label] for label in labels])
+    weights = rows[:, 2] / rows[:, 2].sum()
+    return float(weights @ rows[:, 0]) / 1000, float(np.radians(weights @ rows[:, 1])), float(rows[:, 2].sum())
+
+
+def rest_lengths(root, names, work):
+    """The named muscles' path lengths (m) in Lee's default pose, by OpenSim."""
+    import opensim
+    path = work / "lee2015_paths.osim"
+    ET.ElementTree(root).write(path)
+    model = opensim.Model(str(path))
+    state = model.initSystem()
+    model.realizePosition(state)
+    return {name: model.getMuscles().get(name).getLength(state) for name in names}
+
+
+def measured(root, work):
+    """Lee's intrinsic muscles given Mirakhorlo's architecture in place (his file gives each FDS2's numbers, 61.24 N
+    and a 275 mm tendon on 32 to 118 mm paths, so none ever pulled): force PCSA times SPECIFIC_TENSION, and a tendon
+    slack length that puts the fibre at its optimal length in Lee's default pose."""
+    lengths = rest_lengths(root, INTRINSIC, work)
+    muscles = {muscle.get("name"): muscle for muscle in root.find(".//ForceSet/objects")}
+    for name, labels in INTRINSIC.items():
+        fibre, pennation, area = architecture(labels)
+        values = {"max_isometric_force": area * SPECIFIC_TENSION, "optimal_fiber_length": fibre,
+                  "tendon_slack_length": lengths[name] - fibre * np.cos(pennation),
+                  "pennation_angle_at_optimal": pennation}
+        for tag, value in values.items():
+            for source in MUSCLE_TAGS[tag]:
+                if muscles[name].find(source) is not None:
+                    muscles[name].find(source).text = repr(float(value))
+    return root
+
+
 def lee_root(work):
-    """Lee's model, upgraded into `work`, parsed, its frame paths absolute and its joint axes' functions written."""
+    """Lee's model, upgraded into `work`, parsed, its frame paths absolute, its joint axes' functions written and its
+    intrinsic muscles measured (`measured`)."""
     target = work / "lee2015_v4.osim"
     upgraded(SOURCE, target)
-    return identities(absolute(ET.parse(target).getroot()))
+    return measured(identities(absolute(ET.parse(target).getroot())), work)

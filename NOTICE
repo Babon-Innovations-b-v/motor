@@ -72,7 +72,14 @@ vendor/lee2015/
   geometry files" (sha256 0e7254c0a5c205cf33426abd50b7d350d6cd51f18d6bc09f0a7f9c356512dc31): its model file and the
   hand's bone geometry, unchanged. Holzbaur 2005's upper limb with joints for fingers 3 to 5 and the intrinsic finger
   muscles added. Copyright (c) 2015, Stanford University. MIT License: vendor/lee2015/LICENSE.txt. tools/seth_arm takes
-  from it the wrist, hand and fingers below Seth 2019's radius and the extrinsic muscles that cross them.
+  from it the wrist, hand and fingers below Seth 2019's radius and the muscles that cross them.
+
+tools/seth_arm/_hand.py (MIRAKHORLO)
+  Measured architecture of the hand's intrinsic muscles (optimal fibre length, pennation, PCSA) from Mirakhorlo M,
+  Visser JMA, Goislard de Monsabert BAAX, van der Helm FCT, Maas H, Veeger HEJ, "Anatomical parameters for
+  musculoskeletal modeling of the hand and wrist", International Biomechanics 3(1):40-49 (2016),
+  doi:10.1080/23335432.2016.1191373, Table 2, under the Creative Commons Attribution License 4.0
+  (creativecommons.org/licenses/by/4.0). Numbers copied as printed; combined per model element as the file says.
 
 vendor/myoconverter/
   MyoConverter (github.com/MyoHub/myoconverter), the OpenSim to MuJoCo converter of MyoHub, at commit cadf380
