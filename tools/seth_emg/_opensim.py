@@ -49,7 +49,7 @@ def prepared(model_path, reserves_path, loaded):
         reserve.setMaxControl(np.inf)
         model.addForce(reserve)
     if loaded:
-        hand = model.getBodySet().get("hand")
+        hand = model.getBodySet().get(_paper.LOAD_BODY)
         hand.setMass(hand.getMass() + _paper.HAND_LOAD)
     model.finalizeConnections()
     return model

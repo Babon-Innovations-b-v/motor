@@ -346,10 +346,15 @@ class CustomJoint(Joint):
       if np.allclose(polycoef, np.array([0, 1, 0, 0, 0])):  # Identity mapping, no need to update anything
         pass
       else:
-        if not is_linear(polycoef) or not is_linear(constraint_polycoef):
+        if not is_linear(polycoef):
           logger.critical("Updating constraint polycoefs with non-linear mappings has not been implemented.")
           raise NotImplementedError
-        constraint_polycoef[1] /= polycoef[1]
+        # MOTOR: the constraint's polynomial in the old coordinate composed with the linear map back from the new one
+        # (old = (new - c0) / c1), so a curved constraint (Holzbaur's wrist: the capitate's and the moving points'
+        # splines of the wrist's angles) follows a rescaled coordinate as a straight one does
+        back = np.polynomial.Polynomial([-polycoef[0] / polycoef[1], 1.0 / polycoef[1]])
+        composed = np.polynomial.Polynomial(constraint_polycoef[:5])(back).coef
+        constraint_polycoef[:5] = np.pad(composed, (0, 5 - len(composed)))[:5]
         constraint.attrib["polycoef"] = vec2str(constraint_polycoef)
 
     # Designate this dof as 'coordinate.text'

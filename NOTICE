@@ -66,6 +66,14 @@ vendor/holzbaur2005/
   wrap surfaces they use (TRI, ANC, Elbow_BIC_BRD), and for Seth's TRIlong its two lower humerus points and its
   olecranon attachment; vendor/seth2019/mujoco carries them (CHANGED as listed there).
 
+vendor/lee2015/
+  The "2nd Hand" model of Lee JH, Asakawa DS, Dennerlein JT, Jindrich DL, "Finger Muscle Attachments for an OpenSim
+  Upper-Extremity Model", PLoS ONE 10(4): e0121712 (2015), from simtk.org/projects/hand_muscle, "hand model with
+  geometry files" (sha256 0e7254c0a5c205cf33426abd50b7d350d6cd51f18d6bc09f0a7f9c356512dc31): its model file and the
+  hand's bone geometry, unchanged. Holzbaur 2005's upper limb with joints for fingers 3 to 5 and the intrinsic finger
+  muscles added. Copyright (c) 2015, Stanford University. MIT License: vendor/lee2015/LICENSE.txt. tools/seth_arm takes
+  from it the wrist, hand and fingers below Seth 2019's radius and the extrinsic muscles that cross them.
+
 vendor/myoconverter/
   MyoConverter (github.com/MyoHub/myoconverter), the OpenSim to MuJoCo converter of MyoHub, at commit cadf380
   (2023-09-28): its package's Python files and xml/template.xml, its LICENSE (Apache License 2.0) and README.md; its
@@ -78,6 +86,8 @@ vendor/myoconverter/
     xml/utils.py                  numbers written in full ('%.4g' rounded every position, axis and angle)
     xml/constraints/CoordinateCouplerConstraint.py
                                   a PolynomialFunction coupling read (up to the fourth power)
+    xml/joints/CustomJoint.py     a curved coupling on a coordinate MyoConverter rescales composed with that linear
+                                  rescaling (it refused any but a straight one: Holzbaur's wrist)
     optimization/utils/UtilsMujoco.py
                                   a coupled joint's share counted in its leading joint's moment arm, as OpenSim does;
                                   a side site put back after the probe of whether its wrap matters (it was left 10
@@ -126,6 +136,10 @@ vendor/myoconverter/
     optimization/utils/UtilsOpensim.py
                                   a muscle's joints are those between its two bodies, below the body their ways to the
                                   root share (walking to the root took every joint when the bodies sit on two branches)
+    conversion_steps/O2MStep2.py (inMujocoUnits)
+                                  OpenSim's moment arms put in the units of the MuJoCo joint a coordinate rescales
+                                  (Holzbaur's wrist flexion, the lunate's turn: half), so step 2 no longer fits a
+                                  wrist flexor's wrap to half its moment arm
 
 vendor/mujoco_warp/
   MuJoCo Warp 4.0.1 (github.com/google-deepmind/mujoco_warp; its PyPI source release, sha256

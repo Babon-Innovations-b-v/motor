@@ -54,9 +54,10 @@ def mujoco_activations(paper_zip, mjcf, out_path):
 def chain_with_ac(paper_zip, target):
     """tools/seth_arm's chain model (the one MyoConverter converts) with Seth's AC point constraint, at `target`."""
     import _chain
+    import _hand
     import _trials
     own = _trials.free(ET.parse(SOURCE).getroot())
-    _chain.chained(SOURCE, target, _trials.fitted(own, _trials.seen(paper_zip)))
+    _chain.chained(SOURCE, target, _trials.fitted(own, _trials.seen(paper_zip)), _hand.lee_root(target.parent))
     tree = ET.parse(target)
     tree.getroot().find(".//ConstraintSet/objects").append(
         ET.parse(SOURCE).getroot().find(".//PointConstraint[@name='AC']"))

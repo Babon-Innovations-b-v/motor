@@ -16,7 +16,8 @@ muscles, BSD 3-clause) on each side.
 - both attached to MyoFullBody's thorax, every name suffixed `_r` or `_l`;
 - `seth_pose`: a keyframe (`KEY`) with the arms in Seth's default pose (his file's keyframe; at zero his scapula sits
   in the ribs), MyoFullBody's own joints at zero.
-Seth's hand is one rigid body: MyoFullBody's fingers go with its arms until their licence is settled (#13).
+The converted arm's hand is Lee 2015's (MIT, on Holzbaur 2005: tools/seth_arm `_hand`, #17): its wrist, carpals and
+fingers jointed, their muscles in; MyoFullBody's fingers go with its arms (MoBL-ARMS's).
 """
 import pathlib
 

@@ -26,6 +26,26 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   elbow and forearm are unlocked (Seth's study held them locked), and Seth's TRIlong runs behind the elbow on
   Holzbaur's two lower humerus points to his olecranon: Seth's ulna attachment, 4 cm lower, made it a flexor past
   1.4 rad (+12.7 mm at 1.8). The mix's own EMG check (owner, 2026-12-01): tools/seth_emg.
+- **Lee 2015's hand** (`_hand`, #17, 2026-12-02): Seth's rigid hand replaced by Lee's wrist, carpals, metacarpals,
+  fingers and thumb (vendor/lee2015, MIT: Holzbaur's upper limb with fingers 3 to 5 jointed and the intrinsic muscles
+  added), its 24 extrinsic muscles across the wrist and hand and Holzbaur's pronators PT and PQ, each with Seth's
+  TRIlong's muscle model. Found on the way, each fixed where it starts:
+  - Lee's 12 intrinsic muscles (RI, LU_RB, UI_UB of fingers 2 to 5) are left out: his file gives each FDS's numbers
+    (61.24 N, tendon slack 275 mm) on a path 32 to 118 mm long, so none pulls, in OpenSim too (#18).
+  - OpenSim 4.6 reads a joint axis with no function as no turn: 79 of Lee's do, so Holzbaur's capitate never turned
+    and its couplings did nothing. Each is given the identity (`identities`); OpenSim then matches the file's joints
+    exactly (50 poses, 0.0000 mm).
+  - OpenSim 4.6's torus wrapping jumps (ECRL, EDC3, EDC4 by 24 to 28 cm at some wrist angles) and MuJoCo has none:
+    each retinaculum ring is a path point at its centre (`threaded`).
+  - Holzbaur's supinator (SUP) is left out: OpenSim takes it the long way round its cylinder past the neutral
+    forearm (64 mm to 105 mm at once; any wrap method, #19).
+  - MyoConverter refused a curved coupling on a coordinate it rescales; it now composes the two (NOTICE).
+  - MuJoCo's `flexion` is the lunate's turn, half the wrist's flexion: the capitate follows by the same amount.
+    MyoConverter's step 2 compared OpenSim's moment arms about the whole angle with MuJoCo's about the half, and bent
+    the flexors' wraps to halve theirs (PL, FDS, FDP: lengths up to 22 mm off); it now scales them (NOTICE).
+  - OpenSim 4.6 takes FPL round its thumb IP cylinder the wrong way with that joint bent back past about 0.7 rad
+    (17 of 300 random hand poses: 0.6 to 1.3 m against MuJoCo's 0.26 to 0.29 m); MuJoCo's path is kept.
+  - Masses: Lee's are 0; Seth's hand's 0.465 kg is shared over the bones by their convex hulls' volumes.
 - **Muscle force: the length scale is the muscle's geometry** (step 3, `fitForceShape`, 2026-12-02): MyoConverter
   searched each muscle's length scale at random against its force at full activation, with the force-length curve
   fixed wide, so the scale bent (passive forces up to 4 times OpenSim's). Now a rigid tendon's fibre length sets the
@@ -35,12 +55,13 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   passive one's, and Infraspinatus_S pulled 354 N at rest in Seth's default pose where OpenSim's pulls 242 N (now
   288 N). MuJoCo's passive curve is a parabola then a line, OpenSim's an exponential: Infraspinatus_I still pulls
   121 N there against 71 N.
-- **Measured** (2026-12-02, MuJoCo 4.0.1, the converted file against OpenSim 4.6's chain model). Moment arms, 60 trial
-  poses with the arm, elbow and clavicle at random: 34 of 38 muscles within 15 % of OpenSim's at their worst joint,
-  21 exact; every elbow muscle within 7 %. Left: Subscapularis_M 30 %, Infraspinatus_S and _I 22 to 25 %,
-  SerratusAnterior_M 19 to 52 % (step 2's search is random: it varies run to run). The three cuff muscles bend round
-  two wrap surfaces on one stretch in OpenSim (a cylinder and the humeral head's); MuJoCo 4.0 holds one wrap surface
-  between two points. Muscle force, 54 trial poses (3 a trial): at rest median miss 4.7 N, 90th percentile 15 N,
-  worst 100 N (one curve width: 4.7, 18, 116; MyoConverter's search: 5.6, 62, 452); at full activation 17, 50, 171 N
-  (19, 58, 171; 28, 80, 272). EMG: tools/seth_emg. Steps 1
-  to 3 take about 25 minutes on this PC's 24 cores.
+- **Measured** (2026-12-02, MuJoCo 4.0.1, the converted file with Lee's hand against OpenSim 4.6's chain model).
+  Moment arms, 60 trial poses with the arm, elbow and clavicle at random: 53 of 57 muscles within 15 % of OpenSim's at
+  their worst joint, 35 exact. Left: Subscapularis_M 30 %, Infraspinatus_I 27 %, PT 26 %, Infraspinatus_S 22 % (step
+  2's search is random: it varies run to run). The three cuff muscles bend round two wrap surfaces on one stretch in
+  OpenSim (a cylinder and the humeral head's); MuJoCo 4.0 holds one wrap surface between two points. The hand, 60
+  random poses of the wrist, fingers, elbow and forearm: every wrist and finger muscle's length within 0.31 mm of
+  OpenSim's but the extensors through rings (EDC 2.3 to 3.1 mm, FCU 2.3 mm) and PT (4.1 mm); their moment arms within
+  13 % but EDM's (39 % at deviation); FPL's OpenSim fault aside. Muscle force, 54 trial poses (3 a trial): at rest
+  median miss 3.0 N, 90th percentile 11 N, worst 100 N; at full activation 7.7, 41, 171 N. EMG: tools/seth_emg.
+  Steps 1 to 3 take about 90 minutes on this PC's 24 cores.

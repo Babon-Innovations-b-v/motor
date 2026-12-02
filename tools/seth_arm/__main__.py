@@ -1,8 +1,9 @@
 """Convert Seth 2019's shoulder (vendor/seth2019/Model, as released) to MuJoCo: vendor/seth2019/mujoco.
 
-Its ScapulothoracicJoint is written as plain joints first (`_chain`), MyoConverter (MyoHub, Apache-2.0; vendored in
-vendor/myoconverter at its commit cadf380, MOTOR's fixes listed in NOTICE) converts that model and fits its muscle
-paths and forces against OpenSim, and its last file gets the AC joint back (`_placed.finished`).
+Its ScapulothoracicJoint is written as plain joints first (`_chain`), Holzbaur 2005's elbow muscles added
+(`_holzbaur`), its rigid hand replaced by Lee 2015's wrist, hand and fingers (`_hand`), MyoConverter (MyoHub,
+Apache-2.0; vendored in vendor/myoconverter at its commit cadf380, MOTOR's fixes listed in NOTICE) converts that model
+and fits its muscle paths and forces against OpenSim, and its last file gets the AC joint back (`_placed.finished`).
 
 MyoConverter runs in its own Python, not MOTOR's: OpenSim 4.6 and MuJoCo 4.0.1, MOTOR's own, so it fits under the rules MOTOR
 runs (#15; MuJoCo 4's side sites). From the repository's root:
@@ -20,6 +21,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import _chain  # noqa: E402
+import _hand  # noqa: E402
 import _placed  # noqa: E402
 import _trials  # noqa: E402
 import xml.etree.ElementTree as ET  # noqa: E402
@@ -38,10 +40,18 @@ def _converter():
     return O2MPipeline
 
 
+def _geometry(work):
+    """One folder in `work` with Seth's and Lee's bone meshes, the one MyoConverter reads."""
+    folder = work / "osim_geometry"
+    shutil.copytree(SOURCE.parent / "Geometry", folder)
+    shutil.copytree(_hand.GEOMETRY, folder, dirs_exist_ok=True)
+    return folder
+
+
 def _run(pipeline, chain_path, work, steps, poses):
     """MyoConverter's steps on the chain model, judging wrap surfaces in `poses`, its validation reports off (the
     tool's test is the check)."""
-    pipeline(str(chain_path), str(SOURCE.parent / "Geometry"), str(work), convert_steps=steps, muscle_list=None,
+    pipeline(str(chain_path), str(_geometry(work)), str(work), convert_steps=steps, muscle_list=None,
              osim_data_overwrite=True, conversion=True, validation=False, speedy=False, generate_pdf=False,
              add_ground_geom=False, treat_as_normal_path_point=False, wrap_poses=poses)
 
@@ -55,8 +65,10 @@ def main(paper_zip, work):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     chain_path = work / f"{NAME}.osim"
-    _chain.chained(SOURCE, chain_path, ranges)
-    _run(pipeline, chain_path, work, [1, 2, 3], _trials.poses(paper_zip, TRIAL_POSES))
+    lee = _hand.lee_root(work)
+    _chain.chained(SOURCE, chain_path, ranges, lee)
+    hand = _hand.coordinates(lee, _hand.hand_bodies(lee))
+    _run(pipeline, chain_path, work, [1, 2, 3], _hand.posed(_trials.poses(paper_zip, TRIAL_POSES), hand))
     converted = work / f"{NAME}_cvt3.xml"
     _placed.finished(SOURCE, converted, {name: own[name] for name in ranges})
     target = VENDOR / "mujoco"

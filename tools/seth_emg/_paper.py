@@ -21,6 +21,7 @@ COMPARED = (("Trapezius scapula middle", ("TrapeziusScapula_M",), 6, 4.175),
 CUTOFF = 3.0  # Hz: the kinematics' low-pass in Seth's CMC setups
 EMG_RATE = 1000.0  # Hz
 HAND_LOAD = 2.0  # kg: Seth's batch_CMC.m adds it to the hand in the trials numbered 2x
+LOAD_BODY = "thirdmc"  # the palm's middle bone (Lee 2015's hand, tools/seth_arm/_hand): the hand's load goes there
 
 
 def loaded(trial):

@@ -22,6 +22,22 @@ import matplotlib.pyplot as plt
 import glob
 
 
+
+def inMujocoUnits(muscle_para_ma, ang_ranges_mjc):
+    """MOTOR: a muscle's record given each wrapping joint's MuJoCo range, and OpenSim's moment arms put in that joint's
+    units. A coordinate MuJoCo rescales (Holzbaur's wrist flexion, the lunate's turn: half of it) has its moment arm
+    scaled the other way (dL/dq_mjc = dL/dq_osim * span_osim / span_mjc), or the fit halves the real moment arm."""
+    mjc_motion_ranges = []
+    for index, joints in enumerate(muscle_para_ma['wrapping_coordinates']):
+        mjc_motion_range = [ang_ranges_mjc[joint] for joint in joints]
+        osim_motion_range = muscle_para_ma['osim_coordinate_ranges'][index]
+        moment_arms = np.array(muscle_para_ma['osim_ma_data'][index], dtype=float)
+        for column, (osim_range, mjc_range) in enumerate(zip(osim_motion_range, mjc_motion_range)):
+            moment_arms[:, column] *= (osim_range[1] - osim_range[0]) / (mjc_range[1] - mjc_range[0])
+        muscle_para_ma['osim_ma_data'][index] = moment_arms
+        mjc_motion_ranges.append(mjc_motion_range)
+    muscle_para_ma['mjc_coordinate_ranges'] = mjc_motion_ranges
+
 class MomentArmOpt:
     """
     Class to optimize muscle moment arms of mujoco model
@@ -115,15 +131,7 @@ class MomentArmOpt:
                 with open(self.save_path + '/' + mus_name + '.pkl', "rb") as muscle_file:
                     muscle_para_ma = pickle.load(muscle_file)
                 
-                # run through the wrapping coordinates
-                mjc_motion_ranges = []
-                for joints in muscle_para_ma['wrapping_coordinates']:
-                    mjc_motion_range = []
-                    for joint in joints:
-                        mjc_motion_range.append(ang_ranges_mjc[joint])
-                    mjc_motion_ranges.append(mjc_motion_range)
-
-                muscle_para_ma['mjc_coordinate_ranges'] = mjc_motion_ranges
+                inMujocoUnits(muscle_para_ma, ang_ranges_mjc)
 
                 # save moment arm data if a saving path is provided
                 with open(self.save_path + '/' + mus_name + '.pkl', 'wb') as muscle_saving:
@@ -152,15 +160,7 @@ class MomentArmOpt:
                     with open(self.save_path + '/' + mus_name + '.pkl', "rb") as muscle_file:
                         muscle_para_ma = pickle.load(muscle_file)
 
-                    # run through the wrapping coordinates
-                    mjc_motion_ranges = []
-                    for joints in muscle_para_ma['wrapping_coordinates']:
-                        mjc_motion_range = []
-                        for joint in joints:
-                            mjc_motion_range.append(ang_ranges_mjc[joint])
-                        mjc_motion_ranges.append(mjc_motion_range)
-
-                    muscle_para_ma['mjc_coordinate_ranges'] = mjc_motion_ranges
+                    inMujocoUnits(muscle_para_ma, ang_ranges_mjc)
 
                     # save moment arm data if a saving path is provided
                     with open(self.save_path + '/' + mus_name + '.pkl', 'wb') as muscle_saving:

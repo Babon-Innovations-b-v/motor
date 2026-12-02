@@ -14,8 +14,8 @@ import math
 import re
 import xml.etree.ElementTree as ET
 
-# The elbow's flexors and extensors Seth leaves out (Holzbaur's names); the forearm's and wrist's are left to joint
-# motors (#13's scope).
+# The elbow's flexors and extensors Seth leaves out (Holzbaur's names); the forearm's, wrist's and hand's come with Lee
+# 2015's hand (`_hand`).
 ELBOW = ("TRIlat", "TRImed", "ANC", "BRA", "BRD")
 TEMPLATE = "TRIlong"  # Seth's own elbow extensor, whose muscle model the added muscles take
 SEGMENTS = {"humerus", "ulna", "radius"}  # the bodies whose frames the two models share

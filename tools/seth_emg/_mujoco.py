@@ -103,7 +103,7 @@ def trial_activations(model, archive, trial):
     """The trial's frames (STEP apart) and each muscle's activation there {name: values}; the hand carries Seth's
     load in the loaded trials. Also the median over frames of the misses' root mean square (N m)."""
     data = mujoco.MjData(model)
-    hand = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "hand")
+    hand = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, _paper.LOAD_BODY)
     mass = model.body_mass[hand]
     model.body_mass[hand] = mass + (_paper.HAND_LOAD if _paper.loaded(trial) else 0.0)
     times, coordinates = _paper.kinematics(archive, trial)
