@@ -47,30 +47,30 @@
       <joint name="ground_thorax_rot_y" range="-3.14159265 3.14159265" damping="0" axis="0 1 0" limited="false" user="-0.0631696" />
       <joint name="ground_thorax_rot_z" range="-3.14159265 3.14159265" damping="0" limited="false" user="-0.182167" />
       <geom name="thorax_geom_1" type="mesh" rgba="1 1 1 1" mesh="thorax_geom_1_thorax" />
-      <geom name="thorax_geom_2" pos="1.08663e-14 3.29736e-14 2.06378e-16" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="thorax_geom_2_groundspine" />
+      <geom name="thorax_geom_2" pos="3.21965e-15 9.76996e-15 6.1149e-17" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="thorax_geom_2_groundspine" />
       <geom name="Thorax_ellipsoid" size="0.0722751 0.169952" pos="-0.0219999 -0.146701 0.0699984" quat="0.639224 -0.761455 -0.0828488 0.0686641" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
       <geom name="EllipsoidSurface_ellipsoid" size="0.099404 0.200001" pos="-0.0199999 -0.0173001 0.0796726" quat="0.707107 -0.707107 0 0" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
-      <geom name="Thorax_ellipsoid_SerratusAnterior_I" size="0.0623752 0.151215" pos="-0.0277887 -0.17093 0.0774455" quat="0.617955 -0.779114 -0.0832911 0.0646177" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
-      <geom name="Thorax_ellipsoid_SerratusAnterior_M" size="0.0617511 0.221428" pos="-0.0468777 -0.123675 0.0667935" quat="0.610487 -0.78204 0.0616221 -0.109187" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
-      <geom name="Thorax_ellipsoid_SerratusAnterior_S" size="0.0656897 0.163093" pos="-0.0464003 -0.124046 0.0656665" quat="0.573184 -0.81162 0.0487897 -0.101742" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
-      <geom name="Thorax_ellipsoid_Rhomboideus_I" size="0.0620656 0.144702" pos="-0.0260489 -0.133424 0.0804847" quat="0.701885 -0.709137 0.0343715 -0.0574591" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
+      <geom name="Thorax_ellipsoid_SerratusAnterior_I" size="0.0599357 0.10588" pos="-0.0333608 -0.158536 0.0764136" quat="0.678853 -0.731576 -0.0501905 0.0378904" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
+      <geom name="Thorax_ellipsoid_SerratusAnterior_M" size="0.0682878 0.134191" pos="-0.03686 -0.126642 0.0706715" quat="0.57586 -0.815719 0.00850814 -0.0540014" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
+      <geom name="Thorax_ellipsoid_SerratusAnterior_S" size="0.0576346 0.11968" pos="-0.036502 -0.13214 0.0770529" quat="0.515495 -0.856112 -0.0223733 -0.0289344" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
+      <geom name="Thorax_ellipsoid_Rhomboideus_I" size="0.0690393 0.182274" pos="-0.0252523 -0.153117 0.07985" quat="0.623144 -0.781639 -0.00688871 -0.0261642" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
       <geom name="Thorax_ellipsoid_LatissimusDorsi_I" size="0.0617641 0.169952" pos="-0.0219999 -0.146701 0.0699984" quat="0.639224 -0.761455 -0.0828488 0.0686641" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
-      <geom name="Thorax_ellipsoid_PectoralisMajorThorax_I" size="0.0836352 0.239712" pos="-0.0286966 -0.135889 0.060071" quat="0.434 -0.894328 -0.0978911 0.0473165" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
-      <geom name="Thorax_ellipsoid_PectoralisMajorThorax_M" size="0.0873822 0.250426" pos="-0.00730946 -0.159453 0.072347" quat="0.539857 -0.791215 -0.205734 0.200516" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
-      <geom name="Thorax_ellipsoid_PectoralisMinor" size="0.0793634 0.199463" pos="-0.0336989 -0.146928 0.0743317" quat="0.496455 -0.867225 -0.0269361 -0.0269848" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
+      <geom name="Thorax_ellipsoid_PectoralisMajorThorax_I" size="0.0647863 0.196079" pos="-0.0180975 -0.133717 0.0831305" quat="0.427772 -0.899435 -0.0844443 0.0299676" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
+      <geom name="Thorax_ellipsoid_PectoralisMajorThorax_M" size="0.0792541 0.157887" pos="-0.0133154 -0.127907 0.0603342" quat="0.554444 -0.766652 -0.227132 0.230756" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
+      <geom name="Thorax_ellipsoid_PectoralisMinor" size="0.0779075 0.183144" pos="-0.0329907 -0.140817 0.0700072" quat="0.512939 -0.857395 -0.0136512 -0.0397652" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
       <site name="TrapeziusScapula_M_TrapeziusScapula5-P1" pos="-0.0844894 -0.000370542 -0.0017666" />
       <site name="TrapeziusScapula_S_TrapeziusScapula2-P1" pos="-0.0748499 0.0450442 -0.00362632" />
       <site name="TrapeziusScapula_I_TrapeziusScapula10-P1" pos="-0.10162 -0.134571 0.00114997" />
       <site name="TrapeziusClavicle_S_TrapeziusClavicle1-P1" pos="-0.0622652 0.120309 0.00244576" />
       <site name="SerratusAnterior_I_SerratusAnterior4-P2" pos="-0.000536502 -0.170496 0.148245" />
-      <site name="Thorax_ellipsoid_SerratusAnterior_I_1_sidesite" size="0.0005" pos="-0.0529782 -0.106431 0.137466" />
+      <site name="Thorax_ellipsoid_SerratusAnterior_I_1_sidesite" size="0.0005" pos="-0.0828802 -0.159962 0.12856" />
       <site name="SerratusAnterior_M_SerratusAnterior7-P2" pos="0.0166921 -0.0762766 0.114733" />
-      <site name="Thorax_ellipsoid_SerratusAnterior_M_1_sidesite" size="0.0005" pos="-0.0639528 -0.116757 0.140036" />
+      <site name="Thorax_ellipsoid_SerratusAnterior_M_1_sidesite" size="0.0005" pos="-0.0483089 -0.150693 0.165803" />
       <site name="SerratusAnterior_S_SerratusAnterior12-P2" pos="-0.0284613 -0.0145284 0.0993472" />
-      <site name="Thorax_ellipsoid_SerratusAnterior_S_1_sidesite" size="0.0005" pos="-0.0471343 -0.191352 0.169747" />
+      <site name="Thorax_ellipsoid_SerratusAnterior_S_1_sidesite" size="0.0005" pos="-0.0178375 -0.157562 0.165235" />
       <site name="Rhomboideus_S_Rhomboideus1-P1" pos="-0.0732997 0.0401803 -0.00203994" />
       <site name="Rhomboideus_I_Rhomboideus4-P1" pos="-0.0906597 -0.00927006 -0.000509988" />
-      <site name="Thorax_ellipsoid_Rhomboideus_I_1_sidesite" size="0.0005" pos="-0.103866 -0.205235 0.0504095" />
+      <site name="Thorax_ellipsoid_Rhomboideus_I_1_sidesite" size="0.0005" pos="-0.0887779 -0.0672802 0.111697" />
       <site name="LevatorScapulae_LevatorScapulae1-P1" pos="-0.0348098 0.121061 0.0310793" />
       <site name="LatissimusDorsi_S_LatissimusDorsi1-P1" pos="-0.10088 -0.116631 0.00170996" />
       <site name="LatissimusDorsi_S_LatissimusDorsi1-P2" pos="-0.1155 -0.116391 0.0287993" />
@@ -80,11 +80,11 @@
       <site name="LatissimusDorsi_I_LatissimusDorsi6-P2" pos="-0.0671903 -0.186164 0.145587" />
       <site name="Thorax_ellipsoid_LatissimusDorsi_I_1_sidesite" size="0.0005" pos="-0.0662009 -0.201418 0.13337" />
       <site name="PectoralisMajorThorax_I_PectoralisMajorThorax2-P1" pos="0.0532098 -0.115661 0.0247395" />
-      <site name="Thorax_ellipsoid_PectoralisMajorThorax_I_1_sidesite" size="0.0005" pos="-0.0337084 -0.0480315 0.118141" />
+      <site name="Thorax_ellipsoid_PectoralisMajorThorax_I_1_sidesite" size="0.0005" pos="0.0293888 -0.0257296 0.0586402" />
       <site name="PectoralisMajorThorax_M_PectoralisMajorThorax5-P1" pos="0.0195399 -0.038002 0.0129995" />
-      <site name="Thorax_ellipsoid_PectoralisMajorThorax_M_1_sidesite" size="0.0005" pos="0.0520643 -0.0944388 0.129306" />
+      <site name="Thorax_ellipsoid_PectoralisMajorThorax_M_1_sidesite" size="0.0005" pos="0.0514744 -0.0988886 0.134265" />
       <site name="PectoralisMinor_PectoralisMinor3-P1" pos="0.0477295 -0.10401 0.0911781" />
-      <site name="Thorax_ellipsoid_PectoralisMinor_1_sidesite" size="0.0005" pos="0.0541308 -0.159918 0.122647" />
+      <site name="Thorax_ellipsoid_PectoralisMinor_1_sidesite" size="0.0005" pos="-0.0969069 -0.138335 0.148071" />
       <site name="ij_marker" size="0.01" group="4" rgba="1 0.1 0.5 0.5" />
       <site name="c7_marker" size="0.01" pos="-0.0899062 0.0327569 0" group="4" rgba="1 0.1 0.5 0.5" />
       <site name="t8_marker" size="0.01" pos="-0.111155 -0.154432 0" group="4" rgba="1 0.1 0.5 0.5" />
@@ -120,7 +120,7 @@
             <geom name="Tmajscapula_cylinder" size="0.00759205 0.0251458" pos="-0.0892995 -0.106205 -0.0500822" quat="0.705687 -0.551816 -0.393991 -0.205613" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
             <geom name="deltsca_ellipsoid" size="0.0351873 0.0906472" pos="-0.0342998 -0.0334014 -0.0442843" quat="0.970225 -0.0607629 0.22427 0.0683634" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
             <geom name="Infra_cylinder" size="0.0197353 0.0505807" pos="-0.0581197 -0.0459019 -0.0456339" quat="0.0199355 0.444146 0.654917 -0.611082" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
-            <geom name="deltsca_ellipsoid_DeltoideusClavicle_A" size="0.0361354 0.0482548" pos="-0.0421114 -0.0384072 -0.0438253" quat="0.832086 -0.419833 0.336534 0.134599" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
+            <geom name="deltsca_ellipsoid_DeltoideusClavicle_A" size="0.0386845 0.114448" pos="-0.0305896 -0.0400619 -0.0479405" quat="0.966005 0.245859 -0.0782748 0.0161373" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
             <geom name="deltsca_ellipsoid_DeltoideusScapula_P" size="0.0351873 0.0906472" pos="-0.0342998 -0.0334014 -0.0442843" quat="0.970225 -0.0607629 0.22427 0.0683634" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
             <geom name="deltsca_ellipsoid_DeltoideusScapula_M" size="0.0153734 0.0906472" pos="-0.0342998 -0.0334014 -0.0442843" quat="0.970225 -0.0607629 0.22427 0.0683634" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
             <site name="Subscapuralis_sidesite" size="0.0005" pos="-0.0189378 -0.0510338 -0.0293669" />
@@ -137,7 +137,7 @@
             <site name="LevatorScapulae_LevatorScapulae1-P2" pos="-0.0780096 -0.00808033 -0.102883" />
             <site name="Coracobrachialis_Coracobrachialis2-P1" pos="0.00826822 -0.0424348 -0.0280914" />
             <site name="DeltoideusClavicle_A_DeltoideusClavicle2-P2" pos="0.0195622 -0.00658709 0.0103977" />
-            <site name="deltsca_ellipsoid_DeltoideusClavicle_A_2_sidesite" size="0.0005" pos="0.00564305 -0.0124681 0.0133404" />
+            <site name="deltsca_ellipsoid_DeltoideusClavicle_A_2_sidesite" size="0.0005" pos="0.0228809 -0.0221212 -0.0929119" />
             <site name="DeltoideusScapula_P_DeltoideusScapulaPost2-P1" pos="-0.0577375 -0.00691159 -0.0272295" />
             <site name="DeltoideusScapula_P_DeltoideusScapulaPost2-P2" pos="-0.0550027 -0.0323659 0.0073527" />
             <site name="deltsca_ellipsoid_DeltoideusScapula_P_1_sidesite" size="0.0005" pos="-0.0574337 -0.00973985 -0.023387" />
@@ -145,13 +145,13 @@
             <site name="DeltoideusScapula_M_DeltoideusScapulaLat10-P2" pos="-0.00513783 -0.00674122 0.0310289" />
             <site name="deltsca_ellipsoid_DeltoideusScapula_M_1_sidesite" size="0.0005" pos="-0.0160202 0.00203403 0.00779788" />
             <site name="TeresMajor_TeresMajor1-P1" pos="-0.104409 -0.117415 -0.0720945" />
-            <site name="Tmajscapula_cylinder_TeresMajor_1_sidesite" size="0.0005" pos="-0.0948694 -0.0840224 -0.0393401" />
+            <site name="Tmajscapula_cylinder_TeresMajor_1_sidesite" size="0.0005" pos="-0.0898029 -0.102549 -0.0406793" />
             <site name="Infraspinatus_I_Infraspinatus3-P1" pos="-0.0990695 -0.0808533 -0.0812612" />
             <site name="Infraspinatus_S_Infraspinatus5-P1" pos="-0.0834295 -0.0322713 -0.0868793" />
             <site name="PectoralisMinor_PectoralisMinor3-P2" pos="0.0108746 -0.0350414 -0.0229408" />
             <site name="TeresMinor_TeresMinor2-P1" pos="-0.0843694 -0.0660527 -0.042285" />
             <site name="Subscapularis_S_Subscapularis3-P1" pos="-0.0787895 -0.0312712 -0.0902681" />
-            <site name="Subscapuralis_cylinder_Subscapularis_S_1_sidesite" size="0.0005" pos="-0.0206984 -0.0499257 -0.0180681" />
+            <site name="Subscapuralis_cylinder_Subscapularis_S_1_sidesite" size="0.0005" pos="-0.00322302 -0.0400943 -0.023761" />
             <site name="Subscapularis_M_Subscapularis4-P1" pos="-0.0835695 -0.0549122 -0.0747435" />
             <site name="Subscapularis_I_Subscapularis9-P1" pos="-0.0950694 -0.0976539 -0.0853698" />
             <site name="Subscapuralis_cylinder_Subscapularis_I_1_sidesite" size="0.0005" pos="-0.0200113 -0.0507965 -0.0271602" />
@@ -171,16 +171,16 @@
               <joint name="plane_elv" range="-1.5 3.14159265" axis="0 1 0" user="2.8442e-11" />
               <joint name="shoulder_elv" range="-0.78 2.53" axis="-1 0 0" limited="false" user="0.321633" />
               <joint name="axial_rot" range="-1.57079500000002 1.57079500000002" axis="-0.0846002 0.994702 -0.0584001" user="1.02883" />
-              <geom name="humerus_geom_1" pos="-8.78204e-17 1.64868e-14 4.44957e-16" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="humerus_geom_1_humerus" />
+              <geom name="humerus_geom_1" pos="-2.60209e-17 4.88498e-15 1.31839e-16" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="humerus_geom_1_humerus" />
               <geom name="hhead_sphere" size="0.0245397" pos="-0.0032 0.00490003 -0.00199999" group="2" rgba="0.19 0.83 0.78 0.2" />
               <geom name="hheadsupraTminor_sphere" size="0.0234728" pos="-0.0008 0.00480002 0.00229999" group="2" rgba="0.19 0.83 0.78 0.2" />
               <geom name="hheadInfra_ellipsoid" size="0.0233659" pos="9.99994e-05 0.00100001 -0.00479997" quat="0.984734 0.079441 0.0565764 0.144178" group="2" rgba="0.19 0.83 0.78 0.2" />
               <geom name="TRI_cylinder" size="0.016 0.02" pos="0.0028 -0.2919 -0.0119" quat="0.99453 -0.0700498 0.00229592 0.077444" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
               <geom name="ANC_ellipsoid" size="0.02" pos="0.0134 -0.2861 -0.0008" quat="0.861497 -0.045952 -0.0868542 0.498164" group="2" rgba="0.19 0.83 0.78 0.2" />
               <geom name="Elbow_BIC_BRD_ellipsoid" size="0.015 0.1" pos="0.0019 -0.289 -0.014" quat="0.995524 -0.0630585 0.0695464 0.0108747" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
-              <geom name="hheadInfra_ellipsoid_Infraspinatus_I" size="0.0240826" pos="0.00398031 -0.00107301 -0.00941551" quat="0.984734 0.079441 0.0565764 0.144178" group="2" rgba="0.19 0.83 0.78 0.2" />
-              <geom name="hheadInfra_ellipsoid_Infraspinatus_S" size="0.0274424" pos="0.00556481 -0.0045017 -0.00106044" quat="0.984734 0.079441 0.0565764 0.144178" group="2" rgba="0.19 0.83 0.78 0.2" />
-              <geom name="Elbow_BIC_BRD_ellipsoid_BRD" size="0.0125132 0.0807249" pos="0.00475731 -0.287313 -0.0141667" quat="0.995903 -0.0765688 0.0462264 0.0132998" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
+              <geom name="hheadInfra_ellipsoid_Infraspinatus_I" size="0.023731" pos="-8.90818e-05 -0.00421175 4.99145e-05" quat="0.984734 0.079441 0.0565764 0.144178" group="2" rgba="0.19 0.83 0.78 0.2" />
+              <geom name="hheadInfra_ellipsoid_Infraspinatus_S" size="0.0279479" pos="0.00475682 -0.00399783 -0.0042669" quat="0.984734 0.079441 0.0565764 0.144178" group="2" rgba="0.19 0.83 0.78 0.2" />
+              <geom name="Elbow_BIC_BRD_ellipsoid_BRD" size="0.0149015 0.109484" pos="0.00274039 -0.29155 -0.0139201" quat="0.993389 -0.104468 0.0450685 0.0152947" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
               <site name="ANC_sidesite" size="0.0005" pos="0.00313985 -0.304293 -0.00298119" />
               <site name="Elbow_BIC_BRD_sidesite" size="0.0005" pos="0.0177414 -0.288794 -0.0162375" />
               <site name="Coracobrachialis_Coracobrachialis2-P2" pos="-0.00231001 -0.145001 -0.00932995" />
@@ -195,13 +195,13 @@
               <site name="PectoralisMajorThorax_M_PectoralisMajorThorax5-P2" pos="0.0101852 -0.026204 -0.00315069" />
               <site name="TeresMajor_TeresMajor1-P2" pos="0.00432 -0.0390002 -0.0017" />
               <site name="Infraspinatus_I_Infraspinatus3-P2" pos="-0.017162 -0.00573 0.0248071" />
-              <site name="hheadInfra_ellipsoid_Infraspinatus_I_1_sidesite" size="0.0005" pos="-0.0156783 0.0015149 0.0116083" />
+              <site name="hheadInfra_ellipsoid_Infraspinatus_I_1_sidesite" size="0.0005" pos="-0.0168074 -0.00447193 0.0231016" />
               <site name="Infraspinatus_S_Infraspinatus5-P2" pos="-0.0143336 0.00271908 0.022204" />
-              <site name="hheadInfra_ellipsoid_Infraspinatus_S_1_sidesite" size="0.0005" pos="0.00412264 0.0274723 0.00668739" />
+              <site name="hheadInfra_ellipsoid_Infraspinatus_S_1_sidesite" size="0.0005" pos="-0.0233759 0.00780381 0.00966261" />
               <site name="TeresMinor_TeresMinor2-P2" pos="-0.01587 -0.00936005 0.0108499" />
               <site name="Subscapularis_S_Subscapularis3-P2" pos="0.0180001 -0.000230002 -0.0119999" />
               <site name="Subscapularis_M_Subscapularis4-P2" pos="0.0163911 0.000957806 -0.0194351" />
-              <site name="hhead_sphere_Subscapularis_M_1_sidesite" size="0.0005" pos="0.0196093 0.00490003 -0.0206252" />
+              <site name="hhead_sphere_Subscapularis_M_1_sidesite" size="0.0005" pos="0.014188 0.00308018 -0.0256961" />
               <site name="Subscapularis_I_Subscapularis9-P2" pos="0.0109838 -0.00340734 -0.0195258" />
               <site name="Supraspinatus_P_Supraspinatus2-P2" pos="0.0101697 0.00956776 0.0200504" />
               <site name="Supraspinatus_A_Supraspinatus4-P2" pos="0.01778 0.0176401 0.00964995" />
@@ -221,7 +221,7 @@
               <site name="ANC_ANC-P1" pos="-0.00744 -0.28359 0.00979" />
               <site name="BRA_BRA-P1" pos="0.0068 -0.1739 -0.0036" />
               <site name="BRD_BRD-P1" pos="-0.0098 -0.19963 0.00223" />
-              <site name="Elbow_BIC_BRD_ellipsoid_BRD_1_sidesite" size="0.0005" pos="0.0183284 -0.282601 -0.0198706" />
+              <site name="Elbow_BIC_BRD_ellipsoid_BRD_1_sidesite" size="0.0005" pos="0.0219999 -0.290144 0.00273544" />
               <site name="HumerusMassCenter_marker" size="0.01" pos="0.00537003 -0.11493 -0.00260999" group="4" rgba="1 0.1 0.5 0.5" />
               <site name="gu_marker" size="0.01" group="4" rgba="1 0.1 0.5 0.5" />
               <site name="EpL_marker" size="0.01" pos="0.00134696 -0.285625 0.0222489" group="4" rgba="1 0.1 0.5 0.5" />
@@ -230,7 +230,7 @@
               <body name="ulna" pos="0.0061 -0.290401 -0.0122999">
                 <inertial pos="0.009718 -0.09595 0.02429" quat="0.792072 0.609045 0.0156403 0.0379735" mass="0.979772" diaginertia="0.00481912 0.00464027 0.001" />
                 <joint name="elbow_flexion" range="0 2.26893" axis="0.0494 0.0366 0.998108" limited="false" user="5.19349e-24" />
-                <geom name="ulna_geom_1" pos="2.81025e-15 2.77278e-14 -5.6205e-15" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="ulna_geom_1_ulna" />
+                <geom name="ulna_geom_1" pos="8.32667e-16 8.21565e-15 -1.66533e-15" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="ulna_geom_1_ulna" />
                 <geom name="PQ2_cylinder" size="0.007 0.005" pos="-0.0012 -0.2092 0.0428" quat="0.540178 0.48199 -0.422694 0.545182" type="cylinder" group="2" rgba="0.19 0.83 0.78 0.2" />
                 <site name="TRIlong_TRIlong_elbow-P3" pos="-0.0219 0.01046 -0.00078" />
                 <site name="TRIlat_TRIlat-P5" pos="-0.0219 0.01046 -0.00078" />
@@ -240,7 +240,7 @@
                 <body name="radius" pos="0.0004 -0.011503 0.019999">
                   <inertial pos="0.03363 -0.18156 0.0156" mass="0.20707" diaginertia="0.001 0.001 0.001" />
                   <joint name="pro_sup" range="-1.5708 1.5708" axis="-0.017161 0.992666 -0.119668" limited="false" user="0.598997" />
-                  <geom name="radius_geom_1" pos="-6.3699e-15 4.94604e-14 -5.43315e-15" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="radius_geom_1_radius" />
+                  <geom name="radius_geom_1" pos="-1.88738e-15 1.46549e-14 -1.60982e-15" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="radius_geom_1_radius" />
                   <site name="BIC_long_BIC_long-P3" pos="-0.00088465 -0.0439944 -0.00945516" />
                   <site name="BIC_brevis_BIC_brevis2-P2" pos="0.00020307 -0.0442563 -0.00985953" />
                   <site name="BRD_BRD-P2" pos="0.03577 -0.12742 0.02315" />
@@ -531,44 +531,44 @@
   <connect name="AC" site1="AC_clavicle" site2="AC_scapula" /></equality>
 
   <actuator>
-    <general name="TrapeziusScapula_M" class="muscle" tendon="TrapeziusScapula_M_tendon" lengthrange="0.0399313 0.188298" gainprm="0.14842 1.36472 440.124 1 0 2 10 3.41781 1.4" biasprm="0.14842 1.36472 440.124 1 0 2 10 3.41781 1.4" />
-    <general name="TrapeziusScapula_S" class="muscle" tendon="TrapeziusScapula_S_tendon" lengthrange="0.0350116 0.218769" gainprm="0.107464 1.30094 967.973 1 0 2 10 2.11936 1.4" biasprm="0.107464 1.30094 967.973 1 0 2 10 2.11936 1.4" />
-    <general name="TrapeziusScapula_I" class="muscle" tendon="TrapeziusScapula_I_tendon" lengthrange="0.0435928 0.256795" gainprm="0.101791 1.39407 384.216 1 0 2 10 1.92742 1.4" biasprm="0.101791 1.39407 384.216 1 0 2 10 1.92742 1.4" />
-    <general name="TrapeziusClavicle_S" class="muscle" tendon="TrapeziusClavicle_S_tendon" lengthrange="0.0660655 0.166635" gainprm="0.0872752 1.38804 203.671 1 0 2 10 0.478909 1.4" biasprm="0.0872752 1.38804 203.671 1 0 2 10 0.478909 1.4" />
-    <general name="SerratusAnterior_I" class="muscle" tendon="SerratusAnterior_I_tendon" lengthrange="0.0208331 0.279728" gainprm="0.0771263 1.53518 395.035 1 0 2 10 1.38819 1.4" biasprm="0.0771263 1.53518 395.035 1 0 2 10 1.38819 1.4" />
-    <general name="SerratusAnterior_M" class="muscle" tendon="SerratusAnterior_M_tendon" lengthrange="0.0525031 0.221326" gainprm="0.147055 1.17474 472.992 1 0 2 10 3.69475 1.4" biasprm="0.147055 1.17474 472.992 1 0 2 10 3.69475 1.4" />
-    <general name="SerratusAnterior_S" class="muscle" tendon="SerratusAnterior_S_tendon" lengthrange="0.0576169 0.159164" gainprm="0.590877 1.40792 358.156 1 0 2 10 1.86232 1.4" biasprm="0.590877 1.40792 358.156 1 0 2 10 1.86232 1.4" />
-    <general name="Rhomboideus_S" class="muscle" tendon="Rhomboideus_S_tendon" lengthrange="0.0188764 0.21867" gainprm="0.024283 1.70114 183.025 1 0 2 10 2.19166 1.4" biasprm="0.024283 1.70114 183.025 1 0 2 10 2.19166 1.4" />
-    <general name="Rhomboideus_I" class="muscle" tendon="Rhomboideus_I_tendon" lengthrange="0.0145881 0.243932" gainprm="0.0292119 1.38092 375.111 1 0 2 10 3.14128 1.4" biasprm="0.0292119 1.38092 375.111 1 0 2 10 3.14128 1.4" />
-    <general name="LevatorScapulae" class="muscle" tendon="LevatorScapulae_tendon" lengthrange="0.0603776 0.273151" gainprm="0.157131 1.50449 262.943 1 0 2 10 0.946513 1.4" biasprm="0.157131 1.50449 262.943 1 0 2 10 0.946513 1.4" />
-    <general name="Coracobrachialis" class="muscle" tendon="Coracobrachialis_tendon" lengthrange="0.130223 0.186967" gainprm="0.156163 1.23609 620.687 1 0 2 10 0.622577 1.4" biasprm="0.156163 1.23609 620.687 1 0 2 10 0.622577 1.4" />
-    <general name="DeltoideusClavicle_A" class="muscle" tendon="DeltoideusClavicle_A_tendon" lengthrange="0.089784 0.36911" gainprm="0.300765 1.89784 586.457 1 0 2 10 4.16183 1.4" biasprm="0.300765 1.89784 586.457 1 0 2 10 4.16183 1.4" />
-    <general name="DeltoideusScapula_P" class="muscle" tendon="DeltoideusScapula_P_tendon" lengthrange="0.0954147 0.174908" gainprm="0.01 1 1292.08 1 0 2 10 1.24915 1.4" biasprm="0.01 1 1292.08 1 0 2 10 1.24915 1.4" />
-    <general name="DeltoideusScapula_M" class="muscle" tendon="DeltoideusScapula_M_tendon" lengthrange="0.0992554 0.160377" gainprm="0.253633 1.54078 2500.32 1 0 2 10 0.728775 1.4" biasprm="0.253633 1.54078 2500.32 1 0 2 10 0.728775 1.4" />
-    <general name="LatissimusDorsi_S" class="muscle" tendon="LatissimusDorsi_S_tendon" lengthrange="0.166617 0.40316" gainprm="0.14461 1.93228 200.26 1 0 2 10 0.66332 1.4" biasprm="0.14461 1.93228 200.26 1 0 2 10 0.66332 1.4" />
-    <general name="LatissimusDorsi_M" class="muscle" tendon="LatissimusDorsi_M_tendon" lengthrange="0.199061 0.487547" gainprm="0.288796 1.28958 286.924 1 0 2 10 1.68549 1.4" biasprm="0.288796 1.28958 286.924 1 0 2 10 1.68549 1.4" />
-    <general name="LatissimusDorsi_I" class="muscle" tendon="LatissimusDorsi_I_tendon" lengthrange="0.172218 0.478228" gainprm="0.141019 1.5238 263.598 1 0 2 10 0.6859 1.4" biasprm="0.141019 1.5238 263.598 1 0 2 10 0.6859 1.4" />
-    <general name="PectoralisMajorClavicle_S" class="muscle" tendon="PectoralisMajorClavicle_S_tendon" lengthrange="0.01458 0.241715" gainprm="0.0275851 1.6817 350.878 1 0 2 10 2.50921 1.4" biasprm="0.0275851 1.6817 350.878 1 0 2 10 2.50921 1.4" />
-    <general name="PectoralisMajorThorax_I" class="muscle" tendon="PectoralisMajorThorax_I_tendon" lengthrange="0.0891651 0.323273" gainprm="0.163586 1.49443 534.524 1 0 2 10 0.687083 1.4" biasprm="0.163586 1.49443 534.524 1 0 2 10 0.687083 1.4" />
-    <general name="PectoralisMajorThorax_M" class="muscle" tendon="PectoralisMajorThorax_M_tendon" lengthrange="0.0965314 0.257631" gainprm="0.332161 1.64695 650.547 1 0 2 10 0.876215 1.4" biasprm="0.332161 1.64695 650.547 1 0 2 10 0.876215 1.4" />
-    <general name="TeresMajor" class="muscle" tendon="TeresMajor_tendon" lengthrange="0.127807 0.191887" gainprm="0.717653 1.54033 876.192 1 0 2 10 0.531313 1.4" biasprm="0.717653 1.54033 876.192 1 0 2 10 0.531313 1.4" />
-    <general name="Infraspinatus_I" class="muscle" tendon="Infraspinatus_I_tendon" lengthrange="0.106089 0.167337" gainprm="0.113169 1.37145 985.85 1 0 2 10 0.730935 1.4" biasprm="0.113169 1.37145 985.85 1 0 2 10 0.730935 1.4" />
-    <general name="Infraspinatus_S" class="muscle" tendon="Infraspinatus_S_tendon" lengthrange="0.0974633 0.159053" gainprm="0.727947 1.41668 922.895 1 0 2 10 1.93015 1.4" biasprm="0.727947 1.41668 922.895 1 0 2 10 1.93015 1.4" />
-    <general name="PectoralisMinor" class="muscle" tendon="PectoralisMinor_tendon" lengthrange="0.0649704 0.243512" gainprm="0.227677 1.47024 392.468 1 0 2 10 1.78023 1.4" biasprm="0.227677 1.47024 392.468 1 0 2 10 1.78023 1.4" />
-    <general name="TeresMinor" class="muscle" tendon="TeresMinor_tendon" lengthrange="0.0748487 0.117537" gainprm="0.239939 1.12317 693.054 1 0 2 10 3.20009 1.4" biasprm="0.239939 1.12317 693.054 1 0 2 10 3.20009 1.4" />
-    <general name="Subscapularis_S" class="muscle" tendon="Subscapularis_S_tendon" lengthrange="0.108254 0.150759" gainprm="0.6529 1.40057 529.85 1 0 2 10 0.358014 1.4" biasprm="0.6529 1.40057 529.85 1 0 2 10 0.358014 1.4" />
-    <general name="Subscapularis_M" class="muscle" tendon="Subscapularis_M_tendon" lengthrange="0.0885873 0.149002" gainprm="0.324308 1.30938 600.979 1 0 2 10 0.500297 1.4" biasprm="0.324308 1.30938 600.979 1 0 2 10 0.500297 1.4" />
-    <general name="Subscapularis_I" class="muscle" tendon="Subscapularis_I_tendon" lengthrange="0.120124 0.162674" gainprm="0.800987 1.49737 831.615 1 0 2 10 0.53696 1.4" biasprm="0.800987 1.49737 831.615 1 0 2 10 0.53696 1.4" />
-    <general name="Supraspinatus_P" class="muscle" tendon="Supraspinatus_P_tendon" lengthrange="0.0608803 0.108401" gainprm="0.50128 1.48154 320.409 1 0 2 10 0.51193 1.4" biasprm="0.50128 1.48154 320.409 1 0 2 10 0.51193 1.4" />
-    <general name="Supraspinatus_A" class="muscle" tendon="Supraspinatus_A_tendon" lengthrange="0.0676546 0.123454" gainprm="0.635968 1.6056 500.619 1 0 2 10 0.982322 1.4" biasprm="0.635968 1.6056 500.619 1 0 2 10 0.982322 1.4" />
-    <general name="TRIlong" class="muscle" tendon="TRIlong_tendon" lengthrange="0.25679 0.369769" gainprm="0.0337811 1.12114 1497.66 1 0 2 10 2.72378 1.4" biasprm="0.0337811 1.12114 1497.66 1 0 2 10 2.72378 1.4" />
-    <general name="BIC_long" class="muscle" tendon="BIC_long_tendon" lengthrange="0.279309 0.449046" gainprm="0.0780464 1.18562 450.869 1 0 2 10 1.68504 1.4" biasprm="0.0780464 1.18562 450.869 1 0 2 10 1.68504 1.4" />
-    <general name="BIC_brevis" class="muscle" tendon="BIC_brevis_tendon" lengthrange="0.228724 0.382944" gainprm="0.057894 1.07092 674.748 1 0 2 10 4.16818 1.4" biasprm="0.057894 1.07092 674.748 1 0 2 10 4.16818 1.4" />
-    <general name="TRIlat" class="muscle" tendon="TRIlat_tendon" lengthrange="0.166611 0.209036" gainprm="0.491777 1.15305 564.379 1 0 2 10 3.68891 1.4" biasprm="0.491777 1.15305 564.379 1 0 2 10 3.68891 1.4" />
-    <general name="TRImed" class="muscle" tendon="TRImed_tendon" lengthrange="0.154239 0.196664" gainprm="0.404426 1.25753 530.42 1 0 2 10 2.31692 1.4" biasprm="0.404426 1.25753 530.42 1 0 2 10 2.31692 1.4" />
-    <general name="ANC" class="muscle" tendon="ANC_tendon" lengthrange="0.0215052 0.0439417" gainprm="0.01 1.23974 252.61 1 0 2 10 3.36842 1.4" biasprm="0.01 1.23974 252.61 1 0 2 10 3.36842 1.4" />
-    <general name="BRA" class="muscle" tendon="BRA_tendon" lengthrange="0.105977 0.14593" gainprm="0.480891 1.20515 937.929 1 0 2 10 2.18961 1.4" biasprm="0.480891 1.20515 937.929 1 0 2 10 2.18961 1.4" />
-    <general name="BRD" class="muscle" tendon="BRD_tendon" lengthrange="0.200366 0.334141" gainprm="0.0639674 1.42408 251.513 1 0 2 10 1.02486 1.4" biasprm="0.0639674 1.42408 251.513 1 0 2 10 1.02486 1.4" />
+    <general name="TrapeziusScapula_M" class="muscle" tendon="TrapeziusScapula_M_tendon" lengthrange="0.0399313 0.188298" gainprm="0.0953282 1.87858 449.417 1 0.264804 1.81694 10 0.90468 1.4" biasprm="0.0953282 1.87858 449.417 1 0.264804 1.81694 10 0.90468 1.4" />
+    <general name="TrapeziusScapula_S" class="muscle" tendon="TrapeziusScapula_S_tendon" lengthrange="0.0350116 0.218769" gainprm="0.0710876 1.70159 992.271 1 0.253024 1.8863 10 0.910322 1.4" biasprm="0.0710876 1.70159 992.271 1 0.253024 1.8863 10 0.910322 1.4" />
+    <general name="TrapeziusScapula_I" class="muscle" tendon="TrapeziusScapula_I_tendon" lengthrange="0.0435928 0.256795" gainprm="0.0679813 1.75471 395.239 1 0.253834 1.86597 10 0.912153 1.4" biasprm="0.0679813 1.75471 395.239 1 0.253834 1.86597 10 0.912153 1.4" />
+    <general name="TrapeziusClavicle_S" class="muscle" tendon="TrapeziusClavicle_S_tendon" lengthrange="0.0660655 0.166635" gainprm="0.346632 1.239 206.297 1 0.283067 1.6585 10 0.27102 1.4" biasprm="0.346632 1.239 206.297 1 0.283067 1.6585 10 0.27102 1.4" />
+    <general name="SerratusAnterior_I" class="muscle" tendon="SerratusAnterior_I_tendon" lengthrange="0.0208331 0.281719" gainprm="0.131273 1.77517 411.814 1 0.261693 1.85886 10 0.904228 1.4" biasprm="0.131273 1.77517 411.814 1 0.261693 1.85886 10 0.904228 1.4" />
+    <general name="SerratusAnterior_M" class="muscle" tendon="SerratusAnterior_M_tendon" lengthrange="0.0525031 0.226351" gainprm="0.263349 1.3937 485.27 1 0.260703 1.87439 10 0.900493 1.4" biasprm="0.263349 1.3937 485.27 1 0.260703 1.87439 10 0.900493 1.4" />
+    <general name="SerratusAnterior_S" class="muscle" tendon="SerratusAnterior_S_tendon" lengthrange="0.0576169 0.149335" gainprm="0.609703 1.58026 361.973 1 0.144812 1.87667 10 0.957857 1.4" biasprm="0.609703 1.58026 361.973 1 0.144812 1.87667 10 0.957857 1.4" />
+    <general name="Rhomboideus_S" class="muscle" tendon="Rhomboideus_S_tendon" lengthrange="0.0188764 0.21867" gainprm="0.0393148 2.06561 188.614 1 0.266772 1.8418 10 0.991319 1.4" biasprm="0.0393148 2.06561 188.614 1 0.266772 1.8418 10 0.991319 1.4" />
+    <general name="Rhomboideus_I" class="muscle" tendon="Rhomboideus_I_tendon" lengthrange="0.0145881 0.245767" gainprm="8.68056e-06 1.89034 380.463 1 0.405022 1.87971 10 0.980742 1.4" biasprm="8.68056e-06 1.89034 380.463 1 0.405022 1.87971 10 0.980742 1.4" />
+    <general name="LevatorScapulae" class="muscle" tendon="LevatorScapulae_tendon" lengthrange="0.0603776 0.273151" gainprm="0.262216 1.61059 270.367 1 0.261357 1.88378 10 0.821878 1.4" biasprm="0.262216 1.61059 270.367 1 0.261357 1.88378 10 0.821878 1.4" />
+    <general name="Coracobrachialis" class="muscle" tendon="Coracobrachialis_tendon" lengthrange="0.130223 0.186967" gainprm="0.383941 1.21475 623.741 1 0.296221 1.80141 10 0.428207 1.4" biasprm="0.383941 1.21475 623.741 1 0.296221 1.80141 10 0.428207 1.4" />
+    <general name="DeltoideusClavicle_A" class="muscle" tendon="DeltoideusClavicle_A_tendon" lengthrange="0.089784 0.36911" gainprm="0.0891983 2.9918 537.767 1 0.340391 2.5 10 2.56017 1.4" biasprm="0.0891983 2.9918 537.767 1 0.340391 2.5 10 2.56017 1.4" />
+    <general name="DeltoideusScapula_P" class="muscle" tendon="DeltoideusScapula_P_tendon" lengthrange="0.0954147 0.174908" gainprm="0.222372 1.04587 1323.6 1 0.320202 2.15796 10 0.0107445 1.4" biasprm="0.222372 1.04587 1323.6 1 0.320202 2.15796 10 0.0107445 1.4" />
+    <general name="DeltoideusScapula_M" class="muscle" tendon="DeltoideusScapula_M_tendon" lengthrange="0.0992554 0.160377" gainprm="0.47932 1.2914 2578.81 1 0.310776 1.85485 10 0.413033 1.4" biasprm="0.47932 1.2914 2578.81 1 0.310776 1.85485 10 0.413033 1.4" />
+    <general name="LatissimusDorsi_S" class="muscle" tendon="LatissimusDorsi_S_tendon" lengthrange="0.166617 0.40316" gainprm="0.405959 1.52755 196.041 1 0.265147 1.86102 10 0.703874 1.4" biasprm="0.405959 1.52755 196.041 1 0.265147 1.86102 10 0.703874 1.4" />
+    <general name="LatissimusDorsi_M" class="muscle" tendon="LatissimusDorsi_M_tendon" lengthrange="0.199061 0.487547" gainprm="0.393677 1.47984 310.296 1 0.269915 1.83828 10 0.622574 1.4" biasprm="0.393677 1.47984 310.296 1 0.269915 1.83828 10 0.622574 1.4" />
+    <general name="LatissimusDorsi_I" class="muscle" tendon="LatissimusDorsi_I_tendon" lengthrange="0.172218 0.478228" gainprm="0.359628 1.35901 270.193 1 0.270861 1.78213 10 0.451734 1.4" biasprm="0.359628 1.35901 270.193 1 0.270861 1.78213 10 0.451734 1.4" />
+    <general name="PectoralisMajorClavicle_S" class="muscle" tendon="PectoralisMajorClavicle_S_tendon" lengthrange="0.01458 0.241715" gainprm="0.00531632 2.08721 354.569 1 0.223303 1.9042 10 1.2039 1.4" biasprm="0.00531632 2.08721 354.569 1 0.223303 1.9042 10 1.2039 1.4" />
+    <general name="PectoralisMajorThorax_I" class="muscle" tendon="PectoralisMajorThorax_I_tendon" lengthrange="0.0891651 0.322947" gainprm="0.252268 1.52977 555.302 1 0.265708 1.84605 10 0.683055 1.4" biasprm="0.252268 1.52977 555.302 1 0.265708 1.84605 10 0.683055 1.4" />
+    <general name="PectoralisMajorThorax_M" class="muscle" tendon="PectoralisMajorThorax_M_tendon" lengthrange="0.0965314 0.256855" gainprm="0.470209 1.53903 649.934 1 0.252795 1.90226 10 0.855974 1.4" biasprm="0.470209 1.53903 649.934 1 0.252795 1.90226 10 0.855974 1.4" />
+    <general name="TeresMajor" class="muscle" tendon="TeresMajor_tendon" lengthrange="0.127807 0.191887" gainprm="0.863877 1.31835 867.344 1 0.449404 1.71535 10 0.344663 1.4" biasprm="0.863877 1.31835 867.344 1 0.449404 1.71535 10 0.344663 1.4" />
+    <general name="Infraspinatus_I" class="muscle" tendon="Infraspinatus_I_tendon" lengthrange="0.106089 0.170576" gainprm="0.326275 1.27882 982.234 1 0.312573 2.00604 10 0.870698 1.4" biasprm="0.326275 1.27882 982.234 1 0.312573 2.00604 10 0.870698 1.4" />
+    <general name="Infraspinatus_S" class="muscle" tendon="Infraspinatus_S_tendon" lengthrange="0.0974633 0.160441" gainprm="0.67999 1.58224 879.616 1 0 1.9155 10 1.05119 1.4" biasprm="0.67999 1.58224 879.616 1 0 1.9155 10 1.05119 1.4" />
+    <general name="PectoralisMinor" class="muscle" tendon="PectoralisMinor_tendon" lengthrange="0.0649704 0.24393" gainprm="0.278702 1.79146 410.347 1 0.257127 1.85739 10 0.909814 1.4" biasprm="0.278702 1.79146 410.347 1 0.257127 1.85739 10 0.909814 1.4" />
+    <general name="TeresMinor" class="muscle" tendon="TeresMinor_tendon" lengthrange="0.0748487 0.117537" gainprm="0.433613 1.20976 698.647 1 0.316681 1.83661 10 0.28361 1.4" biasprm="0.433613 1.20976 698.647 1 0.316681 1.83661 10 0.28361 1.4" />
+    <general name="Subscapularis_S" class="muscle" tendon="Subscapularis_S_tendon" lengthrange="0.108254 0.150759" gainprm="0.733804 1.36017 529.364 1 0.240591 1.86757 10 0.410503 1.4" biasprm="0.733804 1.36017 529.364 1 0.240591 1.86757 10 0.410503 1.4" />
+    <general name="Subscapularis_M" class="muscle" tendon="Subscapularis_M_tendon" lengthrange="0.0885873 0.149002" gainprm="0.459778 1.26647 607.283 1 0.293701 1.7998 10 0.291266 1.4" biasprm="0.459778 1.26647 607.283 1 0.293701 1.7998 10 0.291266 1.4" />
+    <general name="Subscapularis_I" class="muscle" tendon="Subscapularis_I_tendon" lengthrange="0.120124 0.162674" gainprm="0.847764 1.43792 835.822 1 0.339465 1.89457 10 0.513408 1.4" biasprm="0.847764 1.43792 835.822 1 0.339465 1.89457 10 0.513408 1.4" />
+    <general name="Supraspinatus_P" class="muscle" tendon="Supraspinatus_P_tendon" lengthrange="0.0608803 0.108401" gainprm="0.607111 1.41118 320.589 1 0.228686 1.84858 10 0.50444 1.4" biasprm="0.607111 1.41118 320.589 1 0.228686 1.84858 10 0.50444 1.4" />
+    <general name="Supraspinatus_A" class="muscle" tendon="Supraspinatus_A_tendon" lengthrange="0.0676546 0.123454" gainprm="0.661635 1.66884 508.241 1 0.160303 1.95454 10 0.898463 1.4" biasprm="0.661635 1.66884 508.241 1 0.160303 1.95454 10 0.898463 1.4" />
+    <general name="TRIlong" class="muscle" tendon="TRIlong_tendon" lengthrange="0.25679 0.369769" gainprm="0.236721 1.33814 1492.33 1 0.4197 2.15908 10 0.469207 1.4" biasprm="0.236721 1.33814 1492.33 1 0.4197 2.15908 10 0.469207 1.4" />
+    <general name="BIC_long" class="muscle" tendon="BIC_long_tendon" lengthrange="0.279309 0.449046" gainprm="0.1584 1.35289 477.87 1 0.350066 1.99101 10 0.374421 1.4" biasprm="0.1584 1.35289 477.87 1 0.350066 1.99101 10 0.374421 1.4" />
+    <general name="BIC_brevis" class="muscle" tendon="BIC_brevis_tendon" lengthrange="0.228724 0.382944" gainprm="0.132307 1.3524 683.56 1 0.346106 1.96397 10 0.372917 1.4" biasprm="0.132307 1.3524 683.56 1 0.346106 1.96397 10 0.372917 1.4" />
+    <general name="TRIlat" class="muscle" tendon="TRIlat_tendon" lengthrange="0.166611 0.209036" gainprm="0.622877 0.988175 602.415 1 0.262562 2.08078 10 5 1.4" biasprm="0.622877 0.988175 602.415 1 0.262562 2.08078 10 5 1.4" />
+    <general name="TRImed" class="muscle" tendon="TRImed_tendon" lengthrange="0.154239 0.196664" gainprm="0.578996 0.943326 604.468 1 0.271924 2.49854 10 1.3 1.4" biasprm="0.578996 0.943326 604.468 1 0.271924 2.49854 10 1.3 1.4" />
+    <general name="ANC" class="muscle" tendon="ANC_tendon" lengthrange="0.0215052 0.0439417" gainprm="0.129821 0.960806 353.838 1 0.310709 1.96153 10 0.457655 1.4" biasprm="0.129821 0.960806 353.838 1 0.310709 1.96153 10 0.457655 1.4" />
+    <general name="BRA" class="muscle" tendon="BRA_tendon" lengthrange="0.105977 0.14593" gainprm="0.611617 1.07728 977.377 1 0.246309 2.5 10 2.45639 1.4" biasprm="0.611617 1.07728 977.377 1 0.246309 2.5 10 2.45639 1.4" />
+    <general name="BRD" class="muscle" tendon="BRD_tendon" lengthrange="0.200366 0.334187" gainprm="0.390301 1.16563 262.881 1 0.308457 1.83365 10 0.305046 1.4" biasprm="0.390301 1.16563 262.881 1 0.308457 1.83365 10 0.305046 1.4" />
   </actuator>
 
   <keyframe>

@@ -223,3 +223,64 @@ def fmOptPSO_cust(mjc_model_path, muscle, joints, jnt_arr, act_arr,\
             
         
         
+
+
+# MOTOR: a muscle's force parameters fitted with its length scale held to its geometry. MyoConverter searched the
+# length scale (gainprm[0:2]) at random with a force-length curve fixed wide (lmin 0, lmax 2), so the scale bent to
+# fit the curve's shape: Seth 2019's Infraspinatus_S at 1.31 optimal fibre lengths where its fibres are at 1.11, its
+# passive force 4 times OpenSim's in his trials. Here the scale is a rigid tendon's, and least squares fits the
+# curve's width (lmin, lmax), its passive peak (fpmax) and the force scale to OpenSim's force at full activation and
+# at rest, against OpenSim's lengths at step 3's poses.
+SHAPE_START = [0.5, 1.6, 1.3, 1.0]  # lmin, lmax, fpmax, force scale: MuJoCo's own muscle defaults, scale 1
+SHAPE_LOW = [0.0, 1.05, 0.0, 0.5]
+SHAPE_HIGH = [0.95, 2.5, 5.0, 2.0]
+
+
+def fibreLength(mtu_length, fiber_opt, tendon_slack, pennation):
+    """The normalised fibre length a rigid tendon gives at a muscle-tendon length."""
+    along = np.maximum(np.asarray(mtu_length, dtype=float) - tendon_slack, 1e-6)
+    return np.sqrt(along ** 2 + (fiber_opt * np.sin(pennation)) ** 2) / fiber_opt
+
+
+def shapeForces(prm, lengthrange, lengths):
+    """MuJoCo's muscle force at full activation and at rest, at rest speed, over its force scale: (total, passive)."""
+    passive = np.array([-mujoco.mju_muscleBias(length, lengthrange, 1.0, prm) for length in lengths])
+    active = np.array([-mujoco.mju_muscleGain(length, 0.0, lengthrange, 1.0, prm) for length in lengths])
+    return active + passive, passive
+
+
+def fitForceShape(mjc_model, muscle, joints, jnt_arr, osim_lengths, osim_total, osim_passive, mtu_parameters):
+    """Set `muscle`'s length range, length scale and force-length shape in `mjc_model`; return the fit's record.
+
+    The force is fitted against OpenSim's own lengths at step 3's poses: a force-length curve is the muscle's, and
+    where MuJoCo's path is shorter or longer than OpenSim's (Seth's cuff muscles, two wrap surfaces on one stretch at
+    the far poses: 155 mm against 190 mm) a fit pose by pose would bend the curve to make up for the path."""
+    from scipy.optimize import least_squares
+
+    _, mujoco_lengths = getMuscleForceLengthCurvesSim(mjc_model, muscle, joints, jnt_arr, [1])
+    mujoco_lengths = np.array(mujoco_lengths).flatten()
+    lengths = np.array(osim_lengths, dtype=float).flatten()
+    low, high = mujoco_lengths.min(), mujoco_lengths.max()
+    if low == high:
+        low, high = low - 0.005, high + 0.005
+    actuator = mjc_model.actuator(muscle)
+    actuator.lengthrange[:] = [low, high]
+    prm = np.array(actuator.gainprm[:9], dtype=float)
+    prm[0:2] = fibreLength([low, high], mtu_parameters['fiber_opt'], mtu_parameters['tendon_sla'],
+                           mtu_parameters['penna_opt'])
+    prm[3] = 1.0
+    target = np.concatenate([np.array(osim_total).flatten(), np.array(osim_passive)[:1].flatten()])
+
+    def misses(free):
+        trial = prm.copy()
+        trial[4], trial[5], trial[7], trial[2] = free
+        return np.concatenate(shapeForces(trial, [low, high], lengths)) - target
+
+    found = least_squares(misses, SHAPE_START, bounds=(SHAPE_LOW, SHAPE_HIGH))
+    lmin, lmax, fpmax, scale = found.x
+    for params in (actuator.gainprm, actuator.biasprm):
+        params[0:2] = prm[0:2]
+        params[2], params[3], params[4], params[5], params[7] = scale, 1.0, lmin, lmax, fpmax
+    return {"cost_org": float(np.sqrt(np.mean(misses(SHAPE_START) ** 2))),
+            "cost_opt": float(np.sqrt(np.mean(found.fun ** 2))),
+            "res_opt": np.array([prm[0], prm[1], fpmax, scale])}

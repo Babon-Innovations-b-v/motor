@@ -7,7 +7,7 @@ Created on Fri Apr  1 13:51:09 2022
 """
 
 from myoconverter.optimization.model_states.OsimMuscleStates import OsimMuscleStates
-from myoconverter.optimization.utils.UtilsForceOpt import getMuscleForceDiff, fmOptPSO_cust
+from myoconverter.optimization.utils.UtilsForceOpt import fitForceShape  # MOTOR: the fit below
 from myoconverter.optimization.utils.UtilsMujoco import getMuscleForceLengthCurvesSim, getCoordinateRange_mjc
 import mujoco
 import opensim
@@ -263,66 +263,15 @@ class MuscleForceOpt:
             # biasprm also NEEDS to be updated
             muscle_inst.biasprm = muscle_inst.gainprm
                     
-            err_ind, mjc_mtu_length, cost_org = getMuscleForceDiff(self.mjc_model, muscle,\
-                                                              joints_uniq, mjc_jnt_arr,\
-                                                              act_arr,\
-                                                              osimFP)
-            
-            if err_ind:
-
-                logger.info(f"Muscle : {muscle} ")
-                
-                # set the actual muscle lengths based on the mesh points
-
-                if mjc_mtu_length.min() == mjc_mtu_length.max():
-                    min_mjc_mtu_length = mjc_mtu_length.min() - 0.005
-                    max_mjc_mtu_length = mjc_mtu_length.max() + 0.005
-                else:
-                    min_mjc_mtu_length = mjc_mtu_length.min()
-                    max_mjc_mtu_length = mjc_mtu_length.max()
-
-                muscle_inst.lengthrange[0] = min_mjc_mtu_length
-                muscle_inst.lengthrange[1] = max_mjc_mtu_length
-                
-                # set lmin and lmax as 0 and 1.8
-                muscle_inst.gainprm[4:6] = [0, 2]
-                muscle_inst.biasprm[4:6] = [0, 2]
-
-                # save current mujoco model into cvt3...
-                cvt3_model_path = self.mjc_model_path[0:-8] + 'cvt3.xml'
-                with open(cvt3_model_path, 'w+') as xml_file:
-                    mujoco.mj_saveLastXML(cvt3_model_path, self.mjc_model)
-
-                # TODO: 
-                # set the muscle activation shift from 0 to 1
-                # act_list = np.linspace(0, 1, 5)
-                
-                
-                # only optimize when activation = 1
-
-                # generate parameter bounds
-                # If the range value equals the muscle extrem operation length, may cause
-                # negative muscle forces, therefore the force-length curve range must be
-                # larger the operation range. Adding/Substracting a small number (0.1) to 
-                # ensure this.
-
-                optParam_lb = [0.01, 1,\
-                               0.01, 0.5]  # lower bounds of lmin, lmax, fpmax, fmax
-                optParam_ub = [1, 1.99,\
-                               5, 2]  # upper bounds of lmin, lmax, fpmax, fmax
-                
-                opt_results, self.mjc_model = fmOptPSO_cust(cvt3_model_path, muscle, joints_uniq,\
-                                                       mjc_jnt_arr, act_arr, osimFP,\
-                                                       optParam_lb, optParam_ub,\
-                                                       cost_org)
-
-                muscle_para['opt_results'] = opt_results
-
-            else:  # if the error is smaller than threshold, then directly save the results
-
-                logger.info('    Force errors between Osim and Mjc models are smaller than throshold, optimization skipped')
-
-                muscle_para['opt_results'] = {'cost_opt': cost_org, 'cost_org': cost_org, 'res_opt': None} 
+            # MOTOR: every muscle's length scale from its geometry and its force-length shape fitted by least squares
+            # (UtilsForceOpt.fitForceShape), in place of an error test and a random search of the length scale
+            logger.info(f"Muscle : {muscle} ")
+            muscle_para['opt_results'] = fitForceShape(self.mjc_model, muscle, joints_uniq, mjc_jnt_arr,
+                                                       muscle_para['mtu_length_osim'], osimFP,
+                                                       muscle_para['pas_force_osim']/fmax,
+                                                       muscle_para['mtu_par_set'])
+            logger.info(f"    force fit: {muscle_para['opt_results']['cost_org']:.4f} to "
+                        f"{muscle_para['opt_results']['cost_opt']:.4f} of the peak force")
 
 
             # save the data based to the muscle parameter file
