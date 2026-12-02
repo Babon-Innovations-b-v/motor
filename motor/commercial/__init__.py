@@ -4,7 +4,10 @@ muscles, BSD 3-clause) on each side.
 
 `commercial(spec)` edits a spec of MyoFullBody in place:
 - `without_arms`: each clavicle of MyoFullBody and everything below it go, and with them every tendon that runs over
-  them, its muscle, every equality constraint and contact that names them, and the meshes only they drew;
+  them, its muscle, every equality constraint and contact that names them, and the meshes nothing else draws;
+- `bare_holder`: what MoBL-ARMS's arms left on MyoFullBody's thorax goes (their muscles' path points and wrap
+  surfaces, a marker, an inertia of no known source, all unused once the arms are gone), its collision shapes
+  (MuscleMimic's own) kept, and the empty `cervical_spine` the clavicles hung from;
 - `seth_arm`: Seth's arm on his thorax, the thorax kept only as the frame his muscles start from and his rib wrap
   surfaces sit on (no joint, no mass, no mesh). His thorax frame is MyoFullBody's: both are OpenSim's thorax frame,
   the clavicles' joints within 2 mm of each other;
@@ -23,6 +26,7 @@ import numpy as np
 SETH = pathlib.Path(__file__).resolve().parents[2] / "vendor" / "seth2019" / "mujoco" / "seth2019_shoulder.xml"
 ARM_ROOTS = ("clavicle_r", "clavicle_l")  # MyoFullBody's arm bodies: these and everything below them
 HOLDER = "thorax"  # the MyoFullBody body both arms hang from
+HANGER = "cervical_spine"  # the empty body below HOLDER that MyoFullBody's clavicles hung from
 SETH_POSE = "default-pose"  # Seth's file's keyframe: OpenSim's default coordinates
 KEY = "seth-arms"
 SAGITTAL = np.diag([1.0, 1.0, -1.0])  # OpenSim's thorax frame: z points to the right
@@ -49,14 +53,25 @@ def without_arms(spec):
 
 
 def arm_meshes(spec):
-    """The names of the meshes only MyoFullBody's arms draw (an asset stays in the model unused otherwise)."""
+    """The names of the meshes no geom outside MyoFullBody's arms draws (an asset stays in the model unused
+    otherwise)."""
     arm = {body.name for root in ARM_ROOTS for body in subtree(spec.body(root))}
-    used_by_arm, used_elsewhere = set(), set()
-    for body in subtree(spec.worldbody):
-        for geom in body.geoms:
-            if geom.type == mujoco.mjtGeom.mjGEOM_MESH:
-                (used_by_arm if body.name in arm else used_elsewhere).add(geom.meshname)
-    return used_by_arm - used_elsewhere
+    used_elsewhere = {geom.meshname for body in subtree(spec.worldbody) if body.name not in arm for geom in body.geoms
+                      if geom.type == mujoco.mjtGeom.mjGEOM_MESH}
+    return {mesh.name for mesh in spec.meshes} - used_elsewhere
+
+
+def bare_holder(spec):
+    """MyoFullBody's thorax left a frame with its collision shapes, `HANGER` deleted (both emptied by `without_arms`)."""
+    holder = spec.body(HOLDER)
+    for element in list(holder.sites) + [geom for geom in holder.geoms if geom.classname.name == "wrap"]:
+        spec.delete(element)
+    holder.mass = 0.0
+    holder.inertia = [0.0, 0.0, 0.0]
+    holder.ipos = [0.0, 0.0, 0.0]
+    holder.explicitinertial = True
+    spec.delete(spec.body(HANGER))
+    return spec
 
 
 def seth_arm():
@@ -139,7 +154,7 @@ def seth_pose(spec):
 
 def commercial(spec):
     """MyoFullBody's spec made the commercial body, in place (the module's docstring); returned."""
-    without_arms(spec)
+    bare_holder(without_arms(spec))
     holder = spec.body(HOLDER)
     for side, arm in zip(SIDES, (seth_arm(), mirrored(seth_arm()))):
         holder.add_frame().attach_body(arm.body("thorax"), "", side)
