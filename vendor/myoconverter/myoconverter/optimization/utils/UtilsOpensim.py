@@ -797,7 +797,8 @@ def getMomentArmAtJoints(muscleModel, state, joint_set):
         
     return np.asarray(mom_arm)
 
-def computeMomentArm(osimModel, osim_muscle_model, joints, ang_ranges, N_EvalPoints):
+def computeMomentArm(osimModel, osim_muscle_model, joints, ang_ranges, N_EvalPoints, start=0, stop=None):
+    # MOTOR: only the grid points start to stop (all by default), so one grid can be split over processes
     if type(joints) != list:
         joints = [joints]
     #initialize the model
@@ -811,7 +812,7 @@ def computeMomentArm(osimModel, osim_muscle_model, joints, ang_ranges, N_EvalPoi
         ang_mesh.append(np.linspace(ang_ranges[ij][0], ang_ranges[ij][1], N_EvalPoints))
 
     mom_arm =[]
-    for setAngleDofs in itertools.product(*ang_mesh):
+    for setAngleDofs in itertools.islice(itertools.product(*ang_mesh), start, stop):
         # this itertools.product will generate the angle mesh list in this structure:
         # [Ang11, Ang21, Ang31], [Ang11, Ang21, Ang32], ...
         # [Ang11, Ang22, Ang31], [Ang11, Ang22, Ang32], ...

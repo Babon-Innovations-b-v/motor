@@ -68,4 +68,6 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   FCU 2.3 mm), EDM 1.8 mm, LU_RB5 1.1 mm and PT 4.1 mm; their moment arms within 14 % but EDM's (39 % at deviation)
   and LU_RB5's (29 % at mcp5_flexion); FPL's OpenSim fault aside. Muscle force, 54 trial poses (3 a trial): at rest
   median miss 2.1 N, 90th percentile 10 N, worst 100 N; at full activation 4.7, 35, 171 N. EMG: tools/seth_emg.
-  Steps 1 to 3 take about 90 minutes on this PC's 24 cores, 145 on a 64-core POP2-HC (#21).
+  Steps 1 to 3 took about 90 minutes on this PC's 24 cores, 145 on a 64-core POP2-HC, 29 and 56 of them OpenSim's
+  moment arms, one muscle a process (PectoralisMajorClavicle_S alone, 3^9 points, set the time). In slices of each
+  grid the 76 muscles' OpenSim moment arms take 6.2 minutes on this PC, the same to 0.005 mm (2026-12-02, #21).

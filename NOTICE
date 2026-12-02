@@ -124,9 +124,9 @@ vendor/myoconverter/
     xml/config.py, xml/path_wraps/PathWrap.py, conversion_steps/O2MSteps.py
                                   step 1 places every wrapping object OpenSim bends a muscle around in the given poses
                                   (on its nearest segment when none passes near it) and none it never does
-    optimization/model_states/OsimMuscleStates.py
-                                  the OpenSim moment arms and force maps computed for the muscles side by side, one
-                                  process each
+    optimization/model_states/OsimMuscleStates.py, optimization/utils/UtilsOpensim.py (computeMomentArm)
+                                  the OpenSim moment arms computed in slices of each muscle's grid side by side, and
+                                  the force maps one process a muscle
     xml/path_wraps/utils.py, conversion_steps/O2MSteps.py
                                   after step 3, the side site of a wrap OpenSim passes on any side (quadrant 'all')
                                   dropped: MuJoCo then takes the shorter way, as OpenSim does

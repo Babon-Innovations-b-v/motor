@@ -11,12 +11,13 @@ from myoconverter.optimization.utils.UtilsOpensim import getJointsControlledByMu
         getMuscleLengthList, getMuscleForceMaps, getMuscleProperties
 from loguru import logger
 import pickle
+import numpy as np
 import multiprocessing as mp
 import opensim
 
 
-# MOTOR: the per-muscle work of getMomentArms and getMuscleForceMaps, run in a pool of processes, each with its own
-# copy of the OpenSim model (a model cannot be shared between processes); the bodies are the loops' own, unchanged.
+# MOTOR: the work of getMomentArms (slices of each muscle's grid) and getMuscleForceMaps (one muscle each), run in a
+# pool of processes, each with its own copy of the OpenSim model (a model cannot be shared between processes).
 _worker_model = None
 
 
@@ -34,24 +35,48 @@ def evalNOf(joints, speedy):
     return {1: 25, 2: 11, 3: 7, 4: 5, 5: 4}.get(len(joints), 3)
 
 
-def momentArmsOf(muscle, wrapping_coordinates, save_path, speedy):
-    """ One muscle's moment arms over each group of its coordinates, saved as `<save_path>/<muscle>.pkl`. """
-    logger.info(f"Muscle: {muscle}")
-    osim_muscle = _worker_model.getMuscles().get(muscle)
-    mus_para = {'muscle_name': muscle, 'wrapping_coordinates': wrapping_coordinates}
-    motion_ranges, moment_arms_joints, evalN_list = [], [], []
-    for joints in wrapping_coordinates:
-        evalN = evalNOf(joints, speedy)
-        motion_range = [getJointRanges_array(_worker_model, joint) for joint in joints]
-        moment_arms_joints.append(computeMomentArm(_worker_model, osim_muscle, joints, motion_range, evalN))
-        motion_ranges.append(motion_range)
-        evalN_list.append(evalN)
-    mus_para['osim_coordinate_ranges'] = motion_ranges
-    mus_para['osim_ma_data'] = moment_arms_joints
-    mus_para['evalN'] = evalN_list
-    if save_path:
+# MOTOR: the coordinate evaluations one moment-arm job makes. A muscle's whole grid in one job made one muscle (a
+# group of 9 coupled coordinates, 3^9 points) take 56 minutes while the other 63 cores sat idle (#21).
+EVALUATIONS_PER_JOB = 2000
+
+
+def momentArmSlice(muscle, joints, motion_range, evalN, start, stop):
+    """ MOTOR: one muscle's moment arms at grid points start to stop of one group of its coordinates. """
+    return computeMomentArm(_worker_model, _worker_model.getMuscles().get(muscle), joints, motion_range, evalN,
+                            start, stop)
+
+
+def momentArmJobs(osim_model, wrapping_coordinate, speedy):
+    """ MOTOR: every muscle's coordinate groups cut into slices of its grid of at most EVALUATIONS_PER_JOB
+    coordinate evaluations: (muscle, joints, motion range, evalN, start, stop), in muscle, group and grid order. """
+    jobs = []
+    for muscle, groups in wrapping_coordinate.items():
+        for joints in groups:
+            evalN = evalNOf(joints, speedy)
+            motion_range = [getJointRanges_array(osim_model, joint) for joint in joints]
+            points, step = evalN ** len(joints), max(1, EVALUATIONS_PER_JOB // len(joints))
+            jobs += [(muscle, joints, motion_range, evalN, start, min(start + step, points))
+                     for start in range(0, points, step)]
+    return jobs
+
+
+def momentArmsSaved(jobs, slices, save_path):
+    """ MOTOR: each muscle's slices joined in grid order into MyoConverter's own record, saved as
+    `<save_path>/<muscle>.pkl`. """
+    records = {}
+    for (muscle, joints, motion_range, evalN, start, _), moment_arms in zip(jobs, slices):
+        record = records.setdefault(muscle, {'muscle_name': muscle, 'wrapping_coordinates': [],
+                                             'osim_coordinate_ranges': [], 'osim_ma_data': [], 'evalN': []})
+        if start == 0:
+            record['wrapping_coordinates'].append(joints)
+            record['osim_coordinate_ranges'].append(motion_range)
+            record['osim_ma_data'].append(moment_arms)
+            record['evalN'].append(evalN)
+        else:
+            record['osim_ma_data'][-1] = np.concatenate([record['osim_ma_data'][-1], moment_arms])
+    for muscle, record in records.items():
         with open(save_path + '/' + muscle + '.pkl', 'wb') as muscle_file:
-            pickle.dump(mus_para, muscle_file)
+            pickle.dump(record, muscle_file)
 
 
 def forceMapOf(muscle, wrapping_coordinates, save_path, speedy):
@@ -83,14 +108,13 @@ def forceMapOf(muscle, wrapping_coordinates, save_path, speedy):
             pickle.dump(force_map, muscle_mf_file)
 
 
-def eachMuscle(work, osim_model, wrapping_coordinate, save_path, speedy):
-    """ MOTOR: `work` for every muscle of `wrapping_coordinate`, in a pool of fresh processes (spawned, so none
-    inherits the parent's OpenSim state), each loading the model from its file. """
-    jobs = [(muscle, coordinates, save_path, speedy) for muscle, coordinates in wrapping_coordinate.items()]
+def pooled(work, osim_model, jobs):
+    """ MOTOR: `work` for every job, in a pool of fresh processes (spawned, so none inherits the parent's OpenSim
+    state), each loading the model from its file; the results in job order. """
     workers = max(1, min(len(jobs), mp.cpu_count()))
     with mp.get_context("spawn").Pool(workers, initializer=_loadModel,
                                        initargs=(osim_model.getInputFileName(),)) as pool:
-        pool.starmap(work, jobs)
+        return pool.starmap(work, jobs, chunksize=1)
         
 
 class OsimMuscleStates:
@@ -242,8 +266,12 @@ class OsimMuscleStates:
 
         logger.info("Calculate moment arms from Osim model")
             
-        # MOTOR: each muscle in its own process (OpenSim works one muscle at a time; 33 muscles took 33 minutes)
-        eachMuscle(momentArmsOf, self.osim_model, self.wrapping_coordinate, save_path, speedy)
+        # MOTOR: slices of every muscle's grid side by side (OpenSim works one muscle at a time; 33 muscles took 33
+        # minutes in one process)
+        jobs = momentArmJobs(self.osim_model, self.wrapping_coordinate, speedy)
+        slices = pooled(momentArmSlice, self.osim_model, jobs)
+        if save_path:
+            momentArmsSaved(jobs, slices, save_path)
 
     def getMuscleForceMaps(self, save_path, speedy = False):
     
@@ -271,7 +299,8 @@ class OsimMuscleStates:
         logger.info("Calculate muscle force curves from Osim model")
             
         # MOTOR: each muscle in its own process, as the moment arms
-        eachMuscle(forceMapOf, self.osim_model, self.wrapping_coordinate, save_path, speedy)
+        pooled(forceMapOf, self.osim_model,
+               [(muscle, coordinates, save_path, speedy) for muscle, coordinates in self.wrapping_coordinate.items()])
 
         # return force_maps
     
