@@ -64,7 +64,7 @@ LEVELLED = ("{Side}Foot",)
 # pair, feet and toes printed again on 2026-11-04 (`HINGED`, `LONG_LINES`, the MT heads line): Spine1 13.5 and Spine2
 # 8.3 degrees off their rows before, the toes 13.5, the feet 2.2. The feet levelled on 2026-11-06 (`LEVELLED`): 3.0
 # degrees about their hinge.
-TABLE = {
+RESEARCH_TABLE = {
     "Hips": (0.664729, 0.747084, 0.000268241, -0.000291347),
     "Spine1": (0.675027, 0.737792, 0.00121172, 0.000810537),
     "Spine2": (0.652946, 0.757403, 0.00123513, 0.000774402),
@@ -112,7 +112,7 @@ TABLE = {
 # (mink, this PC's processor): the thumb to ring fingertips 19.4 to 28.9 mm off SOMA's -> 6.5 to 13.4,
 # the little's 10.8 to 13.1 -> 2.5 to 3.5, the wrists 16.8 to 19.5 mm off
 # SOMA's Hand joint -> 4.0 to 4.4, the hand 1.76 / 1.66 / 0.94 % outside -> 1.10 / 1.08 / 1.03.
-FINGERS = {
+RESEARCH_FINGERS = {
     "cmc_abduction": -0.39,
     "cmc_flexion": 0.4976,
     "ip_flexion": -0.0759,
@@ -178,7 +178,7 @@ LAID_GROUPS = ("Head",)
 # of that day it is 6.6 mm, which keeps 1.1 % more of the hand's bones inside at the cost of 3 mm of every fingertip's
 # reach, so the wrist stays at SOMA's Hand joint (the rule centre stands 4.5 mm off it on the template). Static like the
 # table: never per person.
-END_SHIFTS = {"L5_S1": (0.0, 6e-06, 1e-05), "T12_L1": (0.0, 0.00403, -0.007995), "C7_T1": (0.0, -0.00197, 0.006004),
+RESEARCH_END_SHIFTS = {"L5_S1": (0.0, 6e-06, 1e-05), "T12_L1": (0.0, 0.00403, -0.007995), "C7_T1": (0.0, -0.00197, 0.006004),
               "mid_cervical": (0.0, 0.000142, 6e-05), "C0_C1": (0.0, 0.000417, 0.000517),
               "sternoclavicular_l": (1.2e-05, -3e-05, 0.00013), "sternoclavicular_r": (-1.2e-05, -3e-05, 0.00013),
               "glenohumeral_l": (-7.2e-05, 3.7e-05, 1e-06), "glenohumeral_r": (7.2e-05, 3.7e-05, 1e-06),
@@ -199,7 +199,7 @@ END_SHIFTS = {"L5_S1": (0.0, 6e-06, 1e-05), "T12_L1": (0.0, 0.00403, -0.007995),
 # template rig, MyoFullBody sized to it at its default pose; #70, 2026-11-02 and 11-03): level 1's starts for its
 # segment end unknowns (`tuning._ends.mirrored_starts`, a pair's mean mirrored, a middle's sideways part dropped:
 # T12_L1 read 10 mm sideways), never read by the stage. Neck2 starts no bones of its own (mid_cervical: none read).
-END_READS = {"L5_S1": (0.0, 0.0, 0.0), "L3_L4": (0.0, 0.0, 0.0), "T12_L1": (0.01, 0.004, -0.008),
+RESEARCH_END_READS = {"L5_S1": (0.0, 0.0, 0.0), "L3_L4": (0.0, 0.0, 0.0), "T12_L1": (0.01, 0.004, -0.008),
              "C7_T1": (0.0, -0.002, 0.006), "C0_C1": (0.0, 0.0, 0.001),
              "sternoclavicular_l": (0.0, 0.0, 0.0), "sternoclavicular_r": (0.0, 0.0, 0.0),
              "glenohumeral_l": (0.0, 0.0, 0.0), "glenohumeral_r": (0.0, 0.0, 0.0),
@@ -209,6 +209,48 @@ END_READS = {"L5_S1": (0.0, 0.0, 0.0), "L3_L4": (0.0, 0.0, 0.0), "T12_L1": (0.01
              "knee_l": (-0.002, 0.004, -0.006), "knee_r": (0.002, 0.004, -0.006),
              "ankle_l": (0.0, -0.006, 0.002), "ankle_r": (0.0, -0.006, 0.002),
              "mtp_l": (-0.006, 0.002, -0.012), "mtp_r": (0.006, 0.002, -0.012)}
+
+# The commercial body's (#16, 2026-12-03): the rest alignment read again on it (`_measure.py <folder> <rig>
+# commercial`, SOMA's template rig). Off the shoulders its rows read as the research body's own read does, within 0.17
+# degrees of the research body's tuned rows, so it keeps those; its shoulders (Seth's clavicle and scapula) read 28.9
+# degrees from MoBL's, its fingers (Lee's) up to 0.49 rad from MoBL's. Its END_SHIFTS start at its END_READS for the
+# arm's ends (level 1's to tune), the research body's elsewhere.
+COMMERCIAL_TABLE = dict(RESEARCH_TABLE, **{"LeftShoulder": (-0.338096, -0.569964, 0.692155, 0.285927), "RightShoulder": (0.570161, -0.338015, -0.286023, 0.691992)})
+COMMERCIAL_FINGERS = {
+    "cmc_abduction": -0.3745,
+    "cmc_flexion": 0.3089,
+    "ip_flexion": -0.2147,
+    "mcp2_abduction": 0.0087,
+    "mcp2_flexion": 0.0,
+    "mcp3_abduction": -0.0775,
+    "mcp3_flexion": 0.0,
+    "mcp4_abduction": -0.002,
+    "mcp4_flexion": 0.0,
+    "mcp5_abduction": -0.1399,
+    "mcp5_flexion": 0.0,
+    "md2_flexion": 0.0,
+    "md3_flexion": 0.0729,
+    "md4_flexion": 0.3919,
+    "md5_flexion": 0.1514,
+    "mp_flexion": -0.02,
+    "pm2_flexion": 0.0,
+    "pm3_flexion": 0.0,
+    "pm4_flexion": 0.0016,
+    "pm5_flexion": 0.0445,
+}
+# Its arm's ends read on it (`_measure.end_shift_measured`, both sides alike; the research body's read again the same
+# way: its sternoclavicular, shoulder and elbow ends as its END_READS, its wrists 4 mm where they read 6.6): the wrist
+# (0, 12, -6) mm (Lee's hand, Y up), not shifted, as the research body's are not (END_SHIFTS hold the hand at SOMA's
+# Hand joint, the wrists zero).
+_ARM_READS = {"sternoclavicular": (0.0, 0.0, 0.002), "glenohumeral": (0.0, 0.0, 0.0), "elbow": (0.0, 0.0, 0.002),
+              "wrist": (0.0, 0.012, -0.006)}
+COMMERCIAL_END_READS = dict(RESEARCH_END_READS, **{f"{end}_{side}": read for end, read in _ARM_READS.items()
+                                                    for side in "lr"})
+COMMERCIAL_END_SHIFTS = dict(RESEARCH_END_SHIFTS, **{f"{end}_{side}": read for end, read in _ARM_READS.items()
+                                                      if end != "wrist" for side in "lr"})
+# The body a run laid (`myo.laid`): the research body's unless it laid another.
+TABLE, FINGERS = dict(RESEARCH_TABLE), dict(RESEARCH_FINGERS)
+END_SHIFTS, END_READS = dict(RESEARCH_END_SHIFTS), dict(RESEARCH_END_READS)
 
 MIRROR = np.diag([-1.0, -1.0, 1.0])  # a right body is its left one mirrored in z: R_right = R_left @ MIRROR
 

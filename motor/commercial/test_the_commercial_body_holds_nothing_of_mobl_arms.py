@@ -8,7 +8,8 @@ here.
 
 Breaks (each applied once, seen red, reverted), 2026-12-02: `without_arms` deleting the right arm only; keeping the
 meshes only the arms drew; Seth's arm attached on the right only; `bare_holder` keeping the thorax's sites; keeping
-`cervical_spine`; `arm_meshes` missing the meshes no geom draws (the thorax's).
+`cervical_spine`; `arm_meshes` missing the meshes no geom draws (the thorax's). 2026-12-03 (#16, its rest): `seth_pose`
+keying the humerus's joints too: "keyed off its rest: ['plane_elv_r', 'shoulder_elv_r', 'axial_rot_r', ...]".
 """
 import functools
 import pathlib
@@ -140,9 +141,33 @@ def sides():
     return research, arms, seth.compile(), commercial.commercial(research_spec()).compile()
 
 
-@pytest.mark.parametrize("kind", [*KINDS, "neq", "npair", "nexclude"])
+def rest_key(built):
+    """The joints of `built` whose rest keyframe (`commercial.KEY`) is not what it should be: Seth's default pose for
+    each shoulder girdle's joints (his file's keyframe), zero for every other joint (the anatomical position)."""
+    seth = mujoco.MjModel.from_xml_path(str(commercial.SETH))
+    pose = seth.key(commercial.SETH_POSE).qpos
+    girdle = {mujoco.mj_id2name(seth, mujoco.mjtObj.mjOBJ_JOINT, joint) + side: pose[seth.jnt_qposadr[joint]]
+              for joint in range(seth.njnt) for side in commercial.SIDES
+              if mujoco.mj_id2name(seth, mujoco.mjtObj.mjOBJ_BODY, seth.jnt_bodyid[joint]) in commercial.GIRDLE}
+    key = built.key(commercial.KEY).qpos
+    found = []
+    for joint in range(built.njnt):
+        name = mujoco.mj_id2name(built, mujoco.mjtObj.mjOBJ_JOINT, joint)
+        width = {0: 7, 1: 4}.get(int(built.jnt_type[joint]), 1)
+        wanted = built.qpos0[built.jnt_qposadr[joint]:][:width].copy()
+        if name in girdle:
+            wanted[0] = girdle[name]
+        if not abs(key[built.jnt_qposadr[joint]:][:width] - wanted).max() < 1e-12:
+            found.append(name)
+    return found
+
+
+@pytest.mark.parametrize("kind", [*KINDS, "neq", "npair", "nexclude", "key"])
 def test_the_commercial_body_holds_nothing_of_mobl_arms(kind):
     research, arms, seth, built = sides()
+    if kind == "key":  # the rest: Seth's girdle in his default pose, every other joint at zero
+        assert not rest_key(built), f"keyed off its rest: {rest_key(built)[:10]}"
+        return
     if kind not in KINDS:  # equality constraints, contact pairs and exclusions: unnamed, so counted
         assert getattr(built, kind) == getattr(research, kind) - arms[kind] + 2 * getattr(seth, kind)
         return

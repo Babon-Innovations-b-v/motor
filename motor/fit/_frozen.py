@@ -3,7 +3,7 @@ x, y, z, w): the stage's record judges each group's turn on it beside the tree's
 cannot make the solver's turns look better than they are (#70, the audit's item 2). Never edited to follow the tree."""
 from scipy.spatial.transform import Rotation
 
-TABLE = {
+RESEARCH_TABLE = {
     "Hips": (0.663583, 0.748103, 0.000268687, -0.000290935),
     "Spine1": (0.756786, 0.653663, 0.000257497, -0.00029812),
     "Spine2": (0.596189, 0.802841, 0.00165502, 0.00162641),
@@ -28,6 +28,9 @@ TABLE = {
     "LeftToeBase": (0.994273, -0.030612, 0.0988721, -0.0266242),
     "RightToeBase": (0.0306151, 0.994272, 0.026656, 0.0988718),
 }
+# The commercial body's frozen copy (#16): its own table as first read (`calibration.COMMERCIAL_TABLE`), never tuned.
+COMMERCIAL_TABLE = dict(RESEARCH_TABLE, **{"LeftShoulder": (-0.338096, -0.569964, 0.692155, 0.285927), "RightShoulder": (0.570161, -0.338015, -0.286023, 0.691992)})
+TABLE = dict(RESEARCH_TABLE)  # the body a run laid (`myo.laid`)
 
 
 def frozen_turn(group):

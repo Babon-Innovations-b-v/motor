@@ -50,11 +50,11 @@ def load_shifts(shifts):
     calibration.END_SHIFTS.update({end: tuple(float(value) for value in shift) for end, shift in shifts.items()})
 
 
-def recalibrated(folder, rig):
-    """The calibration table read again at rest from the current centres (MyoFullBody's default pose in `folder`
-    against SOMA's template `rig`), in place: a rest-pose table, never fitted to motion; the rows read in the skin
+def recalibrated(folder, rig, body=myo.RESEARCH):
+    """The calibration table read again at rest from the current centres (`body`'s default pose in `folder` against
+    SOMA's template `rig`), in place: a rest-pose table, never fitted to motion; the rows read in the skin
     (`calibration.INSIDE_GROUPS`) kept."""
-    calibration.TABLE.update(calibration.remeasured(rest_measure.measured(folder, rig)))
+    calibration.TABLE.update(calibration.remeasured(rest_measure.measured(folder, rig, body)))
 
 
 def leftovers(model, angles, scales, points):
@@ -166,13 +166,14 @@ def prepared(table, weights, root, cases):
     """The evaluation's point laid in place (the table's rows, the weights, root/rest.json's centres, the calibration
     read again, level 2 held once per body), on the cases' body's tables (`myo.laid`, the job's "body"); gives back the
     body's recordings (every case's targets)."""
-    myo.laid(json.loads(pathlib.Path(next(iter(cases.values()))).read_text()).get("body", myo.RESEARCH))
+    job = json.loads(pathlib.Path(next(iter(cases.values()))).read_text())
+    myo.laid(job.get("body", myo.RESEARCH))
     load_table(table)
     load_weights(weights)
     rest = json.loads((root / "rest.json").read_text())
     load_centres(rest["centres"])
     load_shifts(rest.get("shifts", {}))
-    recalibrated(json.loads(pathlib.Path(next(iter(cases.values()))).read_text())["model"], rest["rig"])
+    recalibrated(job["model"], rest["rig"], job.get("body", myo.RESEARCH))
     held_constants()
     return [json.loads(pathlib.Path(job).read_text())["people"][0]["targets"] for job in cases.values()]
 

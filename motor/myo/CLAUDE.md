@@ -49,11 +49,12 @@ several joints split into 1 g wrappers, Euler written out, the floor gone).
   the same rested source (`_fresh(source).compile()`), so a finger muscle's range does not scale by its rest turn.
 - **Two bodies** (#16, 2026-12-03): `body` (`BODIES`) picks MyoFullBody as published (`RESEARCH`, the default: its
   MoBL-ARMS arms are licensed for non-commercial use only) or the commercial body (`COMMERCIAL`: `motor.commercial`
-  on the same spec after `movable` and `rested`, whose arm changes are MyoFullBody's arms' and go with them); the
+  on the same spec after `movable` (whose girdle, knuckle and wrist changes are MyoFullBody's arms'), before `rested`); the
   sizing's lengthranges are read from the same body's compile (`_source_model`), and the record names the body
   (out.json's person "model"). The tables that name MyoFullBody's arm and hand bones (bone groups, landmarks,
   calibration) are each body's own: `TABLES` holds each live table with its table per body, `laid(body)` lays one
   in place where every module reads it (a run solves one body: `motor.run` and level 1's workers lay the job's
-  first). Laid: the bone groups, the landmark set and its centres, the measure's centres (`following`); the
-  calibration's tables come with #16 step 4.
+  first). Laid: the bone groups and their ties, the landmark set and its centres, the measure's centres (`following`),
+  the calibration's tables (`TABLE`, `FINGERS`, `END_SHIFTS`, `END_READS`) and the fit's frozen copy. `_fresh` makes
+  the commercial body before `rested`, so Lee's fingers (MyoFullBody's joint names) rest in SOMA's hand too.
 - Its test runs in MOTOR's own Python (Newton and MuJoCo, pinned in pyproject.toml).

@@ -26,7 +26,7 @@ VERTS = 80  # bone vertices kept per mesh
 # turned the knee to keep it in (the leg angles worse against a lab reference).
 KNEECAP = "patella"
 REGIONS = {"shoulder": ("clavicle", "scapula", "humerus"), "forearm": ("ulna", "radius"),
-           "fingers": ("ph_", "thumb"), "metacarpals": ("mc",),
+           "fingers": ("ph_", "proxph", "midph", "distph", "thumb"), "metacarpals": ("mc",),  # Lee's proxph2: no "ph_"
            "carpals": ("lunate", "scaphoid", "pisiform", "triquetrum", "capitate", "trapezium", "trapezoid", "hamate"),
            "pelvis": ("pelvis", "sacrum"), "spine": ("lumbar", "thorax", "torso", "cervical", "neck", "rib"),
            "head": ("head", "skull", "jaw", "mandible"), "thigh": ("femur", "patella"), "shin": ("tibia", "fibula"),

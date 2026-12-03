@@ -51,6 +51,9 @@ Breaks (each applied once, seen red, reverted), 2026-11-06 (#98, the feet levell
 - levelled's `- rise` dropped from its miss: "the levelled foot's long axis rises 0.000 degrees, not 2"; LEVELLED made ():
   "the groups levelled are (), not the feet".
 
+Breaks (each applied once, seen red, reverted), 2026-12-03 (#16, each body its tables): COMMERCIAL_TABLE's
+RightShoulder made its LeftShoulder's: "commercial: RightShoulder is 180.00 degrees off its left one mirrored".
+
 Run: .venv/bin/python motor/calibration/test_the_calibration_lays_each_bone_along_its_segment.py
 """
 import pathlib
@@ -219,7 +222,26 @@ def levelled_foot_problems():
     return problems
 
 
-CHECKS = (a_wrists_end_holds_the_hand_at_its_joint, the_legs_rows_are_their_landmark_lines, a_middle_end_shifts_in_the_middle_plane, both_hands_rest_their_fingers_alike, a_hanging_bone_is_laid_along_its_segment, the_table_keeps_both_sides_and_the_middle,
+def on_each_body(check):
+    """`check` run with each body's TABLE and FINGERS laid in turn (#16: the research body's and the commercial
+    body's, `RESEARCH_*` and `COMMERCIAL_*`), each problem named with its body; the live tables put back."""
+    def checked():
+        live = dict(calibration.TABLE), dict(calibration.FINGERS)
+        problems = []
+        for body in ("RESEARCH", "COMMERCIAL"):
+            for table, own in ((calibration.TABLE, f"{body}_TABLE"), (calibration.FINGERS, f"{body}_FINGERS")):
+                table.clear()
+                table.update(getattr(calibration, own))
+            problems += [f"{body.lower()}: {problem}" for problem in check()]
+        for table, kept in zip((calibration.TABLE, calibration.FINGERS), live):
+            table.clear()
+            table.update(kept)
+        return problems
+    checked.__name__ = check.__name__
+    return checked
+
+
+CHECKS = (a_wrists_end_holds_the_hand_at_its_joint, the_legs_rows_are_their_landmark_lines, a_middle_end_shifts_in_the_middle_plane, on_each_body(both_hands_rest_their_fingers_alike), a_hanging_bone_is_laid_along_its_segment, on_each_body(the_table_keeps_both_sides_and_the_middle),
           each_twist_is_read_from_the_same_landmarks_on_both_models, the_rows_read_in_the_skin_stay_and_turn_both_sides_alike)
 
 

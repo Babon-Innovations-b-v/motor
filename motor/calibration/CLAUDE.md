@@ -22,6 +22,12 @@ each group's anatomical axes (`aligned`, `frame`, `REFERENCES`); `turn(group)` g
   (owner, 2026-10-28). It is the geometry every retargeting tool uses, not fitted to reference data.
 - `_measure.py` measures it again in Newton's own Python and prints `TABLE`; run it after a model or template change
   and paste the rows. Measured 2026-10-28: the same as the tables study's within 0.002 (quaternion parts).
+- **Each body its tables** (#16, 2026-12-03): `RESEARCH_*` and `COMMERCIAL_*` for TABLE, FINGERS, END_SHIFTS and
+  END_READS, the live ones laid by `myo.laid`. The commercial body's are read on it by `_measure.py <folder> <rig>
+  commercial` (SOMA's template rig, both paths absolute); level 1 tunes them as it tunes the research body's. Read
+  2026-12-03: off the shoulders every row the research body's own read (itself within 0.17 degrees of its tuned
+  table, the head's 0.9), so the commercial table keeps the research body's tuned rows there; its shoulders 28.9
+  degrees off MoBL's, its fingers (Lee's) up to 0.49 rad. The test checks each body's table and fingers.
 - A right group's turn is its left one's times diag(-1, -1, 1); a middle group turns no body sideways (the test).
 - **The toes' hinge's two groups share its line, the lumbar pair the whole lumbar's** (2026-11-04, #70): `HINGED`
   (foot and toes about the MT1 to MT5 heads, the same landmarks on both models) keep that reference exact and square

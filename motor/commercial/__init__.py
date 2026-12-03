@@ -14,8 +14,8 @@ muscles, BSD 3-clause) on each side.
 - `mirrored`: the left arm, Seth's right reflected through the thorax's sagittal plane, each joint turning the same
   way for the same angle;
 - both attached to MyoFullBody's thorax, every name suffixed `_r` or `_l`;
-- `seth_pose`: a keyframe (`KEY`, the body's rest: `model.rest_qpos`) with the arms in Seth's default pose (his file's
-  keyframe; at zero his scapula sits in the ribs), MyoFullBody's own joints at zero.
+- `seth_pose`: a keyframe (`KEY`, the body's rest: `model.rest_qpos`) with each shoulder girdle in Seth's default
+  pose (his file's keyframe; at zero his scapula sits in the ribs), every other joint at zero.
 The converted arm's hand is Lee 2015's (MIT, on Holzbaur 2005: tools/seth_arm `_hand`, #17): its wrist, carpals and
 fingers jointed, their muscles in; MyoFullBody's fingers go with its arms (MoBL-ARMS's).
 """
@@ -32,6 +32,10 @@ SETH_POSE = "default-pose"  # Seth's file's keyframe: OpenSim's default coordina
 KEY = "seth_arms"  # no dash: the person's file keeps its names (myo._fixes.renamed) and its rest is this key
 SAGITTAL = np.diag([1.0, 1.0, -1.0])  # OpenSim's thorax frame: z points to the right
 SIDES = ("_r", "_l")
+# Seth's shoulder girdle's bodies: the rest takes his default pose for their joints only (at zero his scapula sits in
+# the ribs); his arm's default (shoulder elevated 0.32 rad, turned 1.03, the forearm pronated 0.60) is his trials',
+# not the anatomical position MyoFullBody rests in.
+GIRDLE = ("clavicle", "st_abd", "st_elev", "scapula")
 
 
 def subtree(body):
@@ -78,7 +82,8 @@ def bare_holder(spec):
 def seth_arm():
     """Seth's arm on his thorax, the thorax only a frame: its joints, mass, meshes and turn to a z-up world gone."""
     spec = mujoco.MjSpec.from_file(str(SETH))
-    spec.meshdir = str(SETH.parent)
+    for mesh in spec.meshes:  # absolute: a file written from the joined spec keeps only MyoFullBody's meshdir
+        mesh.file = str(SETH.parent / mesh.file)
     thorax = spec.body("thorax")
     gone = {joint.name for joint in thorax.joints}
     for eq in [eq for eq in spec.equalities if eq.name1 in gone or eq.name2 in gone]:
@@ -137,14 +142,16 @@ def mirrored(spec):
 
 
 def seth_pose(spec):
-    """A keyframe `KEY` of the compiled spec: MyoFullBody's joints at their reference, each arm in Seth's default
-    pose."""
+    """A keyframe `KEY` of the compiled spec: every joint at its reference (MyoFullBody's anatomical position, the
+    arm hanging, the fingers at their rest), each shoulder girdle (GIRDLE's bodies) in Seth's default pose."""
     model = spec.compile()
     qpos = model.qpos0.copy()
     seth = mujoco.MjModel.from_xml_path(str(SETH))
     pose = seth.key(SETH_POSE).qpos
     for joint in range(seth.njnt):
         name = mujoco.mj_id2name(seth, mujoco.mjtObj.mjOBJ_JOINT, joint)
+        if mujoco.mj_id2name(seth, mujoco.mjtObj.mjOBJ_BODY, seth.jnt_bodyid[joint]) not in GIRDLE:
+            continue
         for side in SIDES:
             target = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name + side)
             if target >= 0:

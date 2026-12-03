@@ -17,9 +17,10 @@ import pathlib
 
 import mujoco
 
-from motor import bone_groups, following, resting
+from motor import bone_groups, calibration, following, resting
 from motor.calibration import fingers
 from motor.commercial import commercial
+from motor.fit import _frozen
 from motor.landmarks import _table
 from motor.myo._fixes import full_muscles, multi_joint_bodies, renamed, split
 from motor.myo._movable import movable
@@ -44,7 +45,11 @@ TABLES = ((bone_groups.GROUPS, {RESEARCH: bone_groups.RESEARCH_GROUPS, COMMERCIA
           (bone_groups.TIED, {RESEARCH: bone_groups.RESEARCH_TIED, COMMERCIAL: bone_groups.COMMERCIAL_TIED}),
           (_table.LANDMARKS, {RESEARCH: _table.RESEARCH_LANDMARKS, COMMERCIAL: _table.COMMERCIAL_LANDMARKS}),
           (_table.CENTRES, {RESEARCH: _table.RESEARCH_CENTRES, COMMERCIAL: _table.COMMERCIAL_CENTRES}),
-          (following.CENTRES, {RESEARCH: following.RESEARCH_CENTRES, COMMERCIAL: following.COMMERCIAL_CENTRES}))
+          (following.CENTRES, {RESEARCH: following.RESEARCH_CENTRES, COMMERCIAL: following.COMMERCIAL_CENTRES}),
+          *((getattr(calibration, name), {RESEARCH: getattr(calibration, f"RESEARCH_{name}"),
+                                          COMMERCIAL: getattr(calibration, f"COMMERCIAL_{name}")})
+            for name in ("TABLE", "FINGERS", "END_SHIFTS", "END_READS")),
+          (_frozen.TABLE, {RESEARCH: _frozen.RESEARCH_TABLE, COMMERCIAL: _frozen.COMMERCIAL_TABLE}))
 
 
 def laid(body):
@@ -64,16 +69,19 @@ def _source_model(folder, body=RESEARCH):
 
 
 def _fresh(source, body=RESEARCH):
-    """A new spec of the published model, its floor gone, movable above the lower back (`movable`), its held fingers
-    at SOMA's hand's rest (`rested`), then made the commercial body when `body` is (its arms replaced after: the
-    girdle, knuckle, finger and wrist changes are MyoFullBody's arms')."""
+    """A new spec of the published model, its floor gone, movable above the lower back (`movable`), made the
+    commercial body when `body` is (its arms replaced after `movable`: the girdle, knuckle, finger and wrist changes
+    are MyoFullBody's arms'), then its held fingers at SOMA's hand's rest (`rested`, the laid `calibration.FINGERS`:
+    Lee's fingers' joints have MyoFullBody's names)."""
     spec = mujoco.MjSpec.from_file(source)
     spec.meshdir = spec.texturedir = str(pathlib.Path(source).parents[1])
     for geom in list(spec.worldbody.geoms):
         spec.delete(geom)
     movable(spec)
+    if _known(body) == COMMERCIAL:
+        commercial(spec)
     rested(spec, fingers())
-    return commercial(spec) if _known(body) == COMMERCIAL else spec
+    return spec
 
 
 def _filed(name):
