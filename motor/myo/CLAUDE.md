@@ -54,6 +54,6 @@ several joints split into 1 g wrappers, Euler written out, the floor gone).
   (out.json's person "model"). The tables that name MyoFullBody's arm and hand bones (bone groups, landmarks,
   calibration) are each body's own: `TABLES` holds each live table with its table per body, `laid(body)` lays one
   in place where every module reads it (a run solves one body: `motor.run` and level 1's workers lay the job's
-  first). Laid so far: the bone groups; the landmarks, centres and calibration come with their values (#16 steps 3
-  and 4), and until then sizing the commercial body stops at the finger tip's centre (KeyError `3distph_l`).
+  first). Laid: the bone groups, the landmark set and its centres, the measure's centres (`following`); the
+  calibration's tables come with #16 step 4.
 - Its test runs in MOTOR's own Python (Newton and MuJoCo, pinned in pyproject.toml).

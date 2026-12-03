@@ -17,9 +17,10 @@ import pathlib
 
 import mujoco
 
-from motor import bone_groups, resting
+from motor import bone_groups, following, resting
 from motor.calibration import fingers
 from motor.commercial import commercial
+from motor.landmarks import _table
 from motor.myo._fixes import full_muscles, multi_joint_bodies, renamed, split
 from motor.myo._movable import movable
 from motor.myo._rested import rested
@@ -39,7 +40,10 @@ def _known(body):
 
 
 # Each table that names a body's bones, as every module reads it, and its own per body (#16: each body its tables).
-TABLES = ((bone_groups.GROUPS, {RESEARCH: bone_groups.RESEARCH_GROUPS, COMMERCIAL: bone_groups.COMMERCIAL_GROUPS}),)
+TABLES = ((bone_groups.GROUPS, {RESEARCH: bone_groups.RESEARCH_GROUPS, COMMERCIAL: bone_groups.COMMERCIAL_GROUPS}),
+          (_table.LANDMARKS, {RESEARCH: _table.RESEARCH_LANDMARKS, COMMERCIAL: _table.COMMERCIAL_LANDMARKS}),
+          (_table.CENTRES, {RESEARCH: _table.RESEARCH_CENTRES, COMMERCIAL: _table.COMMERCIAL_CENTRES}),
+          (following.CENTRES, {RESEARCH: following.RESEARCH_CENTRES, COMMERCIAL: following.COMMERCIAL_CENTRES}))
 
 
 def laid(body):

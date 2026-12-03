@@ -22,7 +22,7 @@ from motor.model import TO_OWN
 
 # frozen from origin/main 5a46a96e landmarks._table.CENTRES and bone_groups: SOMA joint -> MyoFullBody centre parts;
 # level 1's worker moves each group end's by the evaluation's offset (`_case.load_centres`), as the fit's own
-CENTRES = {
+RESEARCH_CENTRES = {
     "hip_l": ("femur_l", (0, 0, 0)), "knee_l": ("tibia_l", (0, 0, 0)), "ankle_l": ("talus_l", (0, 0, 0)),
     "mtp_l": ("toes_l", (0, 0, 0)), "sternoclavicular_l": ("clavicle_l", (0, 0, 0)),
     "glenohumeral_l": ("humerus_l", (0, 0, 0)), "elbow_l": ("ulna_l", (0, 0, 0)), "wrist_l": ("lunate_l", (0, 0, 0)),
@@ -37,6 +37,37 @@ CENTRES = {
     "toe_tip_l": ("toes_l", (0.07692, -0.003, 0.0155)), "toe_tip_r": ("toes_r", (0.07692, -0.003, -0.0155)),
     "head_vertex": ("head", (-0.00767, 0.15057, 0)),
 }
+# The commercial body's (#16), started from the research body's by tools/commercial_landmarks (the finger tip on Lee's
+# distph3); level 1 moves its own.
+COMMERCIAL_CENTRES = {
+    "hip_l": ("femur_l", (0, 0, 0)),
+    "knee_l": ("tibia_l", (0, 0, 0)),
+    "ankle_l": ("talus_l", (0, 0, 0)),
+    "mtp_l": ("toes_l", (0, 0, 0)),
+    "sternoclavicular_l": ("clavicle_l", (0.0, 0.0, 0.0)),
+    "glenohumeral_l": ("humerus_l", (0.0, 0.0, 0.0)),
+    "elbow_l": ("ulna_l", (0.0, 0.0, 0.0)),
+    "wrist_l": ("lunate_l", (0.0, 0.0, 0.0)),
+    "hip_r": ("femur_r", (0, 0, 0)),
+    "knee_r": ("tibia_r", (0, 0, 0)),
+    "ankle_r": ("talus_r", (0, 0, 0)),
+    "mtp_r": ("toes_r", (0, 0, 0)),
+    "sternoclavicular_r": ("clavicle_r", (0.0, 0.0, 0.0)),
+    "glenohumeral_r": ("humerus_r", (0.0, 0.0, 0.0)),
+    "elbow_r": ("ulna_r", (0.0, 0.0, 0.0)),
+    "wrist_r": ("lunate_r", (0.0, 0.0, 0.0)),
+    "L5_S1": ("lumbar5", (0, 0, 0)),
+    "L3_L4": ("lumbar3", (0, 0, 0)),
+    "C7_T1": ("torso", (-0.03192, 0.39675, 0.00031)),
+    "C0_C1": ("head", (-0.00763, 0.00738, 5e-05)),
+    "T12_L1": ("torso", (-0.01368, 0.11893, 0.00045)),
+    "finger_tip_l": ("distph3_l", (0.00112, -0.01854, -0.00137)),
+    "finger_tip_r": ("distph3_r", (0.00112, -0.01854, 0.00137)),
+    "toe_tip_l": ("toes_l", (0.07692, -0.003, 0.0155)),
+    "toe_tip_r": ("toes_r", (0.07692, -0.003, -0.0155)),
+    "head_vertex": ("head", (-0.00767, 0.15057, 0)),
+}
+CENTRES = dict(RESEARCH_CENTRES)  # the body a run laid (`myo.laid`): the research body's unless it laid another
 MIDDLE = {"mid_cervical": ("C7_T1", "C0_C1")}
 JOINTS = {"Spine1": "L5_S1", "Spine2": "L3_L4", "Chest": "T12_L1", "Neck1": "C7_T1", "Neck2": "mid_cervical",
           "Head": "C0_C1"}

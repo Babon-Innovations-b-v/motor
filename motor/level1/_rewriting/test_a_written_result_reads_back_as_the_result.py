@@ -1,6 +1,6 @@
 """level1._rewriting: level 1's result written into the source reads back as the result: a global weight's line, the
 trusts relative to the largest (their ratios kept, the rows given left as they were) and each group end's centre
-moved by its offset, other lines untouched. Pure: any Python runs it, in under a second.
+moved by its offset, other lines untouched; each body's table written alone (#16). Pure: any Python runs it, in under a second.
 
 Breaks (each applied once, seen red, reverted), in SCORE's `tuning` before the move (#23):
 - (2026-10-29) weight_rewritten's `flags=re.MULTILINE` dropped: no global weight is written back.
@@ -9,6 +9,8 @@ Breaks (each applied once, seen red, reverted), in SCORE's `tuning` before the m
   (C7_T1 on the torso) lands at its offset, not moved by it.
 Break (applied once, seen red, reverted), in MOTOR, 2026-12-03:
 - relative's `/ largest` dropped: written_trusts_keep_their_ratios_the_largest_one red.
+- (#16) rewritten writing over the whole source, not its named table: each_body_has_its_own_rows_written red (two
+  rows of the name).
 """
 import pytest
 
@@ -29,16 +31,36 @@ def written_trusts_keep_their_ratios_the_largest_one():
 
 
 def a_group_ends_centre_is_moved_by_its_offset_in_both_tables():
-    source = ('    "hip_l": ("femur_l", (0, 0, 0)),\n    "C7_T1": ("torso", (-0.03192, 0.39675, 0.00031)),\n'
-              '    "L5_S1": ("lumbar5", (0, 0, 0)), "C0_C1": ("head", (-0.00763, 0.00738, 0.00005)),\n')
+    source = ('RESEARCH_CENTRES = {\n'
+              '    "hip_l": ("femur_l", (0, 0, 0)),\n    "C7_T1": ("torso", (-0.03192, 0.39675, 0.00031)),\n'
+              '    "L5_S1": ("lumbar5", (0, 0, 0)), "C0_C1": ("head", (-0.00763, 0.00738, 0.00005)),\n}\n')
     found = level1.centres_rewritten(source, {"hip_l": [0.001, -0.002, 0.0], "C7_T1": [0.002, 0.0, -0.001],
                                               "C0_C1": [0.0, 0.001, 0.0]})
-    assert found == ('    "hip_l": ("femur_l", (0.001, -0.002, 0)),\n    "C7_T1": ("torso", (-0.02992, 0.39675, -0.00069)),\n'
-                     '    "L5_S1": ("lumbar5", (0, 0, 0)), "C0_C1": ("head", (-0.00763, 0.00838, 5e-05)),\n'), found
+    assert found == ('RESEARCH_CENTRES = {\n'
+                     '    "hip_l": ("femur_l", (0.001, -0.002, 0)),\n    "C7_T1": ("torso", (-0.02992, 0.39675, -0.00069)),\n'
+                     '    "L5_S1": ("lumbar5", (0, 0, 0)), "C0_C1": ("head", (-0.00763, 0.00838, 5e-05)),\n}\n'), found
+
+
+def each_body_has_its_own_rows_written():
+    """A row and a centre of one name in each body's table (#16): the commercial ones written, the research ones as
+    they were, and a table the source lacks refused."""
+    row = ('    "MC2_head_r": (1, (0.2, 0.3, 0.5), "RightHand", "secondmc_r",\n'
+           '        (0.00321, -0.03387, 0.00351), (0.001, 0.002, 0.003), 0.5, True),\n')
+    centre = '    "wrist_r": ("lunate_r", (0, 0, 0)),\n'
+    source = "".join(f"{body}_{kind} = {{\n{line}}}\n" for body in ("RESEARCH", "COMMERCIAL")
+                     for kind, line in (("LANDMARKS", row), ("CENTRES", centre)))
+    found = level1.rewritten(source, {"MC2_head_r": ((0.004, 0.0, -0.001), 0.25)}, "COMMERCIAL_LANDMARKS")
+    found = level1.centres_rewritten(found, {"wrist_r": [0.001, 0.0, 0.0]}, "COMMERCIAL_CENTRES")
+    written_row = row.replace("(0.001, 0.002, 0.003), 0.5", "(0.004, 0, -0.001), 0.25")
+    written_centre = centre.replace("(0, 0, 0)", "(0.001, 0, 0)")
+    assert found == (f"RESEARCH_LANDMARKS = {{\n{row}}}\nRESEARCH_CENTRES = {{\n{centre}}}\n"
+                     f"COMMERCIAL_LANDMARKS = {{\n{written_row}}}\nCOMMERCIAL_CENTRES = {{\n{written_centre}}}\n"), found
+    with pytest.raises(ValueError, match="not a table"):
+        level1.rewritten(source, {"MC2_head_r": ((0, 0, 0), 1.0)}, "OTHER_LANDMARKS")
 
 
 CASES = (a_global_weight_is_written_back_into_its_module, written_trusts_keep_their_ratios_the_largest_one,
-         a_group_ends_centre_is_moved_by_its_offset_in_both_tables)
+         a_group_ends_centre_is_moved_by_its_offset_in_both_tables, each_body_has_its_own_rows_written)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)

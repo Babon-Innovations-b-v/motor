@@ -30,6 +30,14 @@ Every point by its anatomical definition; never a licensed dataset's marker list
   (little) off their fingers' ends, the index's and middle's on their pads 6 to 9 mm short. Their links measured again
   the study's way with the hand at SOMA's Hand joint and `calibration.FINGERS` of that day: 5.6 to 8.7 mm (the
   study's 2.1 to 44.9); the knuckles' measured so came within 1.2 mm of their rows.
+- **One set per body** (#16, 2026-12-03): `RESEARCH_LANDMARKS` and `RESEARCH_CENTRES` (MyoFullBody's, the study's),
+  `COMMERCIAL_LANDMARKS` and `COMMERCIAL_CENTRES` (Seth's and Lee's arm, their names kept); `LANDMARKS` and `CENTRES`
+  are the ones a run laid (`myo.laid`), the research body's until then. The commercial set started as the research
+  one with each arm row carried to the same bone (tools/commercial_landmarks, run once; level 1 tunes each body's
+  links, trusts and centres in its own table, `level1.rewritten(..., table)`). Measured on the carry: from the humerus
+  down and the scapula the bones are Holzbaur's in the same frames (every point moved under 0.01 mm, on the new
+  surface within 0.01 mm); the clavicle is Seth's (sternoclavicular 1.0 mm, acromioclavicular 20.7 mm: his clavicle
+  125 mm to his AC joint, MoBL-ARMS's 138); the AC centre is Seth's own AC site on his scapula, 20 mm off its origin.
 - The marker starting points embed the template's soft tissue; the solver fits where each marker sits on its bone.
 - Rule centres against SOMA's joints on the template (study, 2026-10-29): knee 2.1 mm, ankle 15.9, elbow 11.0, wrist
   4.5, mtp 27.3, hip 21.4, glenohumeral 21.8; the rule's bias between the two models 2 to 8 mm but the hip's 31.6.
