@@ -28,7 +28,7 @@ paired changes, tuning and check bodies apart, verdicts once the run dir has flo
   calls are `Unkept`'s, which is the store when none is given (pieces found again only within the run, a stale piece
   removed). The command's `--store module:callable` names one; it keeps the checkpoint lines too (`run_key`,
   `lines_kept`).
-- **`_case.py` makes each target once** (2026-11-03, #70 comment 6607775555: 88 % of a seed build was `fit.targets`
+- **`_case.py` makes each target once** (2026-11-03, #70: 88 % of a seed build was `fit.targets`
   made for all 15 recordings on every clip, posing SOMA's skin and its fold test that nothing read): level 2's
   targets of the body's recordings once a process (`recorded`, no posed skin), the clip's own once for level 3 and
   `written`, its skin posed only when `_evaluation.SKIN_ROWS`, `fit.following` not run. The measure's bones outside
