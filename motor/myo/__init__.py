@@ -18,29 +18,44 @@ import mujoco
 
 from motor import resting
 from motor.calibration import fingers
+from motor.commercial import commercial
 from motor.myo._fixes import full_muscles, multi_joint_bodies, renamed, split
 from motor.myo._movable import movable
 from motor.myo._rested import rested
 from motor.sizing import WRAPPER_KG, assumed, balanced, kept_bodies, path_lengths, sized, ungrouped_kg
 
 SOURCE = "musclemimic_models/model/body/myofullbody.xml"
+RESEARCH = "research"  # MyoFullBody as published: its MoBL-ARMS arms are licensed for non-commercial use only
+COMMERCIAL = "commercial"  # MyoFullBody with Seth's and Lee's arms (`motor.commercial`)
+BODIES = (RESEARCH, COMMERCIAL)
 
 
-def _source_model(folder):
-    """The published model, compiled."""
-    return mujoco.MjModel.from_xml_path(f"{folder}/{SOURCE}")
+def _known(body):
+    """`body`, refused when it is none of BODIES."""
+    if body not in BODIES:
+        raise ValueError(f"body {body!r}: not one of {BODIES}")
+    return body
 
 
-def _fresh(source):
+def _source_model(folder, body=RESEARCH):
+    """The published model as `body`, compiled: MyoFullBody as published, or its spec made the commercial body."""
+    if _known(body) == RESEARCH:
+        return mujoco.MjModel.from_xml_path(f"{folder}/{SOURCE}")
+    spec = mujoco.MjSpec.from_file(f"{folder}/{SOURCE}")
+    return commercial(spec).compile()
+
+
+def _fresh(source, body=RESEARCH):
     """A new spec of the published model, its floor gone, movable above the lower back (`movable`), its held fingers
-    at SOMA's hand's rest (`rested`)."""
+    at SOMA's hand's rest (`rested`), then made the commercial body when `body` is (its arms replaced after: the
+    girdle, knuckle, finger and wrist changes are MyoFullBody's arms')."""
     spec = mujoco.MjSpec.from_file(source)
     spec.meshdir = spec.texturedir = str(pathlib.Path(source).parents[1])
     for geom in list(spec.worldbody.geoms):
         spec.delete(geom)
     movable(spec)
     rested(spec, fingers())
-    return spec
+    return commercial(spec) if _known(body) == COMMERCIAL else spec
 
 
 def _filed(name):
@@ -61,16 +76,16 @@ class Sized:
     """One person's MyoFullBody sized (`sized_body`), before the fit's constants: what `written` makes every file of
     that person from, so a second file (the fitted one) is not sized again (#70)."""
 
-    def __init__(self, folder, size, kg):
-        self.folder, self.size, self.kg = folder, size, kg
+    def __init__(self, folder, size, kg, body=RESEARCH):
+        self.folder, self.size, self.kg, self.body = folder, size, kg, body
         source = f"{folder}/{SOURCE}"
-        self.model = _source_model(folder)
+        self.model = _source_model(folder, body)
         self.scales = size.scales(self.model)
-        spec = _fresh(source)
+        spec = _fresh(source, body)
         self.wrappers = multi_joint_bodies(spec)
         sized(spec, self.model, self.scales, kg, self.wrappers)
         self.sized = spec
-        self.rest = path_lengths(_fresh(source).compile())  # the published model's paths at the same rest
+        self.rest = path_lengths(_fresh(source, body).compile())  # the published model's paths at the same rest
 
     def spec(self, joints):
         """A new spec of the sized body with the inside joints moved by `joints` (`inside_moved`)."""
@@ -79,23 +94,24 @@ class Sized:
         return spec
 
 
-def sized_body(folder, size, kg):
-    """The person's MyoFullBody sized by `size` (a `sizing.Size` of the person's SOMA) to `kg` (`Sized`)."""
-    return Sized(folder, size, kg)
+def sized_body(folder, size, kg, body=RESEARCH):
+    """The person's MyoFullBody (`body`, one of BODIES) sized by `size` (a `sizing.Size` of the person's SOMA) to `kg`
+    (`Sized`)."""
+    return Sized(folder, size, kg, body)
 
 
-def person_file(folder, size, kg, path, constants=None):
-    """One person's MyoFullBody, written at `path`, sized by `size` (a `sizing.Size` of the person's SOMA) and, when
-    given, the fit's `constants` ({"joints": each inside joint's move, `inside_moved`}; the lengths are the sizing's,
-    the fit scales nothing): `written` on a new `sized_body`."""
-    return written(sized_body(folder, size, kg), path, constants)
+def person_file(folder, size, kg, path, constants=None, body=RESEARCH):
+    """One person's MyoFullBody (`body`, one of BODIES), written at `path`, sized by `size` (a `sizing.Size` of the
+    person's SOMA) and, when given, the fit's `constants` ({"joints": each inside joint's move, `inside_moved`}; the
+    lengths are the sizing's, the fit scales nothing): `written` on a new `sized_body`."""
+    return written(sized_body(folder, size, kg, body), path, constants)
 
 
 def written(body, path, constants=None):
     """The person's file of `body` (`Sized`) written at `path` with the fit's `constants` when given ({"joints": each
-    inside joint's move, `inside_moved`}), and (its record, each body's scale): the record holds each group's scale
-    and its length against SOMA's, the inertia scale per group, its muscles' length scale, its total mass and what is
-    assumed."""
+    inside joint's move, `inside_moved`}), and (its record, each body's scale): the record holds which body it is
+    (BODIES), each group's scale and its length against SOMA's, the inertia scale per group, its muscles' length
+    scale, its total mass and what is assumed."""
     size, kg, model, scales, wrappers = body.size, body.kg, body.model, body.scales, body.wrappers
     spec = body.spec(constants.get("joints", {}) if constants else {})
     grown = spec.compile()
@@ -118,7 +134,8 @@ def written(body, path, constants=None):
     # an inertia written out to 6 digits may miss A + B >= C by a rounding
     xml = xml.replace("<compiler ", '<compiler balanceinertia="true" ', 1)
     path.write_text(split(full_muscles(renamed(xml), final)))
-    return {"scales": {name: [round(float(axis), 4) for axis in scale] for name, scale in scales.items()
+    return {"body": body.body,
+            "scales": {name: [round(float(axis), 4) for axis in scale] for name, scale in scales.items()
                        if name in kept_bodies(size.table)},
             "lengths": size.record(final, scales), "inertia scale": {group: round(factor, 3)
                                                                      for group, factor in factors.items()},

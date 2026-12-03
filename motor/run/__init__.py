@@ -5,7 +5,9 @@ copy of the job's ground.
     python -m motor.run <job.json> <out.json>
 
 job.json: {"rate", "gravity", optional "model" (the folder holding musclemimic_models/; default the vendored
-MyoFullBody, vendor/myofullbody), "residual"
+MyoFullBody, vendor/myofullbody), optional "body" ("research", the default: MyoFullBody as published, its MoBL-ARMS
+arms licensed for non-commercial use only; "commercial": Seth's and Lee's arms, `motor.commercial`; out.json's
+person "model" record names it), "residual"
 ({"force", "moment"}: the limits' shares of the weight, and of it times the centre's height), "adjust" ({"move most
 m", "turn most deg", "follows deg"}: RRA's caps; optional "feet kept", default true: false skips `Footing`, RRA's move
 of the pelvis and trunk taken as it is, the legs as the fit stands them: an experiment, #98), "people":
@@ -132,7 +134,7 @@ def person_set_up(job, person, rig, worlds, path, size, made=None):
     constants in it), each body's scale and the `Fitting` its clips' angles are solved on. `made`: the recordings'
     targets, when the caller made them already (`constants_set_up`). The body is sized once (`myo.sized_body`): the
     fitted file is the sized one with the constants put in (#70: sized twice, about 1.5 s a person on this PC)."""
-    body = myo.sized_body(job["model"], size, person["kg"])
+    body = myo.sized_body(job["model"], size, person["kg"], job.get("body", myo.RESEARCH))
     _, scales = myo.written(body, path)
     return constants_set_up(job, person, rig, worlds, path, size, scales, made, body=body)
 
@@ -148,7 +150,8 @@ def constants_set_up(job, person, rig, worlds, path, size, scales, made=None, fo
     if found is None:
         made = made or [fit.targets(rig, segments, clip, held, skins=False) for clip in recordings(person, worlds)]
         found = fit.constants(fit.fitting(path, scales, held, segments), made)
-    record, scales = myo.written(body or myo.sized_body(job["model"], size, person["kg"]), path, found)
+    body = body or myo.sized_body(job["model"], size, person["kg"], job.get("body", myo.RESEARCH))
+    record, scales = myo.written(body, path, found)
     fitting = fit.fitting(path, scales, held, segments, found["marks"])
     record["fit"] = {"method": fit.METHOD, "constants": fit.constants_record(found)}
     return record, scales, fitting

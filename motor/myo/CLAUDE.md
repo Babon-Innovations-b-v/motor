@@ -47,4 +47,10 @@ several joints split into 1 g wrappers, Euler written out, the floor gone).
   template hand's shape; each joint's axis and anchor carried so every pose is reached as before, its range moved by
   its turn. On the source's spec before sizing (one bone group, one scale); the muscles' length scale is read against
   the same rested source (`_fresh(source).compile()`), so a finger muscle's range does not scale by its rest turn.
+- **Two bodies** (#16, 2026-12-03): `body` (`BODIES`) picks MyoFullBody as published (`RESEARCH`, the default: its
+  MoBL-ARMS arms are licensed for non-commercial use only) or the commercial body (`COMMERCIAL`: `motor.commercial`
+  on the same spec after `movable` and `rested`, whose arm changes are MyoFullBody's arms' and go with them); the
+  sizing's lengthranges are read from the same body's compile (`_source_model`), and the record names the body
+  (out.json's person "model"). The tables that name MyoFullBody's arm and hand bones (bone groups, landmarks,
+  calibration) are not yet per body: sizing the commercial body stops at the first of them (KeyError `3distph_l`).
 - Its test runs in MOTOR's own Python (Newton and MuJoCo, pinned in pyproject.toml).

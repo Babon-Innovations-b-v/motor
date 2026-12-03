@@ -49,6 +49,7 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   longer.
 - (2026-11-06) Sized.spec's `self.sized.copy()` made `self.sized`: the first file's spec is written on again, the
   lunate's record differs.
+- (2026-12-03) written's record without `"body"`, or _known's refusal dropped: the written file check red.
 
 Run: .venv/bin/python motor/myo/test_the_persons_file_builds_in_newton_as_mujoco_compiles_it.py
 """
@@ -213,11 +214,19 @@ def written(folder, constants=None):
 
 def the_written_file_builds_as_it_compiles():
     """MuJoCo's compile and Newton's build of the written file have the same joints; every body one joint at most; no
-    name with '-'; nothing in the world body (the floor gone); the record's mass the person's."""
+    name with '-'; nothing in the world body (the floor gone); the record's mass the person's and its body the research
+    one (the default, #16), a body that is none of `myo.BODIES` refused."""
     import numpy as np
+    from motor import myo
+    try:
+        myo.sized_body("/nowhere", None, KG, "mobl")
+        problems = ["a body none of myo.BODIES was sized"]
+    except ValueError as error:  # refused as no body of BODIES, not for its missing folder
+        problems = [] if "not one of" in str(error) else [f"refused for another reason: {error}"]
     with tempfile.TemporaryDirectory() as folder:
         text, record, compiled, built = written(folder)
-    problems = [] if (compiled.nq, compiled.nv) == (built.nq, built.nv) else [
+    problems += [] if record["body"] == myo.RESEARCH else [f"record body {record['body']}"]
+    problems += [] if (compiled.nq, compiled.nv) == (built.nq, built.nv) else [
         f"MuJoCo nq {compiled.nq} nv {compiled.nv}, Newton nq {built.nq} nv {built.nv}"]
     joints = np.bincount(compiled.jnt_bodyid, minlength=compiled.nbody)
     problems += [] if joints.max() <= 1 else [f"{int((joints > 1).sum())} bodies with several joints"]
