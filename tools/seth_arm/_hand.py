@@ -45,8 +45,10 @@ INTRINSIC = {"RI2": ("Dorsal Interosseus 1MC1", "Dorsal Interosseus 1MC2"), "UI_
              "UI_UB4": ("Dorsal Interosseus IV",), "LU_RB4": ("Lumbricales III",),
              "RI5": ("Palmar Interosseus V",), "UI_UB5": ("Abductor Digiti Minimi",), "LU_RB5": ("Lumbricales V",)}
 SPECIFIC_TENSION = 0.55  # N/mm2: Mirakhorlo et al. 2018's (doi:10.1080/10255842.2018.1490952), from O'Brien et al.
-FOREARM = ("PT", "PQ")  # Holzbaur's pronators: on the humerus, ulna and radius only. His supinator (SUP) is left out:
-# OpenSim 4.6 takes its path the long way round its cylinder past the neutral forearm (64 mm to 105 mm at once, #19)
+FOREARM = ("PT", "PQ", "SUP")  # Holzbaur's pronators and supinator: on the humerus, ulna and radius only
+SUP_LEAVES = 250.0  # degrees round SUP's cylinder (its frame, from +x) where the supinator leaves the radius (`wound`)
+SUP_STEP = 25.0  # degrees between the supinator's points on the radius
+SUP_OFF = 0.0085  # m: the supinator's points on the radius from its cylinder's axis, 0.5 mm outside its 8 mm radius
 SETH_HAND, SETH_WRIST = "hand", "rc"  # Seth's rigid hand and its weld to the radius
 LEFT_OUT = ("bicpt", "bicpt2")  # Holzbaur's biceps' moving points: Seth's biceps are his own
 TEMPLATE = "TRIlong"
@@ -305,9 +307,58 @@ def measured(root, work):
     return root
 
 
+def _in_cylinder(root, work):
+    """SUP's insertion (SUP-P2, on the radius) and origin (SUP-P3, on the ulna) in its cylinder's frame, in Lee's
+    default pose, by OpenSim."""
+    import opensim
+    from scipy.spatial.transform import Rotation
+    path = work / "lee2015_supinator.osim"
+    ET.ElementTree(root).write(path)
+    model = opensim.Model(str(path))
+    state = model.initSystem()
+    radius = model.getBodySet().get("radius")
+    points = model.getMuscles().get("SUP").getGeometryPath().getPathPointSet()
+    found = []
+    for name in ("SUP-P2", "SUP-P3"):
+        point = opensim.PathPoint.safeDownCast(points.get(name))
+        where = point.getParentFrame().findStationLocationInAnotherFrame(state, point.get_location(), radius)
+        found.append(np.array([where.get(index) for index in range(3)]))
+    wrap = next(element for element in root.iter("WrapCylinder") if element.get("name") == "SUP")
+    rotation = Rotation.from_euler("XYZ", np.array(wrap.findtext("xyz_body_rotation").split(), float)).as_matrix()
+    centre = np.array(wrap.findtext("translation").split(), float)
+    return [rotation.T @ (point - centre) for point in found], rotation, centre
+
+
+def wound(root, work):
+    """Holzbaur's supinator (SUP) wound round the radius: points on the bone every SUP_STEP degrees round its cylinder
+    from its insertion to SUP_LEAVES, their height along the axis spread evenly towards its origin's, and the cylinder
+    only from the last of them to its origin on the ulna, on any side (that wrap stays under half a turn; held to -y,
+    OpenSim jumps 29 mm at pro_sup -0.28). His path wraps some 250 degrees round the one cylinder, which OpenSim 4.6
+    holds only up to the neutral forearm (64 mm, then 105 mm at once, #19); the part on the radius keeps its length in
+    every pose, so points carry it."""
+    (insertion, origin), rotation, centre = _in_cylinder(root, work)
+    first = np.degrees(np.arctan2(insertion[1], insertion[0]))
+    last = np.degrees(np.arctan2(origin[1], origin[0])) % 360
+    turns = np.linspace(first, SUP_LEAVES, int(np.ceil((SUP_LEAVES - first) / SUP_STEP)) + 1)[1:]
+    heights = insertion[2] + (turns - first) / (last - first) * (origin[2] - insertion[2])
+    supinator = next(muscle for muscle in root.find(".//ForceSet/objects") if muscle.get("name") == "SUP")
+    points = supinator.find("GeometryPath/PathPointSet/objects")
+    for slot, (turn, height) in enumerate(zip(np.radians(turns), heights)):
+        point = copy.deepcopy(points[1])
+        point.set("name", f"SUP-R{slot + 1}")
+        on_cylinder = np.array([SUP_OFF * np.cos(turn), SUP_OFF * np.sin(turn), height])
+        point.find("location").text = " ".join(repr(float(value)) for value in centre + rotation @ on_cylinder)
+        points.insert(2 + slot, point)
+    next(element for element in root.iter("WrapCylinder") if element.get("name") == "SUP").find("quadrant").text = "all"
+    wrap = supinator.find("GeometryPath/PathWrapSet/objects")[0]
+    span = wrap.find("range") if wrap.find("range") is not None else ET.SubElement(wrap, "range")
+    span.text = f"{2 + len(turns)} {3 + len(turns)}"
+    return root
+
+
 def lee_root(work):
-    """Lee's model, upgraded into `work`, parsed, its frame paths absolute, its joint axes' functions written and its
-    intrinsic muscles measured (`measured`)."""
+    """Lee's model, upgraded into `work`, parsed, its frame paths absolute, its joint axes' functions written, its
+    intrinsic muscles measured (`measured`) and its supinator wound round the radius (`wound`)."""
     target = work / "lee2015_v4.osim"
     upgraded(SOURCE, target)
-    return measured(identities(absolute(ET.parse(target).getroot())), work)
+    return wound(measured(identities(absolute(ET.parse(target).getroot())), work), work)

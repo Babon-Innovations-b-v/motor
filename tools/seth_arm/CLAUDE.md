@@ -40,8 +40,12 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
     exactly (50 poses, 0.0000 mm).
   - OpenSim 4.6's torus wrapping jumps (ECRL, EDC3, EDC4 by 24 to 28 cm at some wrist angles) and MuJoCo has none:
     each retinaculum ring is a path point at its centre (`threaded`).
-  - Holzbaur's supinator (SUP) is left out: OpenSim takes it the long way round its cylinder past the neutral
-    forearm (64 mm to 105 mm at once; any wrap method, #19).
+  - Holzbaur's supinator (SUP) wraps some 250 degrees round one cylinder on the radius, which OpenSim 4.6 holds only
+    up to the neutral forearm (64 mm, then 105 mm at once). The part on the radius never changes length: it is points
+    on the bone round the cylinder up to 250 degrees, and the cylinder takes only the rest, to the ulna, on any side
+    (`wound`, #19). Against Rankin & Neptune 2012's fit of Holzbaur's own SUP (J Biomech 45:1739, its supplement, over
+    pro_sup -45 to 45 degrees): moment arm within 1.7 mm (-6.0 to -8.5 mm against -6.7 to -7.7), 62.3 mm long at 0
+    (61.4). Past -75 degrees it leaves the cylinder and pulls as a pronator, 1.9 mm at -90.
   - MyoConverter refused a curved coupling on a coordinate it rescales; it now composes the two (NOTICE).
   - MuJoCo's `flexion` is the lunate's turn, half the wrist's flexion: the capitate follows by the same amount.
     MyoConverter's step 2 compared OpenSim's moment arms about the whole angle with MuJoCo's about the half, and bent
@@ -58,16 +62,17 @@ for the commercial body (#13). `__main__.py` is the way in and says how to run i
   passive one's, and Infraspinatus_S pulled 354 N at rest in Seth's default pose where OpenSim's pulls 242 N (now
   288 N). MuJoCo's passive curve is a parabola then a line, OpenSim's an exponential: Infraspinatus_I still pulls
   121 N there against 71 N.
-- **Measured** (2026-12-02, MuJoCo 4.0.1, the converted file with Lee's hand and its intrinsic muscles against
-  OpenSim 4.6's chain model). Moment arms, 60 trial poses with the arm, elbow and clavicle at random: 52 of 57 muscles
-  within 15 % of OpenSim's at their worst joint, 35 exact. Left: Subscapularis_M 30 %, PT 26 %, Infraspinatus_I 23 %,
-  Infraspinatus_S 22 %, SerratusAnterior_M 18 % (step 2's search is random: it varies run to run). The three cuff
+- **Measured** (2026-12-03, MuJoCo 4.0.1, the converted file with Lee's hand, its intrinsic muscles and SUP against
+  OpenSim 4.6's chain model). Moment arms, 60 trial poses with the arm, elbow and clavicle at random: 53 of 58 muscles
+  within 15 % of OpenSim's at their worst joint, 35 exact. Left: Subscapularis_M 30 %, PT 26 %, Infraspinatus_I 24 %,
+  Infraspinatus_S 21 %, SerratusAnterior_M 18 % (step 2's search is random: it varies run to run). The three cuff
   muscles bend round two wrap surfaces on one stretch in OpenSim (a cylinder and the humeral head's); MuJoCo 4.0 holds
   one wrap surface between two points. The hand, 60 random poses of the wrist, fingers, elbow and forearm: every wrist,
   finger and intrinsic muscle's length within 0.5 mm of OpenSim's but the extensors through rings (EDC 2.3 to 3.1 mm,
-  FCU 2.3 mm), EDM 1.8 mm, LU_RB5 1.1 mm and PT 4.1 mm; their moment arms within 14 % but EDM's (39 % at deviation)
-  and LU_RB5's (29 % at mcp5_flexion); FPL's OpenSim fault aside. Muscle force, 54 trial poses (3 a trial): at rest
-  median miss 2.1 N, 90th percentile 10 N, worst 100 N; at full activation 4.7, 35, 171 N. EMG: tools/seth_emg.
+  FCU 2.3 mm), EDM 2.2 mm, LU_RB5 1.1 mm and PT 4.1 mm, SUP within 0.03 mm; their moment arms within 14 % but EDM's
+  (40 % at deviation) and LU_RB5's (29 % at mcp5_flexion); FPL's OpenSim fault aside. Muscle force, 54 trial poses (3 a trial): at rest
+  median miss 2.2 N, 90th percentile 10 N, worst 100 N; at full activation 4.7, 34, 171 N. EMG: tools/seth_emg.
   Steps 1 to 3 took about 90 minutes on this PC's 24 cores, 145 on a 64-core POP2-HC, 29 and 56 of them OpenSim's
   moment arms, one muscle a process (PectoralisMajorClavicle_S alone, 3^9 points, set the time). In slices of each
-  grid the 76 muscles' OpenSim moment arms take 6.2 minutes on this PC, the same to 0.005 mm (2026-12-02, #21).
+  grid the 76 muscles' OpenSim moment arms take 6.2 minutes on this PC, the same to 0.005 mm (2026-12-02, #21); the
+  whole conversion with SUP (77 muscles) 64 minutes.
