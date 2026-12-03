@@ -167,13 +167,13 @@ def prepared(table, weights, root, cases):
     read again, level 2 held once per body), on the cases' body's tables (`myo.laid`, the job's "body"); gives back the
     body's recordings (every case's targets)."""
     job = json.loads(pathlib.Path(next(iter(cases.values()))).read_text())
-    myo.laid(job.get("body", myo.RESEARCH))
+    myo.laid(evaluation.model_body(cases))
     load_table(table)
     load_weights(weights)
     rest = json.loads((root / "rest.json").read_text())
     load_centres(rest["centres"])
     load_shifts(rest.get("shifts", {}))
-    recalibrated(job["model"], rest["rig"], job.get("body", myo.RESEARCH))
+    recalibrated(job["model"], rest["rig"], evaluation.model_body(cases))
     held_constants()
     return [json.loads(pathlib.Path(job).read_text())["people"][0]["targets"] for job in cases.values()]
 

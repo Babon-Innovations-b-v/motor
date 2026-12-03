@@ -42,6 +42,10 @@ A trial point a body's level 3 does not stop on (an evaluation's None) is refuse
 `_paired` reports each step as per-case paired changes on the fixed case set against the noise floor (same point scored twice).
 `relative` writes the trusts over the largest (the fit reads them only relative to one another, so the scale level 1 leaves them at changes nothing; the command's result_table.json); `rewritten` (in `_rewriting.py`, re-exported; moved out 2026-10-30 to keep `__init__.py` under 300 lines) writes a result into `landmarks/_table.py` (within the named body's table, #16: `RESEARCH_LANDMARKS` unless told; `centres_rewritten` the same, `RESEARCH_CENTRES`), `weight_rewritten` its global weights into their modules (MARKER_GOAL in `fit/_frames.py`, END_WEIGHT in `fit/__init__.py`).
 
+- **A run tunes one model body** (#16, 2026-12-03): its cases' job.json name it (`"body"`, the research body when
+  none; `_evaluation.model_body`, two refused), and `python -m motor.level1` lays it (`myo.laid`) before its unknowns
+  are laid out, as each worker does: the bone groups, the landmark set and the end reads level 1 starts from are that
+  body's. The run's table.json is that body's landmark table. So the command runs in MOTOR's own Python (MuJoCo too).
 - Judged only as the whole solver after level 1, against main, on the check bodies; never by the landmark distances
   the solver pulls on.
 - The bone's long axis is the body's own y (`LONG_AXIS`, OpenSim's convention for MyoFullBody's long bones).

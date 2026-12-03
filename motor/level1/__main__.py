@@ -34,7 +34,7 @@ import shutil
 
 import numpy as np
 
-from motor import landmarks, level1
+from motor import landmarks, level1, myo
 from motor.bone_groups import groups
 from motor.calibration import END_READS
 from motor.level1 import _evaluation as evaluation
@@ -101,6 +101,7 @@ def main():
     cases = json.loads((run / "cases.json").read_text())
     split = json.loads((run / "split.json").read_text())
     table = json.loads((run / "table.json").read_text())
+    myo.laid(evaluation.model_body(cases))  # the cases' body's groups, landmarks and end reads, before any is read
     entries = laid_out(table)
     count = [0]
     latest = {}

@@ -63,6 +63,15 @@ def body_of(case):
     return case.rsplit("_", 1)[0]
 
 
+def model_body(cases):
+    """The model body every case's job.json names (its "body", `myo.BODIES`; none named: the research body), refused
+    when the cases name two: a run tunes one body's tables (#16)."""
+    named = {json.loads(pathlib.Path(job).read_text()).get("body", "research") for job in cases.values()}
+    if len(named) != 1:
+        raise ValueError(f"the cases name {sorted(named)}: a level 1 run tunes one body")
+    return named.pop()
+
+
 def picked(cases, split, side):
     """The cases ({case: job path}) whose body is on `side` of the split ({"tuning": [...], "check": [...]})."""
     return {case: job for case, job in cases.items() if body_of(case) in split[side]}

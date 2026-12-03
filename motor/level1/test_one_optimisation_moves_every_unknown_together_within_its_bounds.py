@@ -268,7 +268,9 @@ def widths(extra):
     before = {key: getattr(*key) for key in stubs}
     with tempfile.TemporaryDirectory() as root:
         run = pathlib.Path(root)
-        for name, value in (("cases", {"tall_kimodo": "/t.json", "heavy_kimodo": "/h.json"}),
+        for job in ("t", "h"):  # the jobs name no body: the research body's tables (`model_body`)
+            (run / f"{job}.json").write_text("{}")
+        for name, value in (("cases", {"tall_kimodo": str(run / "t.json"), "heavy_kimodo": str(run / "h.json")}),
                             ("split", {"tuning": ["tall"], "check": ["heavy"]}), ("table", {})):
             (run / f"{name}.json").write_text(json.dumps(value))
         argv, sys.argv = sys.argv, ["motor.level1", str(run), "--python", "python", "--card", root, "--exact", *extra]

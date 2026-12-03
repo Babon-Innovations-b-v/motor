@@ -38,6 +38,8 @@ Breaks (each applied once, seen red, reverted), in SCORE's `evaluation` before t
 - (2026-11-03) _case.recorded's `if found not in RECORDED` dropped: every clip of a body makes level 2's targets of
   all its recordings again (88 % of a seed build); fitted_case not handing `written` its clip's points: written
   makes the clip's targets a second time.
+- (2026-12-03, #16) model_body's `len(named) != 1` made `len(named) > 2`: a run whose cases name two bodies starts,
+  tuning one body's tables on the other's cases.
 - (2026-11-01) run_all's `refused` made `False` (a body started without its card share), or its give_back on a
   process's end dropped (the share held past it), or `shares.waited +=` dropped (a card wait counted as level 1's
   time); measured_many not passing `shares` to run_all: its toy shares' takes never asked.
@@ -275,6 +277,20 @@ def the_held_out_bodies_pass_within_ten_percent():
     assert evaluation.body_of("mean_arms_raise") == "mean"
 
 
+
+def a_run_tunes_the_one_body_its_cases_name():
+    """`model_body`: the body every job names, the research body when none does; two bodies refused (#16)."""
+    folder = pathlib.Path(tempfile.mkdtemp())
+    jobs = {}
+    for case, body in (("mean_kimodo", None), ("tall_kimodo", "commercial"), ("slim_kimodo", "commercial")):
+        jobs[case] = folder / f"{case}.json"
+        jobs[case].write_text(json.dumps({"rate": 30} if body is None else {"body": body}))
+    assert evaluation.model_body({"mean_kimodo": jobs["mean_kimodo"]}) == "research"
+    assert evaluation.model_body({case: jobs[case] for case in ("tall_kimodo", "slim_kimodo")}) == "commercial"
+    with pytest.raises(ValueError):
+        evaluation.model_body(jobs)
+    shutil.rmtree(folder)
+
 def a_clips_targets_are_made_once_per_landmark_set_and_never_written_in_place():
     calls, kept = [], _card_batch.fit.targets
     _card_batch.fit.targets = lambda *given: calls.append(given) or (np.zeros((2, 1, 3, 3)), np.zeros((2, 4, 3)),
@@ -360,7 +376,7 @@ CASES = (an_evaluation_runs_every_tuning_body_once_two_at_most_at_once,
          a_jacobian_over_the_chunk_runs_its_chunks_in_one_process_a_body_each_set_keeping_its_own_measures,
          a_set_a_body_did_not_converge_on_is_none_for_a_jacobian_and_fails_an_evaluation,
          the_copy_people_read_is_rounded_and_the_solvers_is_not, the_held_out_bodies_pass_within_ten_percent,
-         a_clips_targets_are_made_once_per_landmark_set_and_never_written_in_place)
+         a_clips_targets_are_made_once_per_landmark_set_and_never_written_in_place, a_run_tunes_the_one_body_its_cases_name)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)
