@@ -67,8 +67,16 @@ What the fit solves once and then holds, at three levels:
   physical-AI body's sizing, never unknowns of the fit.
 - **Per frame**: the pose, with the person constants held.
 
-The detail of each level arrives with the code (SCORE's `inside/calibration`, `inside/tuning` and `inside/fit` today)
-and is written here when it moves.
+**Over many bodies is level 1** (`motor/level1`, moved from SCORE's `inside/tuning` and `inside/evaluation`, #23):
+one bounded least squares over every landmark's link and trust, every segment end's marker shift and two global
+weights, its objective the bones outside the person's skin and each segment's turn against its bone group, each
+weighed 1 at the start, plus a prior pulling each unknown to its anatomical start. Each evaluation runs levels 2 and
+3 on every tuning body side by side (`_evaluation`); its Jacobian is differences, or exact by implicit
+differentiation through levels 2 and 3 (`_adjoint`). The held-out bodies are scored, never used to choose, and pass
+within 10 % of the tuning bodies. `python -m motor.level1 <run dir>` runs it; what a caller keeps across runs and how
+it shares the card come in as `--store` and `--shares`, MOTOR importing nothing of its callers.
+
+The detail of the other two levels arrives with the code (`motor/calibration`, `motor/fit`) and their overlays.
 
 ## architecture/validation
 

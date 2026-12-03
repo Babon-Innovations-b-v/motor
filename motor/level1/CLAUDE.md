@@ -4,8 +4,9 @@ Moved from SCORE's `score/stages/sim_body/inside/tuning` (#23; its `#N` below ar
 folder, each with its one test: `_unknowns` (layout, applied, offsets, bounds, prior, sparsity), `_objective`
 (labels, case_residuals, weights), `_differences`, `_rewriting`, `_paired`; the solver (`solved`, `whole`,
 `settled`, `checkpointed`, `resumed`) here, every name re-exported as `level1.<name>`. The segment ends are
-`motor/calibration/_ends.py`. The runner over every body (SCORE's `evaluation`) and the gradient through levels
-2 and 3 (`_adjoint`) move next.
+`motor/calibration/_ends.py`. `_evaluation` is the runner over every body (SCORE's `evaluation`), `_adjoint` the
+gradient through levels 2 and 3, `__main__.py` the command (`python -m motor.level1`, SCORE's `level1.py`; its checks
+are cases of this folder's test).
 
 Level 1 of the fit (#70; CONTEXT.md "landmark set"; numpy and scipy, its test runs in any Python with both): ONE joint
 optimisation, never rounds of pieces judged alone (owner, 2026-10-29: "its ONE SOLVER with multiple layers, they all
@@ -21,10 +22,10 @@ rows: the bones inside the person's skin, each region's bones' depth outside SOM
 accuracy they will be wrong, and the segments to bonegroups actually CAN be one to one, then lastly we just know bones
 need to be inside the skin, so we also know it must be able to get down to about 0". So turns are its check (each
 SOMA segment drives one bone group, `fit.followed`: about 0 by construction, what is not is a fault to find, never
-tuned) and the joint centres' error is reported only (`evaluation.reported`, beside every evaluation's score). Before
+tuned) and the joint centres' error is reported only (`_evaluation.reported`, beside every evaluation's score). Before
 (2026-10-30 to 11-01) the rows were the skin depth, each group's turn on the table read again from the centres and
-the joints at a 0.5 share; the share outside stays the judged measure (`evaluation.case_score`), its depth the smooth
-one level 1 solves on (the share is a step that a sub-micron pose change flips, 2026-10-30). Level 1 (`evaluation/level1.py`)
+the joints at a 0.5 share; the share outside stays the judged measure (`_evaluation.case_score`), its depth the smooth
+one level 1 solves on (the share is a step that a sub-micron pose change flips, 2026-10-30). Level 1 (`python -m motor.level1`)
 lays out no group-end centres since 2026-11-01 (`layout` without `ends`): they were tuned mostly for the joint error,
 and their differenced columns were about 13 min of a 16 min step; they stay at MyoFullBody's own. The turn check at
 level 1's start (mean and tall, 14 clips, 2026-11-01): 4.6 degrees median, per group root mean square Spine1 10.7,
@@ -36,15 +37,15 @@ global everything), `solved` runs scipy's least_squares (trf, bounded), its Jaco
 steps of `STEP` (2 mm of a link or centre, 0.1 of a log weight) over the pattern's column groups, never scipy's
 `diff_step`, which is relative to |x| and at the start (every unknown 0) stepped 1.5e-8 so nothing moved (2026-10-29), every group's nudged set handed over in ONE call (`_differences.nudged`, `jacobian(many, ...)`; `solved(many=)`, `whole(evaluate_many=)`, card build step 6a: one card batch for them all; 1 + G = 138 sets, G = 137 column groups on the real table's 263 unknowns and 54 rows a case, measured 2026-10-29), with every evaluation checkpointed
 (`checkpointed`, `resumed` from the best) and stops when `settled` (under 0.5 % over 3 iterations) or at its limit. `solved(exact=)` takes a Jacobian in place of the differences (`_adjoint.stacked_jacobian`, card build step 6b; test: given one, the differences never run, 2026-10-30); `solved(exact=, by_differences=)` is the hybrid: those columns (level 1's centres, as decided) by differences grouped among themselves only (`_differences.chosen_groups`), the rest exact (`_differences.hybrid`; test: the chosen column differenced, the others exact, 2026-10-30); the differences stay the default and its check; the adjoint gate on heavy_kimodo, tall_kimodo and mean_kimodo passed on 2026-10-31 with a 4 STEP reference pair (`_adjoint/CLAUDE.md`), and level 1 runs the hybrid (`level1.py --card ... --exact`, the owner's go of 2026-10-31 16:2x).
-A nudged set the card's level 3 did not stop on comes back None (`../evaluation`'s UNCONVERGED) and `_differences.jacobian` steps its group once the other way within the bounds, its columns that side's one-sided difference (raises when that side fails too or passes a bound; 2026-11-01, l1e's s00014 on a squat frame's bounds).
+A nudged set the card's level 3 did not stop on comes back None (`_evaluation.UNCONVERGED`) and `_differences.jacobian` steps its group once the other way within the bounds, its columns that side's one-sided difference (raises when that side fails too or passes a bound; 2026-11-01, l1e's s00014 on a squat frame's bounds).
 A trial point a body's level 3 does not stop on (an evaluation's None) is refused: `whole` gives scipy infinite residuals, so trf shrinks its trust region and steps again, never accepting it, and no checkpoint line is written (2026-11-01, l1e's tall_heavy at its fourth trial); a check side that does not stop writes a None score to check.jsonl (never used to choose); the start itself must evaluate.
 `_paired` reports each step as per-case paired changes on the fixed case set against the noise floor (same point scored twice).
-`relative` writes the trusts over the largest (the fit reads them only relative to one another, so the scale level 1 leaves them at changes nothing; level1.py's result_table.json); `rewritten` (in `_rewriting.py`, re-exported; moved out 2026-10-30 to keep `__init__.py` under 300 lines) writes a result into `landmarks/_table.py`, `weight_rewritten` its global weights into their modules (MARKER_GOAL in `fit/_frames.py`, END_WEIGHT in `fit/__init__.py`).
+`relative` writes the trusts over the largest (the fit reads them only relative to one another, so the scale level 1 leaves them at changes nothing; the command's result_table.json); `rewritten` (in `_rewriting.py`, re-exported; moved out 2026-10-30 to keep `__init__.py` under 300 lines) writes a result into `landmarks/_table.py`, `weight_rewritten` its global weights into their modules (MARKER_GOAL in `fit/_frames.py`, END_WEIGHT in `fit/__init__.py`).
 
 - Judged only as the whole solver after level 1, against main, on the check bodies; never by the landmark distances
   the solver pulls on.
 - The bone's long axis is the body's own y (`LONG_AXIS`, OpenSim's convention for MyoFullBody's long bones).
-- `whole` is level 1 entire: `solved` with each evaluation's residuals from the runner (`../evaluation`: levels 2 and
+- `whole` is level 1 entire: `solved` with each evaluation's residuals from the runner (`_evaluation`: levels 2 and
   3 on every tuning body, side by side) and the held-out check scored every few iterations and at the end.
 - **Segment ends and two terms (owner, 2026-11-03)**: "what i didnt want anymore was joint centre to joint centre
   fitting, but segment ends ... is better", and "shouldnt it mean aim at bones in skin, and segment orientation to bone

@@ -3,8 +3,9 @@ solved jointly to its minimum within the bounds, from every unknown at 0 althoug
 evaluation checkpointed and resumed from the best, the seconds waited for the card not counted against its limit, an
 exact Jacobian used in place of the differences (the hybrid differencing only its chosen columns), every nudged set in
 one call giving the solve one call each gives, a trial point no body converged on refused and the solve going on, a
-clip with no skin rows leaving the others solved, and the run stopping when the objective settles. Pure numpy and
-scipy: any Python with both runs it, in about 8 seconds.
+clip with no skin rows leaving the others solved, the run stopping when the objective settles, the held-out check
+scored every few iterations and at the end, and the command (`python -m motor.level1`) stacking each case's exact
+block in sorted case order, its card calls as wide as --processes. Toys and stubs, no worker run: about 9 seconds.
 
 Breaks (each applied once, seen red, reverted), in SCORE's `tuning` before the move (#23):
 - (2026-10-29) resumed's `min(lines, ...)` made `lines[0]`: a resume starts from the first evaluation, not the best.
@@ -20,11 +21,23 @@ Breaks (each applied once, seen red, reverted), in SCORE's `tuning` before the m
   breaks its Jacobian (IndexError: the pattern 5 rows, the residuals 14).
 - (2026-11-01) solved's `- paused()` dropped: the seconds level 1's evaluations waited for their card shares count
   against its limit.
-Break (applied once, seen red, reverted), in MOTOR, 2026-12-03:
+- whole's `checks.append(("end", ...))` dropped: no held-out score at the end.
+- (2026-11-02) level1.py's `most=given.processes` dropped from any card call: --processes 19 (every tuning body at
+  once) runs at SET_PROCESSES.
+- (2026-10-31) evaluation.blocked's second `run_all` over `again` dropped: a block the card refused once fails the
+  whole step; blocked launching one process a case again (`by_body` dropped: level 2 solved from one clip, seven
+  times a body); or not passing `shares` to run_all: no share taken.
+- (2026-10-30) exact_stacked stacking the blocks in their given order and not sorted as whole's rows are: a case's
+  exact rows land on another case's residuals.
+Breaks (each applied once, seen red, reverted), in MOTOR, 2026-12-03:
 - resumed's `min(lines, ...)` made `lines[0]`: the_unknowns_are_solved_together_and_resumed_from_the_best red.
+- the command's (`__main__.py`) exact_stacked over `blocks` unsorted: the_exact_jacobian_stacks red.
 """
+import importlib
 import json
 import pathlib
+import subprocess
+import sys
 import tempfile
 import time
 
@@ -32,6 +45,9 @@ import numpy as np
 import pytest
 
 from motor import level1
+from motor.level1 import _evaluation
+
+command = importlib.import_module("motor.level1.__main__")  # `python -m motor.level1`
 
 TABLE = {"knee_l": {"segment": "LeftLeg", "solver": True, "trust": 0.5, "link": [0, 0, 0]},
          "knee_r": {"segment": "RightLeg", "solver": True, "trust": 0.5, "link": [0, 0, 0]},
@@ -180,7 +196,96 @@ def the_run_settles_when_the_objective_stops_moving():
     assert not level1.settled([10.0, 5.0, 4.0, 3.0])
 
 
+def the_check_is_scored_every_few_iterations_and_at_the_end_and_never_evaluated():
+    entries = [("a", "global", None, None), ("b", "global", None, None)]
+    evaluated, checked = [], []
+    found = {"tall_kimodo": {"per joint mm": {"knee_l": [10, 0]}, "per group deg": {"LeftLeg": [5, 0]},
+                             "per joint rms mm": {"knee_l": 10}, "per group rms deg": {"LeftLeg": 5},
+                             "bones outside depth mm": {"thigh": 10}}}
+
+    def evaluate(unknowns):
+        evaluated.append(np.array(unknowns))
+        moved = {**found["tall_kimodo"], "per group rms deg": {"LeftLeg": 5 + 4 * (unknowns[0] - 1) ** 2},
+                 "bones outside depth mm": {"thigh": 10 + 4 * (unknowns[1] + 1) ** 2}}
+        return {"tall_kimodo": moved}
+
+    def check(unknowns):
+        checked.append(np.array(unknowns))
+        return 1.0
+    with tempfile.TemporaryDirectory() as folder:
+        result, checks = level1.whole(evaluate, check, entries, pathlib.Path(folder) / "checkpoint.jsonl", 60,
+                                      every=1)
+    assert checks[-1][0] == "end" and len(checks) >= 2
+    assert np.allclose(checked[-1], result.x)
+    assert len(evaluated) > 1
+
+
+def the_exact_jacobian_stacks_each_cases_own_block_in_whole_order_then_the_priors_columns():
+    entries = [("ASIS_l", "link", 0, ("pelvis",)), ("ASIS_l", "trust", None, ("pelvis",)),
+               ("Hips", "centre", 1, ("pelvis",))]
+    cases = {"tall_kimodo": "/jobs/tall/kimodo.json", "heavy_kimodo": "/jobs/heavy/kimodo.json",
+             "heavy_rigwalk": "/jobs/heavy/rig.json"}
+    tries, taken = [], []
+    with tempfile.TemporaryDirectory() as root:
+        out = pathlib.Path(root) / "exact"
+
+        def launch(body, given):
+            tries.append((body, sorted(given)))
+            if body == "heavy" and len(tries) <= 2:
+                return subprocess.Popen(["false"])  # the card refused its context once
+            for case, job in given.items():
+                np.savez(out / f"{case}.npz", block=np.full((2, len(entries)), float(len(job))))
+            return subprocess.Popen(["true"])
+        shares = type("Shares", (), {"waited": 0.0, "take": lambda self, body: taken.append(body) or body,
+                                     "give_back": lambda self, handle: taken.append(f"back {handle}")})()
+        blocks = _evaluation.blocked({}, {}, {}, cases, out, "python", "/seeds", launch=launch, free_gb=0,
+                                     shares=shares)
+        jacobian = command.exact_stacked(blocks, np.zeros(len(entries)), entries)
+    assert sorted(taken) == ["back heavy", "back heavy", "back tall", "heavy", "heavy", "tall"]  # one a process
+    by_case = [len(cases[case]) for case in sorted(cases)]
+    assert jacobian.shape == (6 + 2, len(entries))
+    assert all((jacobian[2 * index:2 * index + 2] == length).all() for index, length in enumerate(by_case))
+    assert np.allclose(jacobian[6:], [[level1.LINK_UNIT / level1.PRIOR, 0, 0],
+                                      [0, 0, level1.LINK_UNIT / level1.PRIOR]])
+    heavy = ["heavy_kimodo", "heavy_rigwalk"]  # one process a body, its every case in it, once more after a failure
+    assert sorted(tries) == [("heavy", heavy), ("heavy", heavy), ("tall", ["tall_kimodo"])]
+    assert widths(["--processes", "19"]) == {19} and widths([]) == {_evaluation.SET_PROCESSES}
+
+
+def widths(extra):
+    """The `most` every card call of the command gets, given `extra` arguments (its workers and solver stubbed)."""
+    seen, stubs = set(), {
+        (_evaluation, "measured_many"): lambda sets, *_, most, **__: seen.add(most) or [{"tall_kimodo": {}}] * len(sets),
+        (_evaluation, "blocked"): lambda *_, most, **__: seen.add(most) or {},
+        (command, "exact_stacked"): lambda *_: None,
+        (_evaluation, "side_score"): lambda found: 1.0,
+        (_evaluation, "reported"): lambda found: {"clips with no unfolded frame": []},
+        (level1, "layout"): lambda *_, **__: [], (level1, "applied"): lambda *_: ({}, {}),
+        (level1, "relative"): lambda rows: rows,
+        (level1, "whole"): lambda evaluate, check, entries, *_, evaluate_many, exact, **__: (
+            evaluate_many([np.zeros(0)]), exact(np.zeros(0)),
+            (type("Result", (), {"x": np.zeros(0), "message": "stub"})(), [("end", 1.0)]))[-1]}
+    before = {key: getattr(*key) for key in stubs}
+    with tempfile.TemporaryDirectory() as root:
+        run = pathlib.Path(root)
+        for name, value in (("cases", {"tall_kimodo": "/t.json", "heavy_kimodo": "/h.json"}),
+                            ("split", {"tuning": ["tall"], "check": ["heavy"]}), ("table", {})):
+            (run / f"{name}.json").write_text(json.dumps(value))
+        argv, sys.argv = sys.argv, ["motor.level1", str(run), "--python", "python", "--card", root, "--exact", *extra]
+        try:
+            for (module, name), stub in stubs.items():
+                setattr(module, name, stub)
+            command.main()
+        finally:
+            sys.argv = argv
+            for (module, name), value in before.items():
+                setattr(module, name, value)
+    return seen
+
+
 CASES = (the_unknowns_are_solved_together_and_resumed_from_the_best, the_seconds_waited_for_the_card_are_not_the_solves_own,
+         the_check_is_scored_every_few_iterations_and_at_the_end_and_never_evaluated,
+         the_exact_jacobian_stacks_each_cases_own_block_in_whole_order_then_the_priors_columns,
          an_exact_jacobian_replaces_the_differences,
          the_hybrid_differences_only_its_chosen_columns_and_keeps_the_rest_exact,
          a_trial_point_no_body_converged_on_is_refused_and_the_solve_goes_on,
