@@ -12,11 +12,12 @@ model with:
 - #60's import fixes (`_fixes`): names without '-' or spaces, every muscle's full gain, bias and dynamics parameters,
   explicit inertials, a body with several joints split into 1 g wrapper bodies (one joint each), Euler written out.
 """
+import copy
 import pathlib
 
 import mujoco
 
-from motor import resting
+from motor import bone_groups, resting
 from motor.calibration import fingers
 from motor.commercial import commercial
 from motor.myo._fixes import full_muscles, multi_joint_bodies, renamed, split
@@ -35,6 +36,18 @@ def _known(body):
     if body not in BODIES:
         raise ValueError(f"body {body!r}: not one of {BODIES}")
     return body
+
+
+# Each table that names a body's bones, as every module reads it, and its own per body (#16: each body its tables).
+TABLES = ((bone_groups.GROUPS, {RESEARCH: bone_groups.RESEARCH_GROUPS, COMMERCIAL: bone_groups.COMMERCIAL_GROUPS}),)
+
+
+def laid(body):
+    """`body`'s tables (one of BODIES) laid in place of each table of TABLES, where every module reads them: a run
+    solves one body, laid before anything reads them."""
+    for table, by_body in TABLES:
+        table.clear()
+        table.update(copy.deepcopy(by_body[_known(body)]))
 
 
 def _source_model(folder, body=RESEARCH):

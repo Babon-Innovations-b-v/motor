@@ -49,14 +49,16 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   longer.
 - (2026-11-06) Sized.spec's `self.sized.copy()` made `self.sized`: the first file's spec is written on again, the
   lunate's record differs.
+- (2026-12-03) myo.TABLES without bone_groups' entry, or COMMERCIAL_GROUPS' Hand without Lee's phalanges: the groups check red.
 - (2026-12-03) written's record without `"body"`, or _known's refusal dropped: the written file check red.
 
-Run: .venv/bin/python motor/myo/test_the_persons_file_builds_in_newton_as_mujoco_compiles_it.py
+Run: .venv/bin/python -m pytest motor/myo/test_the_persons_file_builds_in_newton_as_mujoco_compiles_it.py
 """
 import pathlib
 import re
-import sys
 import tempfile
+
+import pytest
 
 INSIDE = pathlib.Path(__file__).resolve().parents[1]
 # Each side's chain: (body, its place in its parent's frame, its parent); x is mirrored for the right side.
@@ -563,22 +565,47 @@ def lumbar_wrap_problems():
     return problems
 
 
-CHECKS = (the_upper_lumbar_leads_and_ranges_are_human,
-          the_knee_turns_the_shin_of_its_own, the_knuckles_bend_back,
-          a_foot_twists_on_its_shin,
-          a_rested_finger_reaches_every_pose_as_before,
-          the_neck_thorax_and_girdle_move, the_constants_move_the_file, the_written_file_builds_as_it_compiles,
-          every_muscle_keeps_its_published_parameters_in_newton, one_sizing_writes_each_file_as_its_own_would)
+def each_bodys_groups_name_its_own_bodies():
+    """With the commercial body laid (`myo.laid`), every body its bone groups name is a body of its compile and every
+    arm and hand body of over 1 g is in a group (the massless ones take their parent's scale); the research body laid
+    again gives back its own table (#16)."""
+    import mujoco
+    from motor import bone_groups, myo, run
+    model = myo._fresh(f"{run.VENDORED}/{myo.SOURCE}", myo.COMMERCIAL).compile()
+    bodies = {mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, index): index for index in range(model.nbody)}
+    try:
+        myo.laid(myo.COMMERCIAL)
+        grouped = {body for _, _, _, members in bone_groups.groups().values() for body in members}
+    finally:
+        myo.laid(myo.RESEARCH)
+    problems = [f"grouped, not a body: {body}" for body in sorted(grouped - set(bodies))]
+    thorax = bodies["thorax"]
+    arms = {name for name, index in bodies.items() if index and model.body_parentid[index] == thorax
+            and name.startswith("thorax_")}
+    below = {name for name, index in bodies.items() if _below(model, index, {bodies[arm] for arm in arms})}
+    heavy = {name for name in below if model.body_mass[bodies[name]] > 0.001}
+    problems += [f"an arm body of over 1 g in no group: {body}" for body in sorted(heavy - grouped)]
+    return problems + ([] if bone_groups.GROUPS == bone_groups.RESEARCH_GROUPS else ["the research table not laid back"])
 
 
-def in_newton():
-    """The checks, in Newton's own Python."""
-    failures = [f"{check.__name__}: {problem}" for check in CHECKS for problem in check()]
-    for failure in failures:
-        print(failure)
-    print("ok" if not failures else f"{len(failures)} failed")
-    return 1 if failures else 0
+def _below(model, index, roots):
+    """Whether body `index` is one of `roots` or below one."""
+    while index:
+        if index in roots:
+            return True
+        index = int(model.body_parentid[index])
+    return False
 
 
-if __name__ == "__main__":
-    sys.exit(in_newton())
+CASES = (the_upper_lumbar_leads_and_ranges_are_human,
+         the_knee_turns_the_shin_of_its_own, the_knuckles_bend_back,
+         a_foot_twists_on_its_shin,
+         a_rested_finger_reaches_every_pose_as_before,
+         the_neck_thorax_and_girdle_move, the_constants_move_the_file, the_written_file_builds_as_it_compiles,
+         every_muscle_keeps_its_published_parameters_in_newton, one_sizing_writes_each_file_as_its_own_would,
+         each_bodys_groups_name_its_own_bodies)
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)
+def test_the_persons_file_builds_in_newton_as_mujoco_compiles_it(case):
+    assert case() == []

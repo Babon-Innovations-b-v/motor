@@ -15,7 +15,7 @@ import time
 import mujoco
 import numpy as np
 
-from motor import calibration, fit
+from motor import calibration, fit, myo
 from motor import following as _measure
 from motor import run
 from motor.calibration import _measure as rest_measure
@@ -164,7 +164,9 @@ def load_weights(path):
 
 def prepared(table, weights, root, cases):
     """The evaluation's point laid in place (the table's rows, the weights, root/rest.json's centres, the calibration
-    read again, level 2 held once per body); gives back the body's recordings (every case's targets)."""
+    read again, level 2 held once per body), on the cases' body's tables (`myo.laid`, the job's "body"); gives back the
+    body's recordings (every case's targets)."""
+    myo.laid(json.loads(pathlib.Path(next(iter(cases.values()))).read_text()).get("body", myo.RESEARCH))
     load_table(table)
     load_weights(weights)
     rest = json.loads((root / "rest.json").read_text())

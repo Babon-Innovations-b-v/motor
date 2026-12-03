@@ -372,6 +372,7 @@ def run_person(job, person, out_path):
 def run(job_path, out_path):
     job = json.loads(job_path.read_text())
     job.setdefault("model", str(VENDORED))
+    myo.laid(job.get("body", myo.RESEARCH))
     people, arrays_found = {}, {}
     for person in job["people"]:
         people[person["name"]], mine = run_person(job, person, out_path)

@@ -52,5 +52,8 @@ several joints split into 1 g wrappers, Euler written out, the floor gone).
   on the same spec after `movable` and `rested`, whose arm changes are MyoFullBody's arms' and go with them); the
   sizing's lengthranges are read from the same body's compile (`_source_model`), and the record names the body
   (out.json's person "model"). The tables that name MyoFullBody's arm and hand bones (bone groups, landmarks,
-  calibration) are not yet per body: sizing the commercial body stops at the first of them (KeyError `3distph_l`).
+  calibration) are each body's own: `TABLES` holds each live table with its table per body, `laid(body)` lays one
+  in place where every module reads it (a run solves one body: `motor.run` and level 1's workers lay the job's
+  first). Laid so far: the bone groups; the landmarks, centres and calibration come with their values (#16 steps 3
+  and 4), and until then sizing the commercial body stops at the finger tip's centre (KeyError `3distph_l`).
 - Its test runs in MOTOR's own Python (Newton and MuJoCo, pinned in pyproject.toml).
