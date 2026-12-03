@@ -22,6 +22,7 @@ from motor import level1 as tuning
 from motor.level1._adjoint._bodies import Pinned, RootTurns, level3_body, pose_of
 from motor.level1._adjoint._measures import TapedMeasures
 from motor.level1._evaluation import _card_batch
+from motor.model import TO_OWN
 from motor.fit import sampled_targets
 from motor.fit._card import _seeds
 from motor.fit._card._level2 import jacobian
@@ -69,7 +70,7 @@ def measures_on(clip, sites):
     """`TapedMeasures` on `sites` with the written set's SOMA parts."""
     scales, segments, worlds, rig = _real.soma_of(str(out / "table.json"), str(out / "weights.json"), out, cases,
                                                   saved)
-    return TapedMeasures(sites, _real.joint_parts(clip, scales, segments, worlds), __import__("model").TO_OWN,
+    return TapedMeasures(sites, _real.joint_parts(clip, scales, segments, worlds), TO_OWN,
                          _real.turn_groups(clip, segments, worlds), _real.skin_parts(clip, rig, segments, worlds))
 
 

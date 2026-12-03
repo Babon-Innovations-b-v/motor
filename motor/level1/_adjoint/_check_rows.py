@@ -18,6 +18,7 @@ from motor.level1._adjoint import _real
 from motor.level1._adjoint._bodies import pose_of
 from motor.level1._adjoint._measures import TapedMeasures
 from motor.level1._evaluation import _card_batch
+from motor.model import TO_OWN
 from motor.fit._card import _seeds
 from motor.level1._adjoint import case_rows
 
@@ -36,7 +37,7 @@ rows, _ = _real.solved_rows(clip, targets, {case: _seeds.first(seeds_root, case)
 model = _real.per_frame_model(fitting, path, len(rows))
 sites, offsets = _real.taped_sites(clip, model, rows, targets, constants=_real.level2_constants(fitting, model, len(rows)))
 scales, segments, worlds, rig = _real.soma_of(str(out / "table.json"), str(out / "weights.json"), out, cases, saved)
-measures = TapedMeasures(sites, _real.joint_parts(clip, scales, segments, worlds), __import__("model").TO_OWN,
+measures = TapedMeasures(sites, _real.joint_parts(clip, scales, segments, worlds), TO_OWN,
                          _real.turn_groups(clip, segments, worlds), _real.skin_parts(clip, rig, segments, worlds))
 pose = np.asarray(pose_of(_real.frame_couplings(clip, rows), rows), dtype=np.float64)
 moves = np.zeros(sites.constants.size)

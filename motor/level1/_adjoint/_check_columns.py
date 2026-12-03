@@ -20,13 +20,17 @@ import time
 import numpy as np
 
 from motor.level1._adjoint import _real
-from motor import landmarks
+from motor import landmarks, myo
 from motor import level1 as tuning
 from motor.level1._adjoint._bodies import Pinned, RootTurns, level3_body, pose_of
 from motor.level1._adjoint._measures import TapedMeasures
 from motor.level1._adjoint._taped import turned_offsets
-from motor.level1._evaluation import _card_batch, body_of
+from motor.bone_groups import groups
+from motor.level1._evaluation import _card_batch, body_of, model_body
+from motor.level1.__main__ import laid_out
+from motor.model import TO_OWN
 from motor.fit import sampled_targets
+from motor.fit._card import _seeds
 from motor.fit._card._measure import kept_skins
 from motor.fit._skin import EVERY
 from motor.fit._card._level2_wide import Wide
@@ -44,7 +48,8 @@ TOLERANCE = float(__import__("os").environ.get("MOTOR_ADJOINT_TOLERANCE", "1e-5"
 seeds_root, folder, root = (pathlib.Path(arg) for arg in sys.argv[1:4])
 cases = dict(given.split("=", 1) for given in sys.argv[4:] if not given.startswith("--"))
 table, weights = (json.loads((folder / name).read_text()) for name in ("table.json", "weights.json"))
-entries = __import__("evaluation.level1", fromlist=["laid_out"]).laid_out(table)  # level 1's own: its segment ends too
+myo.laid(model_body(cases))  # the cases' body's groups, landmarks and end reads, before any is read (#16)
+entries = laid_out(table)  # level 1's own: its segment ends too
 starts = {name: row["link"] for name, row in table.items()}
 saved, seconds, began = _card_batch.Saved(), {}, time.time()
 
@@ -66,7 +71,7 @@ def measures_on(clip, sites, out, one):
     """`TapedMeasures` on `sites` with the base set's SOMA parts of the case `one` ({case: job}, laid in `out`; as
     `_check_chained.py`)."""
     scales, segments, worlds, rig = _real.soma_of(str(out / "table.json"), str(out / "weights.json"), out, one, saved)
-    return TapedMeasures(sites, _real.joint_parts(clip, scales, segments, worlds), __import__("model").TO_OWN,
+    return TapedMeasures(sites, _real.joint_parts(clip, scales, segments, worlds), TO_OWN,
                          _real.turn_groups(clip, segments, worlds), _real.skin_parts(clip, rig, segments, worlds))
 
 
@@ -257,8 +262,7 @@ def case_block(case, found, body):
                  entries=np.array([json.dumps(list(map(str, entry))) for entry in entries]))
         print(json.dumps({"case": case, "shape": [0, len(entries)], "no unfolded frame": True}), flush=True)
         return body
-    rows, _ = timed("case level 3", lambda: _real.solved_rows(clip, targets, {case: __import__(
-        "fit._card._seeds", fromlist=["first"]).first(seeds_root, case)}))
+    rows, _ = timed("case level 3", lambda: _real.solved_rows(clip, targets, {case: _seeds.first(seeds_root, case)}))
     model = timed("per-frame model", lambda: _real.per_frame_model(fitting, path, len(rows)))
     sites, trusted = timed("taped sites", lambda: _real.taped_sites(
         clip, model, rows, targets, fitting=fitting, constants=_real.level2_constants(fitting, model, len(rows))))
@@ -266,7 +270,7 @@ def case_block(case, found, body):
                                                                   out, one, saved))
     names = [clip.mjm.site(int(site)).name.removeprefix("mark:") for site in clip.place_sites]
     shifting = _real.end_shifts(path, scales, segments)
-    if sorted(name for name, _ in shifting) != sorted(tuning.segment_ends(__import__("bone_groups").groups(),
+    if sorted(name for name, _ in shifting) != sorted(tuning.segment_ends(groups(),
                                                                         landmarks.SOMA_MIDDLES)):
         raise ValueError("the fitting's group ends are not level 1's segment ends")
     columns = picked_columns(names, list(range(len(entries))), entries, table, weights,

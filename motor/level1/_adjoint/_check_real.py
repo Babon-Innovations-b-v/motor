@@ -23,6 +23,7 @@ from motor.level1._adjoint._bodies import Pinned, RootTurns, pose_of
 from motor.level1._adjoint._taped import _Couplings
 from motor.level1._adjoint import Body, refused
 from motor.level1._evaluation import _card_batch
+from motor.model import TO_OWN
 from motor.fit._card import _seeds
 
 seeds_root, folder, out, reference = (pathlib.Path(arg) for arg in sys.argv[1:5])
@@ -136,7 +137,7 @@ ends_most, ends_largest = moved_ends(path, scales, segments)
 joints = _real.joint_parts(clip, scales, segments, worlds)
 groups = _real.turn_groups(clip, segments, worlds)
 skins = _real.skin_parts(clip, rig, segments, worlds)
-taped_joints = TapedMeasures(sites, joints, __import__("model").TO_OWN, groups, skins)
+taped_joints = TapedMeasures(sites, joints, TO_OWN, groups, skins)
 taped_joints._evaluate(turns.full(turns.reduced()), offsets)
 mine = np.linalg.norm(taped_joints.differences.numpy().reshape(len(joints), len(rows), 3), axis=2)
 wanted = card_joints(clip, joints, scales, rows)
