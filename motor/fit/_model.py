@@ -83,7 +83,8 @@ def _above(model, body):
 class Fitting:
     """The fitting model and what the constants move. `path` the person's file; `frames` [(group, frame body, R_cal)]:
     one orientation site each, in that order; `marks` [(name, body, local point)]: one marker site each (the place
-    sites, `place_sites`); `frozen` the bodies whose joints no target sees (held as they stand); `trusts` each
+    sites, `place_sites`); `frozen` the bodies whose joints no target sees (held as they stand, a coupled follower among them on its
+    leader); `trusts` each
     marker's trust (its weight among the markers; every one 1 when not given); `marker_goal` the markers' goal's sum
     against the turns' 1 (`_frames.weights`; a level 1 unknown, so each set's own); `stretches` each bone group's bodies
     (source names, filed): a body whose parent is another body of its group sits on a joint inside that group
@@ -113,7 +114,10 @@ class Fitting:
                         if self._under_body(model.site_bodyid[site], body)] for body in self.inside]
         self.base = model.body_pos.copy(), model.site_pos.copy()
         self.leaders, self.followers = self._leading()
-        self.frozen = [dof for dof in range(model.nv) if self._under(model.dof_bodyid[dof], frozen)]
+        # a coupled follower under a held body follows its leader, never held: the commercial body's wrist rows and
+        # thumb path points under the capitate follow the wrist (#16, 2026-12-03)
+        self.frozen = [dof for dof in range(model.nv) if self._under(model.dof_bodyid[dof], frozen)
+                       and model.dof_jntid[dof] not in self.followers]
 
     def _leading(self):
         """The joints no coupling sets (the free root among them) and the followers."""

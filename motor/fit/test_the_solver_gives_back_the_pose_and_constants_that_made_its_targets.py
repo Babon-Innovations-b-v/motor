@@ -135,6 +135,9 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   one another's measure, the angles off measuring every ask (a_pose_measured_once_gives_the_same_fit red).
 - (2026-11-07) bone_meshes' `and KNEECAP not in ...` dropped: the kneecap's 4 vertices held in the skin too
   (a_frames_skin_marks_the_bones_out_of_it_frame_by_frame red).
+- (2026-12-03) Fitting's frozen without `and model.dof_jntid[dof] not in self.followers`: a coupled follower under a
+  held body held at its seed while its leader moves (the commercial body's wrist rows; level 3 then stops off its
+  own optimum, the exact step's gradient 5e-4; a_hip_past_its_range_stops_at_its_end_and_its_follower_follows red).
 
 Run: .venv/bin/python motor/fit/test_the_solver_gives_back_the_pose_and_constants_that_made_its_targets.py
 """
@@ -450,7 +453,9 @@ def somas_targets_leave_the_solves_unchanged():
 
 def a_hip_past_its_range_stops_at_its_end_and_its_follower_follows():
     """The last frame's left hip at its range's end (1 rad) within MOST_RADIANS; on every frame the right ankle 0.5
-    times the right hip within MOST_RADIANS (its own range, 0.4, narrower than 0.5 times the hip's 0.9)."""
+    times the right hip within MOST_RADIANS (its own range, 0.4, narrower than 0.5 times the hip's 0.9). With the
+    right foot and the left shin held (`Fitting`'s frozen bodies) the knee is held but not the ankle, which its
+    leader sets (the commercial body's wrist rows under the held capitate, #16)."""
     from motor import fit
     import numpy as np
     with tempfile.TemporaryDirectory() as folder:
@@ -463,6 +468,12 @@ def a_hip_past_its_range_stops_at_its_end_and_its_follower_follows():
     if follower > MOST_RADIANS:
         problems.append(f"the ankle leaves its coupling by up to {follower:.6f} rad")
     reached = np.abs(path[3, 9] - POSES[3][3])
+    with tempfile.TemporaryDirectory() as folder:
+        path = pathlib.Path(folder) / "toy.xml"
+        path.write_text(TOY)
+        held_fitting = fit.Fitting(path, [], [], {"foot_r", "shin_l"})
+    held = {held_fitting.model.joint(held_fitting.model.dof_jntid[dof]).name for dof in held_fitting.frozen}
+    problems += [] if held == {"knee_l"} else [f"held: {sorted(held)}, not the knee alone"]
     return problems + ([] if reached < MOST_RADIANS else [f"the right hip stopped {reached:.4f} rad short of 0.9"])
 
 
