@@ -53,6 +53,9 @@ Glossary only; how things work lives in [`docs/bible.md`](docs/bible.md). Format
   the joint centres and lengths, the bones kept inside the skin. _Avoid_: IK, retargeting.
 - **calibration** — the part of the fit solved once and held: over many bodies (what every body shares), per person
   (the person constants), per frame (the pose). _Avoid_: tuning (a calibration is not a search over settings), setup.
+- **level 1** — the calibration over many bodies: one bounded least-squares problem, solved once and offline on
+  synthetic SOMA bodies, that sets each landmark's move from its anatomical place, the marker weights, the segment
+  ends and two global weights (`motor/level1`). _Avoid_: tuning, the tuning harness.
 - **person constants** — what the calibration solves once for one person and then holds fixed: small, bounded landmark
   offsets and the places of the joints inside each bone group. _Avoid_: per-trial constants.
 - **whole-trial solve** — one solve over a whole recording that finds the movement, the ground reaction forces and the
