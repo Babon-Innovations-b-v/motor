@@ -41,6 +41,7 @@ def _known(body):
 
 # Each table that names a body's bones, as every module reads it, and its own per body (#16: each body its tables).
 TABLES = ((bone_groups.GROUPS, {RESEARCH: bone_groups.RESEARCH_GROUPS, COMMERCIAL: bone_groups.COMMERCIAL_GROUPS}),
+          (bone_groups.TIED, {RESEARCH: bone_groups.RESEARCH_TIED, COMMERCIAL: bone_groups.COMMERCIAL_TIED}),
           (_table.LANDMARKS, {RESEARCH: _table.RESEARCH_LANDMARKS, COMMERCIAL: _table.COMMERCIAL_LANDMARKS}),
           (_table.CENTRES, {RESEARCH: _table.RESEARCH_CENTRES, COMMERCIAL: _table.COMMERCIAL_CENTRES}),
           (following.CENTRES, {RESEARCH: following.RESEARCH_CENTRES, COMMERCIAL: following.COMMERCIAL_CENTRES}))

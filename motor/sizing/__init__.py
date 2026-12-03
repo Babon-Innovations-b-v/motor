@@ -31,11 +31,11 @@ OpenSim's muscle scaling (`path_lengths`). The masses' centres stand at SOMA's o
 import mujoco
 import numpy as np
 
-from motor import volumes
-from motor.bone_groups import groups, sided
+from motor import bone_groups, volumes
+from motor.bone_groups import groups, sided, sided_map
 from motor.calibration import turn
 from motor.landmarks import LANDMARKS, myo_parts, on_skin, soma_point
-from motor.model import Couplings, default_pose
+from motor.model import Couplings, default_pose, rest_qpos
 
 WRAPPER_KG = 0.001  # a split body's wrapper (MuJoCo's boundmass for MyoFullBody, which Newton does not apply)
 # Bodies placed in their parent by their own scale: the torso, welded on lumbar1 with its origin 8.9 cm below
@@ -400,20 +400,25 @@ class Size:
         """Each body's scale ([3]): the group scales whose stretches at the default pose are SOMA's lengths, one
         bounded least squares (scipy's `least_squares`, a scale within SCALE_RANGE) on the source model posed at them
         (`posed_lengths`), as a group's end may sit on another group's body; the limbs' widths with them (`spreads`)
-        and the feet's (`fixed`)."""
+        and the feet's (`fixed`); a tied group (`bone_groups.TIED`) takes its host's scale, its stretch not solved."""
         from scipy.optimize import least_squares
-        groups_found = list(self.lengths)
+        tied = {group: host for group, host in sided_map(bone_groups.TIED).items() if group in self.lengths}
+        groups_found = [group for group in self.lengths if group not in tied]
         wanted = np.array([self.lengths[group] for group in groups_found])
-        own = myo_lengths(source, body_scales(source, dict.fromkeys(groups_found, 1.0), self.table), self.table)
+        own = myo_lengths(source, body_scales(source, dict.fromkeys(self.lengths, 1.0), self.table), self.table)
         spreads, fixed = self.spreads(source), self.fixed()
 
+        def group_scales(logs):
+            found = dict(zip(groups_found, np.exp(logs)))
+            return {**found, **{group: found[host] for group, host in tied.items()}}
+
         def misses(logs):
-            scales = body_scales(source, dict(zip(groups_found, np.exp(logs))), self.table, spreads, fixed)
+            scales = body_scales(source, group_scales(logs), self.table, spreads, fixed)
             found = posed_lengths(source, scales, self.table)
             return np.array([found[group] for group in groups_found]) - wanted
         start = np.log(np.clip(wanted / [own[group] for group in groups_found], *SCALE_RANGE))
         solved = least_squares(misses, start, bounds=(np.log(SCALE_RANGE[0]), np.log(SCALE_RANGE[1])), xtol=1e-10)
-        return body_scales(source, dict(zip(groups_found, np.exp(solved.x))), self.table, spreads, fixed)
+        return body_scales(source, group_scales(solved.x), self.table, spreads, fixed)
 
     def weigh(self, spec, grown, scales, kg):
         """Each group's bodies given its mass, centre of mass and inertia's trace from SOMA's volumes (`kg` the
@@ -488,8 +493,9 @@ def assumed(model, scales, rig):
 
 
 def path_lengths(model):
-    """Each actuator's path length at the zero pose (metres)."""
+    """Each actuator's path length at the model's rest (`model.rest_qpos`; metres)."""
     data = mujoco.MjData(model)
+    data.qpos[:] = rest_qpos(model)
     mujoco.mj_forward(model, data)
     return data.actuator_length.copy()
 

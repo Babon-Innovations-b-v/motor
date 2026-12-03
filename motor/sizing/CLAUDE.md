@@ -59,6 +59,8 @@ body by body; `path_lengths` reads each muscle's path for OpenSim's muscle scali
   pulled the shins short. The hips are Harrington's from the ASIS and PSIS on both models (owner, 2026-10-29:
   "Anatomical hip"); SOMA's hip joints, 19.4 mm wider a side, are only the measure. The masses' centres still stand
   at SOMA's joints (`soma_point`): where a group's mass sits is not its length.
+- **A tied group takes its host's scale** (`bone_groups.TIED`, #16): the commercial shoulder the chest's (the
+  bone groups' overlay says why); its stretch is recorded, not solved.
 - Its test runs in MOTOR's own Python (Newton and MuJoCo, pinned in pyproject.toml).
 - A person's mesh is filled with cells once (`filled`, keyed by the mesh's bytes; 2026-10-31): level 1's centre sets
   size the person anew, its mesh the same (0.47 s a set).

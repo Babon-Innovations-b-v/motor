@@ -11,6 +11,7 @@ import newton
 import numpy as np
 from scipy.signal import butter, filtfilt
 
+from motor.commercial import KEY
 from motor.solvers import CUTOFF
 
 DEVICE = "cpu"  # MuJoCo's CPU backend: bit for bit, and MuJoCo Warp's deterministic mode breaks over 60 dofs (#60)
@@ -182,10 +183,86 @@ def own_pose(model, data, body):
     return found
 
 
+def rest_qpos(model):
+    """The model's rest (qpos, a copy): its `commercial.KEY` keyframe when it has one (the commercial body: Seth's
+    arms in his default pose; at zero his scapula sits in the ribs) put together so its connects hold (`assembled`:
+    a sized body's AC joint, as OpenSim assembles a scaled model), else its zero pose (MyoSuite's `stand`)."""
+    key = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_KEY, KEY)
+    return assembled(model, model.key_qpos[key]) if key >= 0 else model.qpos0.copy()
+
+
+ASSEMBLED = 1e-6  # m: a connect's two sites apart at most once assembled
+
+
+def assembled(model, qpos):
+    """`qpos` (a copy) with each active site-form connect's two sites put together (Seth's AC joint) by the leading
+    hinges and slides between each site's body and the two bodies' common ancestor, moved as little as they can
+    (least squares, OpenSim's assembler's way), couplings applied; refused when they do not meet within ASSEMBLED."""
+    from scipy.optimize import least_squares
+    connects = [equality for equality in range(model.neq) if model.eq_type[equality] == mujoco.mjtEq.mjEQ_CONNECT
+                and model.eq_objtype[equality] == mujoco.mjtObj.mjOBJ_SITE and model.eq_active0[equality]]
+    couplings, qpos = Couplings(model), np.asarray(qpos, dtype=float).copy()
+    if not connects:
+        return couplings.apply(qpos)
+    sites = [(int(model.eq_obj1id[equality]), int(model.eq_obj2id[equality])) for equality in connects]
+    following = {joint for joint, _, _ in couplings.followers}
+    joints = sorted({joint for pair in sites for joint in _between(model, *pair) if joint not in following})
+    moving, dofs = model.jnt_qposadr[joints], model.jnt_dofadr[joints]
+    columns = [int(np.flatnonzero(couplings.leads == dof)[0]) for dof in dofs]
+    data, start = mujoco.MjData(model), qpos[moving].copy()
+    first_jac, second_jac = np.zeros((3, model.nv)), np.zeros((3, model.nv))
+
+    def posed(values):
+        data.qpos[:] = qpos
+        data.qpos[moving] = values
+        couplings.apply(data.qpos)
+        mujoco.mj_kinematics(model, data)
+
+    def gaps(values):
+        posed(values)
+        return np.concatenate([data.site_xpos[first] - data.site_xpos[second] for first, second in sites])
+
+    def residuals(values):
+        return np.concatenate([gaps(values), 1e-9 * (values - start)])
+
+    def jacobian(values):
+        """The residuals' exact derivative: each site pair's Jacobians (MuJoCo's), followers through their leaders."""
+        posed(values)
+        mujoco.mj_comPos(model, data)
+        chain = couplings.map(data.qpos)[:, columns]
+        rows = []
+        for first, second in sites:
+            mujoco.mj_jacSite(model, data, first_jac, None, first)
+            mujoco.mj_jacSite(model, data, second_jac, None, second)
+            rows.append((first_jac - second_jac) @ chain)
+        return np.vstack(rows + [1e-9 * np.eye(len(values))])
+    found = least_squares(residuals, start, jac=jacobian, method="lm", xtol=1e-15, ftol=1e-15, gtol=1e-15).x
+    apart = np.abs(gaps(found)).max()
+    if apart > ASSEMBLED:
+        raise ValueError(f"the connects do not meet: {apart * 1000:.3f} mm apart")
+    qpos[moving] = found
+    return couplings.apply(qpos)
+
+
+def _between(model, first_site, second_site):
+    """The hinge and slide joints on the bodies from each site's body up to (not including) their common ancestor."""
+    chains = []
+    for site in (first_site, second_site):
+        body, chain = int(model.site_bodyid[site]), []
+        while body:
+            chain.append(body)
+            body = int(model.body_parentid[body])
+        chains.append(chain)
+    common = set(chains[0]) & set(chains[1])
+    bodies = {body for chain in chains for body in chain if body not in common}
+    return [joint for joint in range(model.njnt) if model.jnt_bodyid[joint] in bodies
+            and int(model.jnt_type[joint]) in (int(mujoco.mjtJoint.mjJNT_HINGE), int(mujoco.mjtJoint.mjJNT_SLIDE))]
+
+
 def default_pose(model, couplings):
-    """The model's default pose (MuJoCo's frame), its couplings applied: MyoSuite's own `stand` keyframe."""
+    """The model's default pose (MuJoCo's frame): its rest (`rest_qpos`), its couplings applied."""
     data = mujoco.MjData(model)
-    data.qpos[:] = couplings.apply(model.qpos0.copy())
+    data.qpos[:] = couplings.apply(rest_qpos(model))
     mujoco.mj_kinematics(model, data)
     return data
 

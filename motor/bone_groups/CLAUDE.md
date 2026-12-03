@@ -10,10 +10,16 @@ RRA moves (`TRUNK`) and what MyoFullBody lacks (`LACKS`, recorded with each body
   `RIDES`, `TARGETS` and `HIPS` (the old fit's) went with it on 2026-10-28. The spine is paired by height share,
   measured 2026-10-28 (the table's comment). The test checks each group spans its segment's joints, joint to joint.
 - **One table per body** (#16, 2026-12-03): `RESEARCH_GROUPS` (MyoFullBody's) and `COMMERCIAL_GROUPS` (Seth's and
-  Lee's arm on it, their names kept: the chest holds Seth's thorax frames, the shoulder his two scapulothoracic bodies
-  and no MoBL phantom, the arm the humerus alone, the hand Lee's bones); `GROUPS` is the one a run laid
-  (`myo.laid`), the research body's until then. The groups' centres (`landmarks.CENTRES`) are per body with #16's
-  landmark starts.
+  Lee's arm on it, their names kept: the chest holds Seth's thorax frames and his two scapulothoracic bodies, whose
+  offsets are his ribcage ellipsoid's; the shoulder the clavicle and scapula, no MoBL phantom; the arm the humerus
+  alone; the hand Lee's bones); `GROUPS` is the one a run laid (`myo.laid`), the research body's until then; the
+  centres are `landmarks.CENTRES`, per body too.
+- **Tied groups** (`TIED`, per body, #16, 2026-12-03): a group sized by another's scale, its stretch not solved. The
+  commercial shoulder takes the chest's: Seth's shoulder is a closed chain (the scapula on the chest's ellipsoid, his
+  AC joint to the clavicle), so its sternoclavicular to shoulder stretch is the girdle's pose. Sized by it with the AC
+  joint held, the template's shoulder took 2.0 (the bound) and dropped the shoulder 20 cm; tied, the template's stands
+  129 mm sternoclavicular to shoulder at rest against SOMA's 157 (the fit's girdle pose reaches it, the record shows
+  it).
 - These are SCORE's own tables (#70: the bone-group and static calibration tables land here as code with their test).
   Never a per-joint table of axes, weights and offsets, nor anything fitted to reference data (the parent overlay:
   the owner's own method is never used).

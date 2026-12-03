@@ -54,7 +54,8 @@ def each_body_has_its_own_rows_written():
     written_row = row.replace("(0.001, 0.002, 0.003), 0.5", "(0.004, 0, -0.001), 0.25")
     written_centre = centre.replace("(0, 0, 0)", "(0.001, 0, 0)")
     assert found == (f"RESEARCH_LANDMARKS = {{\n{row}}}\nRESEARCH_CENTRES = {{\n{centre}}}\n"
-                     f"COMMERCIAL_LANDMARKS = {{\n{written_row}}}\nCOMMERCIAL_CENTRES = {{\n{written_centre}}}\n"), found
+                     f"COMMERCIAL_LANDMARKS = {{\n{written_row}}}\n"
+                     f"COMMERCIAL_CENTRES = {{\n{written_centre}}}\n"), found
     with pytest.raises(ValueError, match="not a table"):
         level1.rewritten(source, {"MC2_head_r": ((0, 0, 0), 1.0)}, "OTHER_LANDMARKS")
 

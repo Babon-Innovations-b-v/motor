@@ -36,11 +36,13 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   a shrunk torso (the mean body's cervical bones 35 mm over its T1 at rest).
 - (2026-11-10, #98) sized's femur places moved to SOMA's hip joints apart after sizing (9cca1f06's `hip_width`): the
   hips 0.2 m apart, not the pelvis' 0.15.
+- (2026-12-03, #16) scales' tied group given 1.0, not its host's scale: the tied shins 0.4 m, not 0.5.
 
-Run: .venv/bin/python motor/sizing/test_a_sized_group_is_somas_length_and_weight.py
+Run: .venv/bin/python -m pytest motor/sizing/test_a_sized_group_is_somas_length_and_weight.py
 """
 import pathlib
-import sys
+
+import pytest
 
 INSIDE = pathlib.Path(__file__).resolve().parents[1]
 KG = 60.0
@@ -354,19 +356,26 @@ def the_hips_stand_where_the_pelvis_scale_puts_them():
     return problems + ([] if hips_off(wide, source, scales) else ["femurs at SOMA's hip joints apart judged in place"])
 
 
-CHECKS = (every_group_is_somas_length_mass_and_centre, a_joint_placed_body_keeps_its_centre_where_its_parent_puts_it, a_mesh_is_filled_once_and_sizes_alike,
-          a_limb_is_as_wide_as_its_girth_asks, a_box_stretched_unevenly_has_the_stretched_boxs_inertia,
-          a_body_on_its_inertias_edge_is_kept_off_it)
+def a_tied_group_takes_its_hosts_scale():
+    """With each Shin tied to Spine1 (`bone_groups.TIED`, the commercial shoulder's rule): the shins take Spine1's
+    scale, 0.1 over 0.08, and stand 0.4 x 1.25 = 0.5 m, not SOMA's 0.45; Spine1 and the legs keep SOMA's lengths."""
+    from motor import bone_groups
+    bone_groups.TIED.update({"{Side}Shin": "Spine1"})
+    try:
+        _, _, _, found = sized_toy()
+    finally:
+        bone_groups.TIED.clear()
+    wanted = {"Spine1": 0.1, "LeftLeg": 0.45, "RightLeg": 0.45, "LeftShin": 0.5, "RightShin": 0.5}
+    return [f"{group} {found[group]:.4f} m, not {length}" for group, length in wanted.items()
+            if abs(found[group] - length) > 0.001]
 
 
-def in_newton():
-    """The checks, in Newton's own Python."""
-    failures = [f"{check.__name__}: {problem}" for check in CHECKS for problem in check()]
-    for failure in failures:
-        print(failure)
-    print("ok" if not failures else f"{len(failures)} failed")
-    return 1 if failures else 0
+CASES = (every_group_is_somas_length_mass_and_centre, a_joint_placed_body_keeps_its_centre_where_its_parent_puts_it,
+         a_mesh_is_filled_once_and_sizes_alike, a_limb_is_as_wide_as_its_girth_asks,
+         a_box_stretched_unevenly_has_the_stretched_boxs_inertia, a_body_on_its_inertias_edge_is_kept_off_it,
+         a_tied_group_takes_its_hosts_scale)
 
 
-if __name__ == "__main__":
-    sys.exit(in_newton())
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)
+def test_a_sized_group_is_somas_length_and_weight(case):
+    assert case() == []

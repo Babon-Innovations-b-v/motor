@@ -3,7 +3,8 @@ polynomial), the couplings set the follower and its derivative as worked out by 
 polynomial in float32), a body is found by its own name, and the low-pass keeps a still path still, its root turn's
 sign kept continuous, a path of MuJoCo's own compile is carried onto Newton's joint by joint, and Newton's build with
 its spec's bodies listed once (`listed_once`) is the build without it, field for field, its excluded pairs too, a body
-added inside it is listed, and MuJoCo's own listing is back after it.
+added inside it is listed, and MuJoCo's own listing is back after it; a model's rest is its keyframe
+put together so its connects hold, by the least move (#16: Seth's AC joint), else its zero pose.
 It runs in MOTOR's own Python (Newton and MuJoCo, the pins in pyproject.toml).
 
 Breaks (each applied once with the env linked into a sandbox home, seen red, reverted), 2026-10-28:
@@ -14,16 +15,19 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   not.
 - (2026-11-06) listed_once's `kept.clear()` made `pass`: a body added inside it is not listed.
 - (2026-11-06) listed_once's `mujoco.MjSpec.bodies = listing` made `pass`: the kept listing stays after it.
+- (2026-12-03, #16) rest_qpos returning qpos0 always; _between back on `model.jnt_type[joint] in (enum, ...)` (no
+  joint found: numpy's int32 against the enum); assembled's Jacobian with its sites swapped: the keyed rest red.
 
 Not tested: `limited` never clamps a joint today (its `model.jnt_type[joint] in (mujoco.mjtJoint.mjJNT_HINGE, ...)`
 is False for numpy's int32 against MuJoCo's enum, measured 2026-10-28 in the env: `==` is True, `in` False); the
 move to this module kept it as it was (#70: behaviour unchanged first).
 
-Run: .venv/bin/python motor/model/test_couplings_keep_a_follower_on_its_leader.py
+Run: .venv/bin/python -m pytest motor/model/test_couplings_keep_a_follower_on_its_leader.py
 """
 import pathlib
-import sys
 import tempfile
+
+import pytest
 
 INSIDE = pathlib.Path(__file__).resolve().parents[1]
 TOY = """<mujoco model="toy">
@@ -151,18 +155,55 @@ def the_bodies_listed_once_build_the_same_model():
     return problems + ([] if mujoco.MjsBody.__dict__["add_body"] is adding else ["MjsBody's own add_body not back"])
 
 
-CHECKS = (the_follower_follows_its_leader, the_low_pass_keeps_a_still_turn_still, a_path_is_carried_joint_by_joint,
-          the_bodies_listed_once_build_the_same_model)
+CLOSED = """<mujoco model="closed">
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="base">
+      <body name="left" pos="-0.05 0 0">
+        <joint name="left" type="hinge" axis="0 1 0"/>
+        <geom type="capsule" fromto="0 0 0 0.1 0 0" size="0.01" mass="1"/>
+        <site name="left_end" pos="0.1 0 0"/>
+      </body>
+      <body name="right" pos="0.05 0 0">
+        <joint name="right" type="hinge" axis="0 1 0"/>
+        <geom type="capsule" fromto="0 0 0 -0.1 0 0" size="0.01" mass="1"/>
+        <site name="right_end" pos="-0.1 0 0"/>
+      </body>
+      <body name="other" pos="0 0 -0.2">
+        <joint name="other" type="hinge" axis="0 1 0"/>
+        <geom type="capsule" fromto="0 0 0 0 0 -0.1" size="0.01" mass="1"/>
+      </body>
+    </body>
+  </worldbody>
+  <equality>
+    <connect site1="left_end" site2="right_end"/>
+  </equality>
+  <keyframe>
+    <key name="seth_arms" qpos="1.0 -1.1 0.7"/>
+  </keyframe>
+</mujoco>
+"""
 
 
-def in_newton():
-    """The checks, in Newton's own Python."""
-    failures = [f"{check.__name__}: {problem}" for check in CHECKS for problem in check()]
-    for failure in failures:
-        print(failure)
-    print("ok" if not failures else f"{len(failures)} failed")
-    return 1 if failures else 0
+def a_keyed_rest_is_assembled_by_the_least_move():
+    """Two arms 0.1 long on a base 0.1 apart, their ends' sites joined by a connect: turned about y by a and b, the
+    ends meet when b = -a and 0.2 cos a = 0.1, a = pi/3. The rest (`rest_qpos`) from the key (1.0, -1.1, 0.7) is
+    (pi/3, -pi/3), the hinge off their chain left at 0.7; the coupled toy, with no such key, rests at its zero pose."""
+    import mujoco
+    import numpy as np
+    from motor import model
+    closed = mujoco.MjModel.from_xml_string(CLOSED)
+    found = model.rest_qpos(closed)
+    wanted = [np.pi / 3, -np.pi / 3, 0.7]
+    problems = [] if np.allclose(found, wanted, atol=1e-6) else [f"rest {found}, not {wanted}"]
+    toy = mujoco.MjModel.from_xml_string(TOY)
+    return problems + ([] if np.array_equal(model.rest_qpos(toy), toy.qpos0) else ["the keyless toy not at zero"])
 
 
-if __name__ == "__main__":
-    sys.exit(in_newton())
+CASES = (the_follower_follows_its_leader, the_low_pass_keeps_a_still_turn_still, a_path_is_carried_joint_by_joint,
+         the_bodies_listed_once_build_the_same_model, a_keyed_rest_is_assembled_by_the_least_move)
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)
+def test_couplings_keep_a_follower_on_its_leader(case):
+    assert case() == []

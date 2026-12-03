@@ -14,8 +14,8 @@ muscles, BSD 3-clause) on each side.
 - `mirrored`: the left arm, Seth's right reflected through the thorax's sagittal plane, each joint turning the same
   way for the same angle;
 - both attached to MyoFullBody's thorax, every name suffixed `_r` or `_l`;
-- `seth_pose`: a keyframe (`KEY`) with the arms in Seth's default pose (his file's keyframe; at zero his scapula sits
-  in the ribs), MyoFullBody's own joints at zero.
+- `seth_pose`: a keyframe (`KEY`, the body's rest: `model.rest_qpos`) with the arms in Seth's default pose (his file's
+  keyframe; at zero his scapula sits in the ribs), MyoFullBody's own joints at zero.
 The converted arm's hand is Lee 2015's (MIT, on Holzbaur 2005: tools/seth_arm `_hand`, #17): its wrist, carpals and
 fingers jointed, their muscles in; MyoFullBody's fingers go with its arms (MoBL-ARMS's).
 """
@@ -29,7 +29,7 @@ ARM_ROOTS = ("clavicle_r", "clavicle_l")  # MyoFullBody's arm bodies: these and 
 HOLDER = "thorax"  # the MyoFullBody body both arms hang from
 HANGER = "cervical_spine"  # the empty body below HOLDER that MyoFullBody's clavicles hung from
 SETH_POSE = "default-pose"  # Seth's file's keyframe: OpenSim's default coordinates
-KEY = "seth-arms"
+KEY = "seth_arms"  # no dash: the person's file keeps its names (myo._fixes.renamed) and its rest is this key
 SAGITTAL = np.diag([1.0, 1.0, -1.0])  # OpenSim's thorax frame: z points to the right
 SIDES = ("_r", "_l")
 

@@ -38,7 +38,8 @@ def the_carry_scales_along_the_axis_and_turns_across_it(_):
     same place stays 0.02 off in x (the least turn, about x, leaves x where it was), (0.03, 0, 0.075); one 0.02 off
     in z turns with the axis to 0.02 off in y, (0.01, 0.02, 0.075)."""
     research, commercial = np.array([[0, 0, 0], [0, -0.2, 0.0]]), np.array([[0.01, 0, 0], [0.01, 0, 0.3]])
-    wanted = {(0, -0.05, 0): (0.01, 0, 0.075), (0.02, -0.05, 0): (0.03, 0, 0.075), (0, -0.05, 0.02): (0.01, 0.02, 0.075)}
+    wanted = {(0, -0.05, 0): (0.01, 0, 0.075), (0.02, -0.05, 0): (0.03, 0, 0.075),
+              (0, -0.05, 0.02): (0.01, 0.02, 0.075)}
     return [f"{point} carried to {found}, not {place}" for point, place in wanted.items()
             if not np.allclose(found := _carry.carried(point, research, commercial)[0], place, atol=1e-12)]
 

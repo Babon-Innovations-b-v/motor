@@ -52,23 +52,34 @@ RESEARCH_GROUPS = {
 }
 # The commercial body's (#16; `motor.commercial`: Seth's shoulder and arm, Lee's hand, their names kept): Seth's
 # thorax frame (massless, rigid on the thorax, his muscles' origins) rides the chest, the empty cervical_spine gone;
-# the scapula hangs from the thorax by Seth's two massless scapulothoracic bodies, no MoBL phantom; Lee's hand holds
-# the thumb's extra CMC body and his phalanges' names. Massless moving path points take their parent's scale.
+# the scapula hangs from the thorax by Seth's two massless scapulothoracic bodies, no MoBL phantom: their offsets are
+# his ribcage ellipsoid's, so they are the chest's (OpenSim scales the ellipsoid with the thorax); Lee's hand holds the
+# thumb's extra CMC body and his phalanges' names. Massless moving path points take their parent's scale.
 _LEE_HAND = ("lunate", "scaphoid", "pisiform", "triquetrum", "capitate", "trapezium", "trapezoid", "hamate", "firstmc1",
              "firstmc", "secondmc", "thirdmc", "fourthmc", "fifthmc", "proximal_thumb", "distal_thumb",
              *(f"{bone}{finger}" for finger in "2345" for bone in ("proxph", "midph", "distph")))
 COMMERCIAL_GROUPS = {
     **RESEARCH_GROUPS,
     "Chest": (("Chest", "Neck1"), ("T12_L1", "C7_T1"), "torso",
-              ("torso", "bimanual_attachment", "root", "thorax", "thorax_l", "thorax_r", "head_attach")),
+              ("torso", "bimanual_attachment", "root", "thorax", "thorax_l", "thorax_r", "st_abd_l", "st_abd_r",
+               "st_elev_l", "st_elev_r", "head_attach")),
     "{Side}Shoulder": (("{Side}Shoulder", "{Side}Arm"), ("sternoclavicular_{side}", "glenohumeral_{side}"),
-                       "scapula_{side}", ("clavicle_{side}", "st_abd_{side}", "st_elev_{side}", "scapula_{side}")),
+                       "scapula_{side}", ("clavicle_{side}", "scapula_{side}")),
     "{Side}Arm": (("{Side}Arm", "{Side}ForeArm"), ("glenohumeral_{side}", "elbow_{side}"), "humerus_{side}",
                   ("humerus_{side}",)),
     "{Side}Hand": (("{Side}Hand", "{Side}Hand tip"), ("wrist_{side}", "finger_tip_{side}"), "lunate_{side}",
                    tuple(f"{bone}_{{side}}" for bone in _LEE_HAND)),
 }
 GROUPS = dict(RESEARCH_GROUPS)  # the body a run laid (`myo.laid`): the research body's unless it laid another
+# The groups sized by another group's scale, not their own stretch ({group: the group whose scale it takes}). Seth's
+# shoulder is a closed chain: the scapula rides his ribcage ellipsoid (the chest's) and meets the clavicle at his AC
+# joint, so its sternoclavicular to shoulder stretch is the girdle's pose, not its bones' size: sized by that stretch,
+# with the AC joint held (`model.assembled`), the template's shoulder took a scale of 2.0 and dropped the shoulder 20
+# cm (2026-12-03). Its clavicle and scapula take the chest's scale, as his thorax and ellipsoid do; the fit's girdle
+# pose reaches SOMA's shoulder.
+RESEARCH_TIED = {}
+COMMERCIAL_TIED = {"{Side}Shoulder": "Chest"}
+TIED = dict(RESEARCH_TIED)  # the body a run laid (`myo.laid`)
 # MyoFullBody bodies with no SOMA segment: each follows its couplings or its parent (sized with its parent).
 NO_COUNTERPART = {"patella_{side}": "kneecap: its slides and turn follow knee_angle_{side} (couplings)",
                   "Abdomen": "abdominal wall wrapper: Abs_t1 and Abs_t2 locked, Abs_r3 follows flex_extension"}

@@ -12,7 +12,7 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from motor.model import TO_OWN
+from motor.model import TO_OWN, rest_qpos
 
 WRAPPER = re.compile(r"__j\d+$")  # a split body's wrapper (`myo._fixes.split`): it is its body's
 
@@ -194,5 +194,6 @@ class Fitting:
         return qpos
 
     def standing(self):
-        """The model's default pose with its couplings applied (MyoSuite's `stand`; qpos)."""
-        return self.coupled(self.model.qpos0)
+        """The model's rest (`model.rest_qpos`: MyoSuite's `stand`, the commercial body's Seth pose) with its couplings
+        applied (qpos)."""
+        return self.coupled(rest_qpos(self.model))
