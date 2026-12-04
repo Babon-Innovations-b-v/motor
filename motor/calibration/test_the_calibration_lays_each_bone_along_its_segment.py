@@ -54,6 +54,10 @@ Breaks (each applied once, seen red, reverted), 2026-11-06 (#98, the feet levell
 Breaks (each applied once, seen red, reverted), 2026-12-03 (#16, each body its tables): COMMERCIAL_TABLE's
 RightShoulder made its LeftShoulder's: "commercial: RightShoulder is 180.00 degrees off its left one mirrored".
 
+Breaks (each applied once, seen red, reverted), 2026-12-04 (the thighs from MyoFullBody's hip): held_hip's
+`outward / np.linalg.norm(outward) * half_width` made `outward` (SOMA's hip kept): "held_hip put the hip at [0.1125,
+...]"; HELD_HIPS made ("LeftLeg",): "the thighs read from MyoFullBody's hip are ('LeftLeg',), not both".
+
 Run: .venv/bin/python motor/calibration/test_the_calibration_lays_each_bone_along_its_segment.py
 """
 import pathlib
@@ -197,10 +201,18 @@ def the_legs_rows_are_their_landmark_lines():
     """No leg group (thigh, shin, foot, toes) is read in the skin (`INSIDE_GROUPS`): each lies on the line between
     its two end joints, the ends the fit holds on SOMA's rig joints. A skin-read shin row stood 5.5 degrees off its
     knee to ankle line, its ankle 25 mm forward of SOMA's on the mean body (#70, 2026-11-06). A foot's row levelled
-    rises as its default about its hinge (`levelled_foot_problems`)."""
+    rises as its default about its hinge (`levelled_foot_problems`). Both thighs' lines start at MyoFullBody's hip
+    (`HELD_HIPS`, `held_hip`): SOMA's hip 112.5 mm out from the hips' middle, MyoFullBody's 68, is moved 44.5 mm in
+    along the hips' line, nowhere else."""
     legs = [group for group in calibration.INSIDE_GROUPS
             if group.removeprefix("Left").removeprefix("Right") in ("Leg", "Shin", "Foot", "ToeBase")]
-    return [f"{group}: a leg group's row read in the skin" for group in legs] + levelled_foot_problems()
+    problems = [f"{group}: a leg group's row read in the skin" for group in legs] + levelled_foot_problems()
+    if set(calibration.HELD_HIPS) != {"LeftLeg", "RightLeg"}:
+        problems.append(f"the thighs read from MyoFullBody's hip are {calibration.HELD_HIPS}, not both")
+    held = calibration.held_hip([0.1125, 0.94, 0.01], [0.0, 0.94, 0.01], 0.068)
+    if not np.allclose(held, [0.068, 0.94, 0.01]):
+        problems.append(f"held_hip put the hip at {np.round(held, 4).tolist()}, not 68 mm out on the hips' line")
+    return problems
 
 
 def levelled_foot_problems():

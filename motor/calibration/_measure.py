@@ -59,6 +59,16 @@ def myo_reference(name, model, data):
     return myo_point(model, data, bone_point(end)) - myo_point(model, data, bone_point(start))
 
 
+def half_hips(model, data, rig):
+    """MyoFullBody's hip joints apart over two (m) at its pelvis' scale on `rig`: the pelvis sized as `sizing` sizes
+    it, by its stretch (the hips' middle to L5/S1) over SOMA's (the hips' middle to Spine1)."""
+    middle = myo_point(model, data, myo_parts("hipmid"))
+    scale = (np.linalg.norm(soma_point("Spine1", rig) - soma_point("hipmid", rig))
+             / np.linalg.norm(myo_point(model, data, myo_parts("L5_S1")) - middle))
+    hips = myo_point(model, data, myo_parts("hip_l")) - myo_point(model, data, myo_parts("hip_r"))
+    return scale * np.linalg.norm(hips) / 2
+
+
 def measured(folder, rig_path, body=RESEARCH):
     """{group: R_cal quaternion (x, y, z, w)} of `body` (`myo.BODIES`; its tables laid by the caller)."""
     model = _source_model(folder, body)
@@ -78,8 +88,11 @@ def measured(folder, rig_path, body=RESEARCH):
         segment_turn = rig["bind"][names.index(segment), :3, :3]
         body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, frame_body)
         body_turn = TO_OWN @ data.xmat[body].reshape(3, 3)
+        soma_start = soma_point(start, rig)
+        if segment in calibration.HELD_HIPS:
+            soma_start = calibration.held_hip(soma_start, soma_point("hipmid", rig), half_hips(model, data, rig))
         found[segment] = aligned(
-            (segment_turn, soma_point(end, rig) - soma_point(start, rig), soma_axis),
+            (segment_turn, soma_point(end, rig) - soma_start, soma_axis),
             (body_turn, myo_point(model, data, myo_parts(myo_end)) - myo_point(model, data, myo_parts(myo_start)), myo_axis),
             calibration.hinged if segment in hinge_groups else calibration.frame)
         if segment in levelled:

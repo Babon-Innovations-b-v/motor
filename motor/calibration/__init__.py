@@ -49,6 +49,14 @@ HINGED = ("{Side}Foot", "{Side}ToeBase")
 # levels by fixed shares (`LACKS`), so its rest curvature between the levels is not a turn any joint makes: each level
 # on its own line left Spine1 a fixed 15 degrees and Spine2 18 off SOMA's in flexion, every frame.
 LONG_LINES = {"Spine1": (("Spine1", "Chest"), ("L5_S1", "T12_L1")), "Spine2": (("Spine1", "Chest"), ("L5_S1", "T12_L1"))}
+# The thighs' SOMA line starts where MyoFullBody's hip stands, not at SOMA's hip joint (`held_hip`; 2026-12-04): since
+# 2026-11-10 (#98) the hip joints stand in the pelvis by its scale, as its muscles' attachments do, 136 mm apart on the
+# mean body against SOMA's 225, so a thigh laid parallel to SOMA's hung the whole leg about 45 mm inside SOMA's: on the
+# mean body's squat and walk the knees and ankles 38 to 40 mm off SOMA's, the shins 27 to 28 % and the feet 60 % outside
+# its skin (17 to 25 and 37 to 38 % before #98). Read from MyoFullBody's hip (32 mm in on the template) to SOMA's knee,
+# the knees and ankles stand 10 to 16 mm off, the shins 8 to 11 % and the feet 39 to 40 % outside, the turns within
+# 0.2 degree, the hips where #98 put them.
+HELD_HIPS = ("LeftLeg", "RightLeg")
 # The feet's rows turned about their hinge line (their reference, which the toes share, so the hinge stays exact) until
 # SOMA's bind foot, which stands flat on its floor, is MyoFullBody's calcaneus standing flat on its floor at its default
 # pose: the long axis rising as the default's does (`levelled`; #98, 2026-11-06: "a foot the floor carries lies flat").
@@ -63,7 +71,7 @@ LEVELLED = ("{Side}Foot",)
 # 2026-11-01 (`_measure.table_rows`): Head 6.6 degrees off its line, Shins 5.5 (on their line since 2026-11-06), ForeArms 0.1, Hips 0.2. The lumbar
 # pair, feet and toes printed again on 2026-11-04 (`HINGED`, `LONG_LINES`, the MT heads line): Spine1 13.5 and Spine2
 # 8.3 degrees off their rows before, the toes 13.5, the feet 2.2. The feet levelled on 2026-11-06 (`LEVELLED`): 3.0
-# degrees about their hinge.
+# degrees about their hinge. The thighs read again on 2026-12-04 from MyoFullBody's hip (`HELD_HIPS`): 4.24 degrees out.
 RESEARCH_TABLE = {
     "Hips": (0.664729, 0.747084, 0.000268241, -0.000291347),
     "Spine1": (0.675027, 0.737792, 0.00121172, 0.000810537),
@@ -80,8 +88,8 @@ RESEARCH_TABLE = {
     "RightForeArm": (-0.0555178, 0.0686927, 0.728193, -0.679658),
     "LeftHand": (-0.0829827, -0.0998119, 0.680886, 0.720795),
     "RightHand": (-0.0999123, 0.0829961, 0.720768, -0.680899),
-    "LeftLeg": (-0.70709, 0.707102, 0.00266821, 0.00488039),
-    "RightLeg": (0.707102, 0.70709, 0.00483335, -0.00262117),
+    "LeftLeg": (-0.706273, 0.706871, -0.0237645, 0.0307712),
+    "RightLeg": (0.706873, 0.706271, 0.0307239, 0.0238117),
     "LeftShin": (-0.698192, 0.715865, -0.005736, -0.005594),
     "RightShin": (0.715866, 0.698193, -0.005569, 0.00571),
     "LeftFoot": (0.98282, -0.182204, -0.00590453, -0.0288245),
@@ -276,6 +284,13 @@ def frame(long, reference):
     across = np.asarray(reference, dtype=float) - (np.asarray(reference, dtype=float) @ along) * along
     across = across / np.linalg.norm(across)
     return np.column_stack([along, np.cross(across, along), across])
+
+
+def held_hip(hip, middle, half_width):
+    """Where MyoFullBody's hip stands on SOMA (`HELD_HIPS`): SOMA's hip joint `hip` moved along the hips' line to
+    `half_width` (m: MyoFullBody's hips apart over two, at its pelvis' scale) from their middle `middle`."""
+    outward = np.asarray(hip, dtype=float) - np.asarray(middle, dtype=float)
+    return np.asarray(middle, dtype=float) + outward / np.linalg.norm(outward) * half_width
 
 
 def hinged(long, reference):
