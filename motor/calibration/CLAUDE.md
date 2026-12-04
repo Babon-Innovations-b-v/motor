@@ -29,6 +29,12 @@ each group's anatomical axes (`aligned`, `frame`, `REFERENCES`); `turn(group)` g
   table, the head's 0.9), so the commercial table keeps the research body's tuned rows there; its shoulders 28.9
   degrees off MoBL's, its fingers (Lee's) up to 0.49 rad. The test checks each body's table and fingers.
 - A right group's turn is its left one's times diag(-1, -1, 1); a middle group turns no body sideways (the test).
+- **The thighs are read from MyoFullBody's hip** (`HELD_HIPS`, `held_hip`, `_measure.half_hips`; 2026-12-04, #16):
+  the hips stand in the pelvis by its scale since #98 (the muscles' arms), 136 mm apart on the mean body against
+  SOMA's 225, so a thigh row read from SOMA's hip joint hung every leg about 45 mm inside SOMA's (level 1's whole
+  case set: shins 23 to 35 %, feet 30 to 64 % outside). SOMA's thigh line now starts at MyoFullBody's hip on it (its
+  half-width at the pelvis' stretch scale, along the hips' line): the rows 4.24 degrees out, the mean body's 15 clips
+  11.15 -> 7.69 % outside. A change to the pelvis or its hips needs the legs' rows read again.
 - **The toes' hinge's two groups share its line, the lumbar pair the whole lumbar's** (2026-11-04, #70): `HINGED`
   (foot and toes about the MT1 to MT5 heads, the same landmarks on both models) keep that reference exact and square
   the long axis to it (`hinged`); `LONG_LINES` gives Spine1 and Spine2 the line from L5/S1 to T12/L1 (SOMA's Spine1
