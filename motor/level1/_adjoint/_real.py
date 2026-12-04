@@ -14,6 +14,10 @@ from motor.level1._adjoint._bodies import copied_couplings, pose_of
 from motor.fit._card._sets import Sets
 from motor.fit._skin import PosedSkins
 
+# m: `per_frame_model`'s check that its file is the fitting's. Newton's float32 bodies at rest reach 0.0101 mm off
+# MuJoCo's (tall_heavy's second exact step, cluster run of 2026-12-04; `_clip.MAPPED`, 0.01 mm, refused it); the lost
+# write it guards moved bodies 8.7 to 31 mm (#78)
+SAME_FILE = 1e-4
 
 def set_up(table, weights, root, cases, saved, found=None):
     """One body's `Clip`, its `Fitting`, its clips' targets ({case: (turns, points)}) and the person's file for the set whose table.json,
@@ -126,7 +130,7 @@ def per_frame_model(fitting, path, frames):
         copied.add_world(one)
     model = copied.finalize(device=_clip.DEVICE, requires_grad=True)
     miss = body_miss(model, fitting, frames)
-    if miss > _clip.MAPPED:
+    if miss > SAME_FILE:
         raise ValueError(f"{path}: the per-frame model's bodies {miss * 1000:.4f} mm off the fitting's at rest "
                          "(the file is not the one the fitting was compiled from)")
     return model

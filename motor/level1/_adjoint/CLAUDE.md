@@ -248,7 +248,8 @@ the inner gradient g(z, theta) over z = (every frame's pose, then the body's con
   kept_skins check, 8c3884d5): the per-frame Newton model lost level 2's inside moves (sacrum 8.7, lumbar2 31, calcn
   22 mm), so every skin row but shin, thigh and pelvis was off at the base and level 3 was off its optimum (gradient
   7.8e-3). `soma_of` now reads `_card_batch.sized` (no write); `per_frame_model` refuses a model whose first copy's
-  bodies at qpos0 miss the fitting's MuJoCo bodies by over MAPPED (`body_miss`); `_check_columns` raises `Unconverged`
+  bodies at qpos0 miss the fitting's MuJoCo bodies by over `SAME_FILE` (`body_miss`; 0.1 mm since 2026-12-04, when
+  float32 put tall_heavy's bodies 0.0101 mm off and MAPPED's 0.01 mm failed a cluster run); `_check_columns` raises `Unconverged`
   on level 3's gradient over TOLERANCE before it factors. (2) The evaluation's level 3 lays its group ends again on the
   bodies level 2 moved (`fit.ends_relaid`: `end_site` reads the rest places), so its end sites move with the inside
   joints; level 3's g_q,c lacked that (`_real.end_moves`, `level3_body(moved=)`, `_check_columns.relaid_ends`). Level
