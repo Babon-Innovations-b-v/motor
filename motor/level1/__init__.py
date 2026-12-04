@@ -58,6 +58,17 @@ def resumed(path, size):
     return np.asarray(min(lines, key=lambda line: line["cost"])["unknowns"]) if lines else np.zeros(size)
 
 
+def iteration_costs(path):
+    """The costs of the checkpoint's iterations so far, in order (none when there is no checkpoint): a resumed solve
+    judges `settled` over them as well as its own (2026-12-04: a 4-hour cluster batch held about two iterations
+    after its resume, so a run that counted only its own never settled)."""
+    try:
+        lines = [json.loads(line) for line in open(path) if line.strip()]
+    except FileNotFoundError:
+        return []
+    return [float(line["cost"]) for line in lines if line["note"].startswith("iteration")]
+
+
 def solved(residuals, entries, pattern, checkpoint, limit_seconds, every=None, start=None, many=None, exact=None,
            by_differences=(), paused=lambda: 0.0):
     """The one optimisation: least_squares over `residuals(unknowns)` (the cases' residuals then the prior's) from
@@ -70,7 +81,7 @@ def solved(residuals, entries, pattern, checkpoint, limit_seconds, every=None, s
     solved at `unknowns`); the differences stay the default and its check. With `exact`, the `by_differences`
     columns (level 1's centres, decided 2026-10-30) are differenced and the rest exact (`hybrid`). Returns scipy's
     result."""
-    began, costs, last = time.time(), [], {}
+    began, costs, last = time.time(), iteration_costs(checkpoint), {}
     start = resumed(checkpoint, len(entries)) if start is None else start
     lower, upper = bounds(entries)
     chosen = list(by_differences) if exact else list(range(pattern.shape[1]))

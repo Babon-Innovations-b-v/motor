@@ -32,6 +32,8 @@ Breaks (each applied once, seen red, reverted), in SCORE's `tuning` before the m
 Breaks (each applied once, seen red, reverted), in MOTOR, 2026-12-03:
 - resumed's `min(lines, ...)` made `lines[0]`: the_unknowns_are_solved_together_and_resumed_from_the_best red.
 - the command's (`__main__.py`) exact_stacked over `blocks` unsorted: the_exact_jacobian_stacks red.
+- (2026-12-04) solved's `iteration_costs(checkpoint)` made `[]`: a resumed solve counts only its own iterations and a
+  run cut into 4-hour cluster batches never settles; the_run_settles red.
 """
 import importlib
 import json
@@ -194,6 +196,19 @@ def a_start_at_zero_moves_although_the_measures_are_rounded():
 def the_run_settles_when_the_objective_stops_moving():
     assert level1.settled([10.0, 5.0, 4.99, 4.985, 4.98])
     assert not level1.settled([10.0, 5.0, 4.0, 3.0])
+    with tempfile.TemporaryDirectory() as folder:  # a resumed solve counts the iterations its checkpoint holds
+        def iterations(checkpoint):
+            level1.solved(lambda unknowns: COUPLING @ (unknowns - TARGET), ENTRIES, FULL, checkpoint, 60,
+                          start=0.5 * TARGET)
+            return [json.loads(line) for line in checkpoint.read_text().splitlines()
+                    if json.loads(line)["note"].startswith("iteration")]
+        alone = iterations(pathlib.Path(folder) / "alone.jsonl")
+        assert len(alone) > 1  # on its own the toy takes several iterations
+        resumed = pathlib.Path(folder) / "resumed.jsonl"
+        for number in (1, 2, 3):  # three earlier iterations at the cost its first will reach: settled after it
+            level1.checkpointed(resumed, np.zeros(len(ENTRIES)), alone[0]["cost"], f"iteration {number}")
+        assert [line["note"] for line in iterations(resumed)] == ["iteration 1", "iteration 2", "iteration 3",
+                                                                  "iteration 4"]
 
 
 def the_check_is_scored_every_few_iterations_and_at_the_end_and_never_evaluated():
