@@ -271,9 +271,10 @@ def _fitted_in_skin(mesh, unit, laid):
 
 def _hand(model, rig, side):
     """One hand's finger bodies (the Hand group's bodies but its frame body and the carpals), its palm's (the rest),
-    their hinges by stem (address, range), its frame body and its lay on SOMA's bind (turn, SOMA's Hand joint)."""
+    their hinges by stem (address, range), its frame body, its start centre's parts (`myo_parts`, by body id) and its
+    lay on SOMA's bind (turn, SOMA's Hand joint)."""
     segment = f"{side}Hand"
-    (start, _), _, frame_body, bodies = groups()[segment]
+    (start, _), (myo_start, _), frame_body, bodies = groups()[segment]
     fingers = [body for body in bodies if "ph" in body or "thumb" in body or body.startswith("firstmc")]
     palm = [body for body in bodies if body not in fingers]
     stems, address, ranges = [], {}, {}
@@ -287,15 +288,20 @@ def _hand(model, rig, side):
     names = [str(joint) for joint in rig["names"]]
     return {"stems": stems, "address": address, "range": ranges, "fingers": fingers, "palm": palm,
             "frame": mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, frame_body),
+            "centre": [(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, body), np.asarray(local), weight)
+                       for body, local, weight in myo_parts(myo_start)],
             "turn": rig["bind"][names.index(segment), :3, :3] @ calibration.turn(segment),
             "start": soma_point(start, rig)}
 
 
 def _laid(points, data, hand):
-    """Bone points (the person's frame) laid on SOMA's bind: the hand's frame body at SOMA's Hand joint, turned by the
-    table."""
+    """Bone points (the person's frame) laid on SOMA's bind: the hand's start centre (the wrist's) at SOMA's Hand joint,
+    its frame body turned by the table (the commercial hand's frame, its third metacarpal, stands 4 cm past the wrist:
+    2026-12-05, #16)."""
     body_turn = TO_OWN @ data.xmat[hand["frame"]].reshape(3, 3)
-    return hand["start"] + (points - TO_OWN @ data.xpos[hand["frame"]]) @ body_turn @ hand["turn"].T
+    centre = sum(weight * (data.xpos[body] + data.xmat[body].reshape(3, 3) @ local)
+                 for body, local, weight in hand["centre"])
+    return hand["start"] + (points - TO_OWN @ centre) @ body_turn @ hand["turn"].T
 
 
 @warp.kernel

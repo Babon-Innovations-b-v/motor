@@ -9,7 +9,7 @@ girdle's coupling to the arm's elevation is gone, its joint on its own range, an
 turns and reaches every pose as before, its ranges moved by them; each foot turns on its shin about the shin's long
 axis at the ankle, before the ankle's flexion, toes in for a positive turn on both sides, on `FEET`' ranges, and at
 no twist stands as it did; each finger's MCP flexion bends back to `KNUCKLES`' extension, its flexion and every other
-joint's range kept; each knee's shin turn (knee_angle_rotation3) leads on its published range, no longer set by the
+joint's range kept, the commercial body's (Lee's) too; each knee's shin turn (knee_angle_rotation3) leads on its published range, no longer set by the
 flexion, the knee's other couplings kept (`KNEE`); the neck bends and flexes at its turn's place (`CERVICAL`); each
 axis' L3/L4 joint leads, the levels above it tied to it in the model's ratios, so every pose of the old ties is
 reached as before, L4/L5 still tied to lumbar5 (`LUMBAR`); the torso's lumbar wrap and its side site stand on
@@ -52,9 +52,12 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-12-03) myo.TABLES without bone_groups' entry, or COMMERCIAL_GROUPS' Hand without Lee's phalanges: the groups check red.
 - (2026-12-03) myo.TABLES without the landmark set's entry, or without the measure's centres': the tables check red.
 - (2026-12-03) written's record without `"body"`, or _known's refusal dropped: the written file check red.
+- (2026-12-05) _fresh's `_knuckles(commercial(spec))` made `commercial(spec)`: Lee's knuckles span 1.5708 rad, no
+  extension (the commercial knuckles check red).
 
 Run: .venv/bin/python -m pytest motor/myo/test_the_persons_file_builds_in_newton_as_mujoco_compiles_it.py
 """
+import functools
 import pathlib
 import re
 import tempfile
@@ -571,9 +574,9 @@ def each_bodys_tables_name_its_own_bodies():
     set's and the measure's) name is a body of its compile and every arm and hand body of over 1 g is in a group (the
     massless ones take their parent's scale); the research body laid again gives back its own tables (#16)."""
     import mujoco
-    from motor import bone_groups, following, myo, run
+    from motor import bone_groups, following, myo
     from motor.landmarks import _table
-    model = myo._fresh(f"{run.VENDORED}/{myo.SOURCE}", myo.COMMERCIAL).compile()
+    model = _commercial_model()
     bodies = {mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, index): index for index in range(model.nbody)}
     try:
         myo.laid(myo.COMMERCIAL)
@@ -594,6 +597,25 @@ def each_bodys_tables_name_its_own_bodies():
     return problems + ([] if laid_back else ["the research tables not laid back"])
 
 
+@functools.cache
+def _commercial_model():
+    """The commercial body's spec compiled (`myo._fresh`), once for the checks that read it."""
+    from motor import myo, run
+    return myo._fresh(f"{run.VENDORED}/{myo.SOURCE}", myo.COMMERCIAL).compile()
+
+
+def the_commercial_knuckles_bend_back():
+    """The commercial body's finger MCP flexions (Lee's, published 0 to 90 degrees) span KNUCKLES' extension past 0
+    to the published 90 degrees, as MyoFullBody's do (#16, 2026-12-05; `rested` moves the span by the rest turn)."""
+    import numpy as np
+    from motor.myo._movable import KNUCKLES
+    model, whole = _commercial_model(), 1.5708 + KNUCKLES["extension"]
+    spans = {f"{stem}_{side}": np.ptp(model.joint(f"{stem}_{side}").range)
+             for stem in KNUCKLES["stems"] for side in "lr"}
+    return [f"{name}: spans {span:.4f} rad, not {whole:.4f}" for name, span in spans.items()
+            if not np.isclose(span, whole, atol=1e-4)]
+
+
 def _below(model, index, roots):
     """Whether body `index` is one of `roots` or below one."""
     while index:
@@ -609,7 +631,7 @@ CASES = (the_upper_lumbar_leads_and_ranges_are_human,
          a_rested_finger_reaches_every_pose_as_before,
          the_neck_thorax_and_girdle_move, the_constants_move_the_file, the_written_file_builds_as_it_compiles,
          every_muscle_keeps_its_published_parameters_in_newton, one_sizing_writes_each_file_as_its_own_would,
-         each_bodys_tables_name_its_own_bodies)
+         each_bodys_tables_name_its_own_bodies, the_commercial_knuckles_bend_back)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)

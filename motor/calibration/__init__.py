@@ -221,30 +221,32 @@ RESEARCH_END_READS = {"L5_S1": (0.0, 0.0, 0.0), "L3_L4": (0.0, 0.0, 0.0), "T12_L
 # The commercial body's (#16, 2026-12-03): the rest alignment read again on it (`_measure.py <folder> <rig>
 # commercial`, SOMA's template rig). Off the shoulders its rows read as the research body's own read does, within 0.17
 # degrees of the research body's tuned rows, so it keeps those; its shoulders (Seth's clavicle and scapula) read 28.9
-# degrees from MoBL's, its fingers (Lee's) up to 0.49 rad from MoBL's. Its END_SHIFTS start at its END_READS for the
-# arm's ends (level 1's to tune), the research body's elsewhere.
+# degrees from MoBL's, its fingers (Lee's) up to 0.49 rad from MoBL's. The fingers read again on 2026-12-05 with
+# Lee's knuckles bending back as MyoFullBody's do (`myo._fresh`): before, each knuckle stood at its published 0 and
+# the index stood wholly outside SOMA's template hand at rest. Its END_SHIFTS start at its END_READS for the arm's
+# ends (level 1's to tune), the research body's elsewhere.
 COMMERCIAL_TABLE = dict(RESEARCH_TABLE, **{"LeftShoulder": (-0.338096, -0.569964, 0.692155, 0.285927), "RightShoulder": (0.570161, -0.338015, -0.286023, 0.691992)})
 COMMERCIAL_FINGERS = {
-    "cmc_abduction": -0.3745,
-    "cmc_flexion": 0.3089,
-    "ip_flexion": -0.2147,
-    "mcp2_abduction": 0.0087,
-    "mcp2_flexion": 0.0,
-    "mcp3_abduction": -0.0775,
-    "mcp3_flexion": 0.0,
-    "mcp4_abduction": -0.002,
-    "mcp4_flexion": 0.0,
-    "mcp5_abduction": -0.1399,
-    "mcp5_flexion": 0.0,
-    "md2_flexion": 0.0,
-    "md3_flexion": 0.0729,
-    "md4_flexion": 0.3919,
-    "md5_flexion": 0.1514,
-    "mp_flexion": -0.02,
-    "pm2_flexion": 0.0,
-    "pm3_flexion": 0.0,
-    "pm4_flexion": 0.0016,
-    "pm5_flexion": 0.0445,
+    "cmc_abduction": -0.3737,
+    "cmc_flexion": 0.3019,
+    "ip_flexion": -0.2381,
+    "mcp2_abduction": 0.0788,
+    "mcp2_flexion": -0.4243,
+    "mcp3_abduction": -0.0479,
+    "mcp3_flexion": -0.2142,
+    "mcp4_abduction": -0.0138,
+    "mcp4_flexion": -0.1596,
+    "mcp5_abduction": -0.1603,
+    "mcp5_flexion": -0.083,
+    "md2_flexion": 0.2042,
+    "md3_flexion": 0.1964,
+    "md4_flexion": 0.396,
+    "md5_flexion": 0.1607,
+    "mp_flexion": -0.0012,
+    "pm2_flexion": 0.4532,
+    "pm3_flexion": 0.4044,
+    "pm4_flexion": 0.3279,
+    "pm5_flexion": 0.2548,
 }
 # Its arm's ends read on it (`_measure.end_shift_measured`, both sides alike; the research body's read again the same
 # way: its sternoclavicular, shoulder and elbow ends as its END_READS, its wrists 4 mm where they read 6.6): the wrist

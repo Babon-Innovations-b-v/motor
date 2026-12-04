@@ -23,7 +23,7 @@ from motor.commercial import commercial
 from motor.fit import _frozen
 from motor.landmarks import _table
 from motor.myo._fixes import full_muscles, multi_joint_bodies, renamed, split
-from motor.myo._movable import movable
+from motor.myo._movable import _knuckles, movable
 from motor.myo._rested import rested
 from motor.sizing import WRAPPER_KG, assumed, balanced, kept_bodies, path_lengths, sized, ungrouped_kg
 
@@ -70,16 +70,16 @@ def _source_model(folder, body=RESEARCH):
 
 def _fresh(source, body=RESEARCH):
     """A new spec of the published model, its floor gone, movable above the lower back (`movable`), made the
-    commercial body when `body` is (its arms replaced after `movable`: the girdle, knuckle, finger and wrist changes
-    are MyoFullBody's arms'), then its held fingers at SOMA's hand's rest (`rested`, the laid `calibration.FINGERS`:
-    Lee's fingers' joints have MyoFullBody's names)."""
+    commercial body when `body` is (its arms replaced after `movable`: the girdle, finger and wrist changes are
+    MyoFullBody's arms'; Lee's knuckles bend back as MyoFullBody's do, `_movable.KNUCKLES`), then its held fingers at
+    SOMA's hand's rest (`rested`, the laid `calibration.FINGERS`: Lee's fingers' joints have MyoFullBody's names)."""
     spec = mujoco.MjSpec.from_file(source)
     spec.meshdir = spec.texturedir = str(pathlib.Path(source).parents[1])
     for geom in list(spec.worldbody.geoms):
         spec.delete(geom)
     movable(spec)
     if _known(body) == COMMERCIAL:
-        commercial(spec)
+        _knuckles(commercial(spec))
     rested(spec, fingers())
     return spec
 

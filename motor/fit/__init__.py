@@ -27,7 +27,7 @@ from motor.fit import _frames
 from motor.fit._constants import Problem, staged
 from motor.fit._follow import following, riding
 from motor.fit._frames import LM_DAMPING, Frames, NotConverged, solved
-from motor.fit._model import Fitting, end_site, filed, followers_free, shifted_end
+from motor.fit._model import Fitting, _above, end_site, filed, followers_free, own_name, shifted_end
 from motor.fit._skin import FrameSkins, card_device, posed_skins
 from motor.landmarks import HELD, LANDMARKS, MIDDLE_CENTRES, marker, myo_parts, posed, soma_joints, solver_marks, trust
 from motor.landmarks._table import CENTRES
@@ -35,7 +35,7 @@ from motor.model import TO_OWN
 
 SAMPLE = 30  # frames the constants are fitted on, spread over the clip (recipe 2026-10-28: the sparse problem did not
 # finish in 3 minutes at 150 frames; 30 frames hold the clip's range)
-HAND_TOP = "lunate"  # the hand group's frame body: the finger bones under it have no target and are held
+HAND = "Hand"  # the hand groups (`{Side}Hand`): their bones off the frame body's way have no target and are held
 
 END = "end:"  # a group end's marker's name prefix: MyoFullBody's joint centre there, SOMA's rig joint its target
 # A group end's weight among the markers (#70, 2026-10-29: SOMA's rig joints mark where each bone group starts and
@@ -110,11 +110,23 @@ def fitting(path, scales, held, segments, moves=None):
     model = mujoco.MjModel.from_xml_path(str(path))
     ends = [(f"{END}{centre}", *end_marker(model, centre, scales)) for _, centre in group_ends(segments)]
     trusts = [trust(name) for name in names]
-    fingers = {body for _, _, frame, bodies in table.values() if frame.startswith(HAND_TOP)
-               for body in bodies if body != frame}
+    fingers = held_fingers(model, table)
     inside = [{filed(body) for body in bodies} for _, _, _, bodies in table.values()]
     return Fitting(path, frames, marks + ends, fingers, trusts + [END_WEIGHT * float(np.mean(trusts))] * len(ends),
                    inside, _frames.MARKER_GOAL)
+
+
+def held_fingers(model, table):
+    """The hand groups' bodies (`HAND`) held by the fit: all but the frame body and the bodies on its way up (the wrist
+    and the carpals carrying it, which lead or follow it). The commercial hand's frame is its third metacarpal (#16,
+    2026-12-05): Lee's capitate turns by the wrist's flexion again, so a frame on the lunate left the palm turned
+    twice the wrist's flexion."""
+    held = set()
+    for group, (_, _, frame, bodies) in table.items():
+        if group.endswith(HAND):
+            way = {own_name(model.body(int(body)).name) for body in _above(model, model.body(filed(frame)).id)}
+            held |= {body for body in bodies if filed(body) not in way}
+    return held
 
 
 def end_parts(centre, scales):

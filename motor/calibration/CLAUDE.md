@@ -27,7 +27,11 @@ each group's anatomical axes (`aligned`, `frame`, `REFERENCES`); `turn(group)` g
   commercial` (SOMA's template rig, both paths absolute); level 1 tunes them as it tunes the research body's. Read
   2026-12-03: off the shoulders every row the research body's own read (itself within 0.17 degrees of its tuned
   table, the head's 0.9), so the commercial table keeps the research body's tuned rows there; its shoulders 28.9
-  degrees off MoBL's, its fingers (Lee's) up to 0.49 rad. The test checks each body's table and fingers.
+  degrees off MoBL's, its fingers (Lee's) up to 0.49 rad. The test checks each body's table and fingers. The
+  commercial fingers read again 2026-12-05 with Lee's knuckles bending back (`myo._fresh`): read at Lee's published 0,
+  every knuckle stood at its range's end and the index stood wholly outside the template's hand at rest (middle
+  finger 35 %); now every finger bone inside but the little fingertip's 24 % (the research body's 45 %). The hand is
+  laid by its wrist centre (`_measure._laid`), not its frame body: the commercial frame is the third metacarpal.
 - A right group's turn is its left one's times diag(-1, -1, 1); a middle group turns no body sideways (the test).
 - **The thighs are read from MyoFullBody's hip** (`HELD_HIPS`, `held_hip`, `_measure.half_hips`; 2026-12-04, #16):
   the hips stand in the pelvis by its scale since #98 (the muscles' arms), 136 mm apart on the mean body against

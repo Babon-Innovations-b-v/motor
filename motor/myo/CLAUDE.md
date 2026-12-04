@@ -49,7 +49,7 @@ several joints split into 1 g wrappers, Euler written out, the floor gone).
   the same rested source (`_fresh(source).compile()`), so a finger muscle's range does not scale by its rest turn.
 - **Two bodies** (#16, 2026-12-03): `body` (`BODIES`) picks MyoFullBody as published (`RESEARCH`, the default: its
   MoBL-ARMS arms are licensed for non-commercial use only) or the commercial body (`COMMERCIAL`: `motor.commercial`
-  on the same spec after `movable` (whose girdle, knuckle and wrist changes are MyoFullBody's arms'), before `rested`); the
+  on the same spec after `movable` (whose girdle and wrist changes are MyoFullBody's arms'; Lee's knuckles then bend back as MyoFullBody's do, 2026-12-05), before `rested`); the
   sizing's lengthranges are read from the same body's compile (`_source_model`), and the record names the body
   (out.json's person "model"). The tables that name MyoFullBody's arm and hand bones (bone groups, landmarks,
   calibration) are each body's own: `TABLES` holds each live table with its table per body, `laid(body)` lays one

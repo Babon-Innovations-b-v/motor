@@ -67,7 +67,7 @@ COMMERCIAL_GROUPS = {
                        "scapula_{side}", ("clavicle_{side}", "scapula_{side}")),
     "{Side}Arm": (("{Side}Arm", "{Side}ForeArm"), ("glenohumeral_{side}", "elbow_{side}"), "humerus_{side}",
                   ("humerus_{side}",)),
-    "{Side}Hand": (("{Side}Hand", "{Side}Hand tip"), ("wrist_{side}", "finger_tip_{side}"), "lunate_{side}",
+    "{Side}Hand": (("{Side}Hand", "{Side}Hand tip"), ("wrist_{side}", "finger_tip_{side}"), "thirdmc_{side}",
                    tuple(f"{bone}_{{side}}" for bone in _LEE_HAND)),
 }
 GROUPS = dict(RESEARCH_GROUPS)  # the body a run laid (`myo.laid`): the research body's unless it laid another

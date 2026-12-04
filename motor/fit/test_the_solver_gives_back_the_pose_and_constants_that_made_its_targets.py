@@ -138,6 +138,9 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-12-03) Fitting's frozen without `and model.dof_jntid[dof] not in self.followers`: a coupled follower under a
   held body held at its seed while its leader moves (the commercial body's wrist rows; level 3 then stops off its
   own optimum, the exact step's gradient 5e-4; a_hip_past_its_range_stops_at_its_end_and_its_follower_follows red).
+- (2026-12-05) held_fingers' `filed(body) not in way` made `body != frame` (the frame body alone moves): framed on
+  the third metacarpal, the lunate and capitate are held, the wrist frozen
+  (a_hip_past_its_range_stops_at_its_end_and_its_follower_follows red).
 
 Run: .venv/bin/python motor/fit/test_the_solver_gives_back_the_pose_and_constants_that_made_its_targets.py
 """
@@ -455,7 +458,8 @@ def a_hip_past_its_range_stops_at_its_end_and_its_follower_follows():
     """The last frame's left hip at its range's end (1 rad) within MOST_RADIANS; on every frame the right ankle 0.5
     times the right hip within MOST_RADIANS (its own range, 0.4, narrower than 0.5 times the hip's 0.9). With the
     right foot and the left shin held (`Fitting`'s frozen bodies) the knee is held but not the ankle, which its
-    leader sets (the commercial body's wrist rows under the held capitate, #16)."""
+    leader sets (the commercial body's wrist rows under the held capitate, #16); a hand's held bodies are
+    `hand_held`'s."""
     from motor import fit
     import numpy as np
     with tempfile.TemporaryDirectory() as folder:
@@ -474,6 +478,7 @@ def a_hip_past_its_range_stops_at_its_end_and_its_follower_follows():
         held_fitting = fit.Fitting(path, [], [], {"foot_r", "shin_l"})
     held = {held_fitting.model.joint(held_fitting.model.dof_jntid[dof]).name for dof in held_fitting.frozen}
     problems += [] if held == {"knee_l"} else [f"held: {sorted(held)}, not the knee alone"]
+    problems += hand_held()
     return problems + ([] if reached < MOST_RADIANS else [f"the right hip stopped {reached:.4f} rad short of 0.9"])
 
 
@@ -522,6 +527,34 @@ def a_middle_end_sits_on_the_common_holder():
     wanted = [("pelvis", (0.0, 0.0, -0.1)), ("shin_l", (0.0, 0.01, 0.0)), ("leg_l", (0.0, 0.0, -0.2))]
     return [f"{name} at {np.round(local, 4)}, not {body} {place}" for (name, local), (body, place) in zip(found, wanted)
             if name != body or not np.allclose(local, place, atol=1e-9)]
+
+
+WRIST = """<mujoco><worldbody><body name="radius_r"><geom type="sphere" size="0.01" mass="1"/>
+  <body name="lunate_r"><joint name="flexion_r" type="hinge" axis="0 0 1"/><geom type="sphere" size="0.01" mass="1"/>
+  <body name="capitate_r"><joint name="midcarpal_r" type="hinge" axis="0 0 1"/>
+  <geom type="sphere" size="0.01" mass="1"/>
+  <body name="thirdmc_r" pos="0 -0.04 0"><geom type="sphere" size="0.01" mass="1"/>
+  <body name="proxph3_r" pos="0 -0.06 0"><joint name="mcp3_flexion_r" type="hinge" axis="0 0 1"/>
+  <geom type="sphere" size="0.01" mass="1"/></body></body>
+  <body name="secondmc_r" pos="0.02 -0.04 0"><geom type="sphere" size="0.01" mass="1"/></body></body></body>
+  <body name="scaphoid_r"><geom type="sphere" size="0.01" mass="1"/></body></body></worldbody></mujoco>"""
+
+
+def hand_held():
+    """A hand group's held bodies (`held_fingers`) are all but its frame body and the bodies on its way up: framed on
+    the third metacarpal, the lunate and capitate (the wrist's) move; framed on the lunate, as the research body's,
+    every body past it is held; another group's bodies are never held."""
+    import mujoco
+    from motor.fit import held_fingers
+    model = mujoco.MjModel.from_xml_string(WRIST)
+    hand = ("lunate_r", "capitate_r", "thirdmc_r", "proxph3_r", "secondmc_r", "scaphoid_r")
+    found = [held_fingers(model, {"RightHand": (None, None, frame, hand), "RightForeArm": (None, None, "radius_r",
+                                                                                             ("radius_r",))})
+             for frame in ("thirdmc_r", "lunate_r")]
+    wanted = [{"proxph3_r", "secondmc_r", "scaphoid_r"}, {"capitate_r", "thirdmc_r", "proxph3_r", "secondmc_r",
+                                                          "scaphoid_r"}]
+    return [f"framed on {frame}: held {sorted(held)}, not {sorted(want)}"
+            for frame, held, want in zip(("thirdmc_r", "lunate_r"), found, wanted) if held != want]
 
 
 def an_end_read_in_the_skin_holds_its_bones_off_somas_joint():
