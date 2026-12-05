@@ -20,7 +20,8 @@ RRA moves (`TRUNK`) and what MyoFullBody lacks (`LACKS`, recorded with each body
   81 mm off SOMA's). On the metacarpal, with Lee's knuckles bending back (`myo`) and the fingers read again
   (`calibration`): 3.5, 10.1, 22.4 % (the research body's 3.5, 9.0, 12.9), fingertips 14 to 27 mm. The metacarpal's
   rest turn equals the lunate's, so the table's row stands. The fit holds the hand's bodies off the frame's way
-  (`fit.held_fingers`).
+  (`fit.held_fingers`). The turn measure's bodies (`following.FRAME_BODY`) are each body's groups' frame bodies,
+  built from these tables: written out by hand, they still judged the commercial hand on the lunate.
 - **Tied groups** (`TIED`, per body, #16, 2026-12-03): a group sized by another's scale, its stretch not solved. The
   commercial shoulder takes the chest's: Seth's shoulder is a closed chain (the scapula on the chest's ellipsoid, his
   AC joint to the clavicle), so its sternoclavicular to shoulder stretch is the girdle's pose. Sized by it with the AC

@@ -54,6 +54,8 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-12-03) written's record without `"body"`, or _known's refusal dropped: the written file check red.
 - (2026-12-05) _fresh's `_knuckles(commercial(spec))` made `commercial(spec)`: Lee's knuckles span 1.5708 rad, no
   extension (the commercial knuckles check red).
+- (2026-12-05) myo.TABLES without the measure's frame bodies' entry: "LeftHand judged on lunate_l, its group's frame
+  body thirdmc_l" (the tables check red).
 
 Run: .venv/bin/python -m pytest motor/myo/test_the_persons_file_builds_in_newton_as_mujoco_compiles_it.py
 """
@@ -572,7 +574,8 @@ def lumbar_wrap_problems():
 def each_bodys_tables_name_its_own_bodies():
     """With the commercial body laid (`myo.laid`), every body its bone groups, landmarks and centres (the landmark
     set's and the measure's) name is a body of its compile and every arm and hand body of over 1 g is in a group (the
-    massless ones take their parent's scale); the research body laid again gives back its own tables (#16)."""
+    massless ones take their parent's scale), each group judged on its own frame body (`following.FRAME_BODY`); the
+    research body laid again gives back its own tables (#16)."""
     import mujoco
     from motor import bone_groups, following, myo
     from motor.landmarks import _table
@@ -583,9 +586,12 @@ def each_bodys_tables_name_its_own_bodies():
         grouped = {body for _, _, _, members in bone_groups.groups().values() for body in members}
         named = ({row[3] for row in _table.LANDMARKS.values()}
                  | {body for table in (_table.CENTRES, following.CENTRES) for body, _ in table.values()})
+        judged = [f"{segment} judged on {following.FRAME_BODY.get(segment)}, its group's frame body {frame}"
+                  for segment, (_, _, frame, _) in bone_groups.groups().items()
+                  if following.FRAME_BODY.get(segment) != frame]
     finally:
         myo.laid(myo.RESEARCH)
-    problems = [f"grouped, not a body: {body}" for body in sorted(grouped - set(bodies))]
+    problems = judged + [f"grouped, not a body: {body}" for body in sorted(grouped - set(bodies))]
     problems += [f"a landmark or centre on no body: {body}" for body in sorted(named - set(bodies))]
     thorax = bodies["thorax"]
     arms = {name for name, index in bodies.items() if index and model.body_parentid[index] == thorax

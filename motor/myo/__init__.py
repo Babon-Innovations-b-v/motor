@@ -46,6 +46,8 @@ TABLES = ((bone_groups.GROUPS, {RESEARCH: bone_groups.RESEARCH_GROUPS, COMMERCIA
           (_table.LANDMARKS, {RESEARCH: _table.RESEARCH_LANDMARKS, COMMERCIAL: _table.COMMERCIAL_LANDMARKS}),
           (_table.CENTRES, {RESEARCH: _table.RESEARCH_CENTRES, COMMERCIAL: _table.COMMERCIAL_CENTRES}),
           (following.CENTRES, {RESEARCH: following.RESEARCH_CENTRES, COMMERCIAL: following.COMMERCIAL_CENTRES}),
+          (following.FRAME_BODY, {RESEARCH: following.RESEARCH_FRAME_BODY,
+                                  COMMERCIAL: following.COMMERCIAL_FRAME_BODY}),
           *((getattr(calibration, name), {RESEARCH: getattr(calibration, f"RESEARCH_{name}"),
                                           COMMERCIAL: getattr(calibration, f"COMMERCIAL_{name}")})
             for name in ("TABLE", "FINGERS", "END_SHIFTS", "END_READS")),

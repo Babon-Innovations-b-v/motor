@@ -12,6 +12,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from motor import calibration
+from motor.bone_groups import COMMERCIAL_GROUPS, RESEARCH_GROUPS, sided_map
 from motor.contact import surface
 from motor.fit._frozen import frozen_turn
 from motor.fit._skin import (EVERY, HAND, bone_meshes, bone_points, depth_mm, envelope, marks, region, skin as skinned,
@@ -79,13 +80,12 @@ for side, letter in (("Left", "l"), ("Right", "r")):
 # tips: SOMA end joint carried rigidly by its segment, MyoFullBody point
 TIPS = {"LeftToeEnd": ("LeftToeBase", "toe_tip_l"), "RightToeEnd": ("RightToeBase", "toe_tip_r"),
         "HeadEnd": ("Head", "head_vertex")}
-FRAME_BODY = {"Hips": "pelvis", "Spine1": "lumbar4", "Spine2": "lumbar1", "Chest": "torso", "Neck1": "neck",
-              "Neck2": "neck", "Head": "head"}
-for side, letter in (("Left", "l"), ("Right", "r")):
-    FRAME_BODY.update({f"{side}Shoulder": f"scapula_{letter}", f"{side}Arm": f"humerus_{letter}",
-                       f"{side}ForeArm": f"ulna_{letter}", f"{side}Hand": f"lunate_{letter}",
-                       f"{side}Leg": f"femur_{letter}", f"{side}Shin": f"tibia_{letter}",
-                       f"{side}Foot": f"calcn_{letter}", f"{side}ToeBase": f"toes_{letter}"})
+# The body each group's turn is judged on: its bone group's frame body, each body's own (#16, 2026-12-05: written out
+# by hand, the commercial hand's still read the lunate after its frame moved to the third metacarpal, so level 1 judged
+# the hand by a bone the fit does not turn to SOMA's: 4 to 15 degrees off where the fit held it within 0.1).
+RESEARCH_FRAME_BODY = {segment: frame for segment, (_, _, frame, _) in sided_map(RESEARCH_GROUPS).items()}
+COMMERCIAL_FRAME_BODY = {segment: frame for segment, (_, _, frame, _) in sided_map(COMMERCIAL_GROUPS).items()}
+FRAME_BODY = dict(RESEARCH_FRAME_BODY)  # the body a run laid (`myo.laid`)
 
 
 def body(model, name):
