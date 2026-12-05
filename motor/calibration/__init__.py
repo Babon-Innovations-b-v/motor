@@ -256,8 +256,21 @@ _ARM_READS = {"sternoclavicular": (0.0, 0.0, 0.002), "glenohumeral": (0.0, 0.0, 
               "wrist": (0.0, 0.012, -0.006)}
 COMMERCIAL_END_READS = dict(RESEARCH_END_READS, **{f"{end}_{side}": read for end, read in _ARM_READS.items()
                                                     for side in "lr"})
-COMMERCIAL_END_SHIFTS = dict(RESEARCH_END_SHIFTS, **{f"{end}_{side}": read for end, read in _ARM_READS.items()
-                                                      if end != "wrist" for side in "lr"})
+# Every end's shift its level 1's (#16, run motor-commercial-20261205b on 2c5d912, its best point after 3 of 4
+# batches, stopped at the spend's limit: score 0.883 -> 0.570; each end within 0.3 mm of its start, END_READS), the
+# wrists unshifted as the research body's.
+COMMERCIAL_END_SHIFTS = {"L5_S1": (0, 1.5e-05, -1.3e-05), "L3_L4": (0, 4e-06, -6e-06),
+                         "T12_L1": (0, 0.004007, -0.008022), "C7_T1": (0, -0.001993, 0.005976),
+                         "mid_cervical": (0, 3e-06, -1.5e-05), "C0_C1": (0, 8e-06, 0.000982),
+                         "sternoclavicular_l": (-1.6e-05, -3e-06, 0.002006),
+                         "sternoclavicular_r": (1.6e-05, -3e-06, 0.002006),
+                         "glenohumeral_l": (-0.000216, 4.8e-05, 0.000282),
+                         "glenohumeral_r": (0.000216, 4.8e-05, 0.000282), "elbow_l": (-0.000224, -7.8e-05, 0.002233),
+                         "elbow_r": (0.000224, -7.8e-05, 0.002233), "wrist_l": (0, 0, 0), "wrist_r": (0, 0, 0),
+                         "hip_l": (5.5e-05, 0.000131, -0.000237), "hip_r": (-5.5e-05, 0.000131, -0.000237),
+                         "knee_l": (-0.001842, 0.004048, -0.006305), "knee_r": (0.001842, 0.004048, -0.006305),
+                         "ankle_l": (0.000254, -0.005928, 0.001705), "ankle_r": (-0.000254, -0.005928, 0.001705),
+                         "mtp_l": (-0.006061, 0.001575, -0.011978), "mtp_r": (0.006061, 0.001575, -0.011978)}
 # The body a run laid (`myo.laid`): the research body's unless it laid another.
 TABLE, FINGERS = dict(RESEARCH_TABLE), dict(RESEARCH_FINGERS)
 END_SHIFTS, END_READS = dict(RESEARCH_END_SHIFTS), dict(RESEARCH_END_READS)
