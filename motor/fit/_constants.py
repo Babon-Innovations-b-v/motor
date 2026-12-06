@@ -22,6 +22,7 @@ from motor.fit._frames import BOUND_SLACK, held_change, weights
 
 POLISHED = 1e-10  # the free gradient a Gauss-Newton polish takes level 2's end to (scipy's trf/lsmr stalls 2.5-3 mm short, #70)
 POLISH_ROUNDS = 80  # Gauss-Newton converges linearly here (about 0.64 a round): 30 rounds left 21 of 70 tuning cases at 1.5e-10 to 4.2e-9 (2026-10-31)
+# where its step overshoots (0.912 a round on g01's commercial squat, 2026-12-06) the step is cut (`shortened`)
 STALLED_ROUNDS = 8  # rounds with no new lowest free gradient after which the polish stands at float64's floor
 FLOOR = 1e-8  # the free gradient a stalled polish may stand at (14 of 70 tuning cases stood at 1.5e-10 to 7.45e-10 the
 # same at 30 and at 80 rounds, 2026-10-31: the residuals' float64 noise, not too few rounds)
@@ -481,10 +482,11 @@ def off_bounds(unknowns, keep, bounds):
 
 def polished(problem, unknowns, keep, bounds):
     """`unknowns` moved by Gauss-Newton steps (the exact float64 Jacobian, `problem.exact`: the host's or
-    `_card._level2_wide`'s, a sparse direct solve) on the told unknowns off their bounds, each step halved until the
-    cost falls and kept within the bounds, the frames put on the connects at the start and after each step
-    (`Problem.closed`), until their gradient is under POLISHED, or the lowest it reached once STALLED_ROUNDS find none
-    lower and that is under FLOOR; raises when POLISH_ROUNDS do neither."""
+    `_card._level2_wide`'s, a sparse direct solve) on the told unknowns off their bounds, each step cut to where the
+    cost's slope along it crosses zero (`shortened`), halved until the cost falls and kept within the bounds, the
+    frames put on the connects at the start and after each step (`Problem.closed`), until their gradient is under
+    POLISHED, or the lowest it reached once STALLED_ROUNDS find none lower and that is under FLOOR; raises when
+    POLISH_ROUNDS do neither."""
     low, high = bounds
     found = problem.closed(unknowns.copy())
     best, lowest, since = found, np.inf, 0
@@ -499,11 +501,31 @@ def polished(problem, unknowns, keep, bounds):
             best, lowest, since + 1)
         if since >= STALLED_ROUNDS and lowest < FLOOR:
             return best
-        step = spsolve((matrix.T @ matrix).tocsc(), -gradient)
+        step = shortened(problem, found, free, spsolve((matrix.T @ matrix).tocsc(), -gradient), (low, high), gradient)
         moved = descended(problem, found, free, step, (low, high))
         found = problem.closed(moved if moved is not found else steadied(problem, found, free, step, (low, high),
                                                                          gradient))
     raise ArithmeticError(f"level 2's polish left a free gradient of {np.abs(gradient).max():.2e} after {POLISH_ROUNDS} rounds")
+
+
+def shortened(problem, unknowns, free, step, bounds, gradient):
+    """The Gauss-Newton `step` on the `free` entries cut to where the cost's slope along it crosses zero, by the secant
+    of that slope at its start (`gradient`) and at its end (the exact gradient there): when the whole step stays
+    within the bounds, starts downhill and ends uphill; else `step` as given. Gauss-Newton's own length overshoots
+    where the residuals' curvature adds to the cost's (g01's commercial squat on the processors, 2026-12-06: the
+    exact Jacobian central differences' within 2e-8 along the step, yet the cost's curvature along it 1.91 times
+    Gauss-Newton's, so each step overshot and the polish stood 0.912 a round, alternating, at 1.59e-9 after 80 rounds;
+    cut, it settled at 7.2e-11 in 33)."""
+    low, high = bounds
+    ended = unknowns.copy()
+    ended[free] += step
+    if np.any(ended[free] < low[free]) or np.any(ended[free] > high[free]):
+        return step
+    start_slope = float(step @ gradient)
+    end_slope = float(step @ (problem.exact(ended)[:, free].T @ problem.residuals(ended)))
+    if start_slope >= 0 or end_slope <= 0:
+        return step
+    return start_slope / (start_slope - end_slope) * step
 
 
 def descended(problem, unknowns, free, step, bounds):

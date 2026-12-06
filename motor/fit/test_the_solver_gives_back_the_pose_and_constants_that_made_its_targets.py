@@ -173,6 +173,9 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   `_frames.judged_solve`'s start raise made `if False`: mink gives back the start left open; its trial's cost
   `if left <= OPEN_MOST else np.inf` dropped: mink keeps a trial left open; `_card._solve.solved`'s `if left >
   OPEN_MOST` made `if False`: the card gives back its start left open.
+- (2026-12-06) _constants.polished's step not `shortened` (plain Gauss-Newton, as it was): the overshooting toy
+  (OVERSHOT) stands at a free gradient of 4.71e-6 after POLISH_ROUNDS and the polish raises (level_2_ends_settled
+  red); so g01's commercial squat on the processors raised at 1.59e-9.
 
 Run: .venv/bin/python motor/fit/test_the_solver_gives_back_the_pose_and_constants_that_made_its_targets.py
 """
@@ -246,6 +249,8 @@ FAR_OPEN = {"prot": 1.0, "abd": -1.0, "upward": 1.0, "wing": 1.0}
 # Jacobian is checked again (2026-12-06: 0.144 off differences when the closure released them, 1.2e-10 pinned)
 BOUND_OPEN = {"prot": -1.0, "elev": -1.0, "abd": -1.0, "upward": -1.0, "wing": -1.0}
 SETTLED_GRADIENT = 1e-10  # the free gradient level 2 ends at, absolute (2026-10-30: scipy's trf/lsmr alone left 2.5e-7)
+OVERSHOT = (5.5, 1.25)  # residuals x - 5.5, x^2 + 1.25: low at x = 1, the cost's curvature 9.5, Gauss-Newton's 5
+OVERSHOT_START = 1.1
 # level 2 on the girdle (`level_2_ends_settled`), its shoulder blade's bodies one group (GIRDLE_BLADE: its inside joints
 # unknowns, their moves opening the connect): the AC joint closed on every solved frame within LEVEL2_CLOSED_MM, scipy's
 # trf and the card's LM within LEVEL2_APART_MM (constants) and LEVEL2_APART_DEG (angles), the residuals' exact Jacobian
@@ -1372,7 +1377,8 @@ def level_2_ends_settled():
     on the exact Jacobian and the card's LM both end with the joint closed within LEVEL2_CLOSED_MM on every frame,
     within LEVEL2_APART_MM and LEVEL2_APART_DEG of each other, settled under SETTLED_GRADIENT; the residuals' exact
     Jacobian on the connect is central differences' within LEVEL2_EXACT off the bounds, at a closed point and at one
-    with coordinates on their bounds (BOUND_OPEN). From the girdle opened EARLY_OPEN rad at the clavicle every point
+    with coordinates on their bounds (BOUND_OPEN); the polish settles where Gauss-Newton's step overshoots the cost's
+    low (`Overshot`). From the girdle opened EARLY_OPEN rad at the clavicle every point
     level 2 keeps is on the connect within LEVEL2_CLOSED_MM: the card LM's start and each step it keeps (at least
     one), the polish's answer given no free unknown and moving only the constants, and the closure of the girdle
     opened far (FAR_OPEN); with no closing step a trial left open is refused and a point left open raises."""
@@ -1394,7 +1400,40 @@ def level_2_ends_settled():
         inside = off_bounds(unknowns, told(problem, jacobian(problem, unknowns)), problem.bounds())
         gradient = float(np.abs((jacobian(problem, unknowns).T @ problem.residuals(unknowns))[inside]).max())
         problems = [] if gradient < SETTLED_GRADIENT else [f"level 2 stopped at a free gradient of {gradient:.2e}"]
-        return problems + level_2_on_the_girdle_holds_its_connect(folder)
+        return problems + level_2_on_the_girdle_holds_its_connect(folder) + level_2_settles_past_an_overshoot()
+
+
+class Overshot:
+    """A one-unknown problem whose Gauss-Newton step overshoots its low (OVERSHOT: the cost's curvature there 1.9
+    times Gauss-Newton's, each plain step 0.9 of the last, turned back), as `polished` reads a problem."""
+
+    def residuals(self, unknowns):
+        """The two residuals at `unknowns`."""
+        import numpy as np
+        return np.array([unknowns[0] - OVERSHOT[0], unknowns[0] ** 2 + OVERSHOT[1]])
+
+    def exact(self, unknowns):
+        """Their Jacobian (sparse)."""
+        from scipy.sparse import csr_matrix
+        return csr_matrix([[1.0], [2 * unknowns[0]]])
+
+    def closed(self, unknowns):
+        """No connects: `unknowns` as given."""
+        return unknowns
+
+
+def level_2_settles_past_an_overshoot():
+    """`polished` from OVERSHOT_START settles under SETTLED_GRADIENT within POLISH_ROUNDS (5 rounds; plain
+    Gauss-Newton steps took 120, 2026-12-06): the problems found."""
+    import numpy as np
+    from motor.fit._constants import polished
+    problem, bounds = Overshot(), (np.array([-np.inf]), np.array([np.inf]))
+    try:
+        found = polished(problem, np.array([OVERSHOT_START]), np.array([0]), bounds)
+    except ArithmeticError as error:
+        return [f"the overshooting toy's polish raised: {error}"]
+    gradient = float(np.abs(problem.exact(found).T @ problem.residuals(found)).max())
+    return [] if gradient < SETTLED_GRADIENT else [f"the overshooting toy's polish stopped at {gradient:.2e}"]
 
 
 def level_2_on_the_girdle_holds_its_connect(folder):
