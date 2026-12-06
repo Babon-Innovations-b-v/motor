@@ -2,7 +2,7 @@
 cores and the card near 0 %, level 2's per-frame host loops its largest share). `Wide(problem)` stands in for a
 `fit._constants.Problem` in `staged`: `residuals` equal to `Problem.residuals` and `exact` to `_level2.jacobian` on the
 host's MuJoCo kinematics, both to float64's rounding. Per call every frame's pose is made in one array pass on the
-host (`poses`: `Problem.qpos` and `Fitting.coupled` over all frames at once), every frame's MuJoCo kinematics run in
+host (`Problem.poses`: `qpos` and `Fitting.coupled` over all frames at once), every frame's MuJoCo kinematics run in
 one card launch (`_kinematics`: mj_kinematics' own steps, a thread a frame, in float64), its sites and their Jacobians
 (mj_jacSite's columns: a hinge's axis, a slide's, the free joint's world places and body-frame turns) in one launch
 each, and the rows assembled over all frames at once in the order `_level2.jacobian` lays them. Ball joints are
@@ -157,8 +157,6 @@ class Wide:
         self.problem, self.frames = problem, len(problem.path)
         self.sites = list(fitting.place_sites) + list(fitting.frame_sites)
         self.turns = polar(problem.turns)
-        self.couplings = [(int(model.eq_obj1id[eq]), int(model.eq_obj2id[eq]), model.eq_data[eq, :5].copy())
-                          for eq in range(model.neq) if model.eq_type[eq] == mujoco.mjtEq.mjEQ_JOINT]
         array = lambda values, kind: wp.array(np.ascontiguousarray(values), dtype=kind)
         self.qpos0 = array(model.qpos0.astype(float), wp.float64)
         self.tree = [array(model.body_parentid.astype(np.int32), wp.int32),
@@ -197,26 +195,6 @@ class Wide:
         site_pos[fitting.mark_sites] += marks
         return body_pos, site_pos
 
-    def poses(self, unknowns):
-        """Every frame's qpos (frames x nq) at `unknowns`, `Problem.qpos` over all frames in one pass."""
-        problem, model = self.problem, self.problem.fitting.model
-        values = unknowns[len(problem.slots):].reshape(self.frames, problem.width)
-        qpos = problem.path.copy()
-        start = 0
-        if problem.root is not None:
-            at = problem.root
-            qpos[:, at:at + 3] = values[:, :3]
-            turn = Rotation.from_quat(problem.path[:, at + 3:at + 7], scalar_first=True) * Rotation.from_rotvec(
-                values[:, 3:6])
-            qpos[:, at + 3:at + 7] = turn.as_quat(scalar_first=True)
-            start = 6
-        qpos[:, model.jnt_qposadr[problem.leading]] = values[:, start:]
-        for follower, leader, coefficients in self.couplings:
-            moved = qpos[:, model.jnt_qposadr[leader]] - model.qpos0[model.jnt_qposadr[leader]] if leader >= 0 else 0.0
-            qpos[:, model.jnt_qposadr[follower]] = model.qpos0[model.jnt_qposadr[follower]] + sum(
-                coefficients[power] * moved ** power for power in range(5))
-        return qpos
-
     def kinematics(self, unknowns, jacobians):
         """Every frame's bodies and picked sites (and their Jacobians when `jacobians`) on the card at `unknowns`;
         the poses (frames x nq)."""
@@ -243,23 +221,27 @@ class Wide:
         return self.site_xpos.numpy()[:, :marks], self.site_xmat.numpy()[:, marks:]
 
     def residuals(self, unknowns):
-        """`Problem.residuals` at `unknowns`."""
+        """`Problem.residuals` at `unknowns` (given connects, the frames put on them on the host: `Problem.closure`)."""
         problem = self.problem
-        self.kinematics(unknowns, False)
+        closure = problem.closure(unknowns)
+        self.kinematics(problem.closed(unknowns), False)
         places, seen = self.picked()
         turn_cost, place_costs = self.costs
         off = Rotation.from_matrix((np.transpose(seen, (0, 1, 3, 2)) @ self.turns).reshape(-1, 3, 3)).as_rotvec()
         framed = np.concatenate([turn_cost * off.reshape(self.frames, -1),
-                                 (place_costs[None, :, None] * (places - problem.points)).reshape(self.frames, -1)],
-                                axis=1)
+                                 (place_costs[None, :, None] * (places - problem.points)).reshape(self.frames, -1)]
+                                + ([] if closure is None else [problem.connect_cost * closure.gaps]), axis=1)
         held, moved = len(problem.slots), 3 * len(problem.free)
         return np.concatenate([framed.ravel(), (place_costs[problem.free][:, None] * unknowns[:moved].reshape(-1, 3)).ravel(),
                                float(np.mean(place_costs)) * unknowns[moved:held]])
 
     def exact(self, unknowns):
         """`_level2.jacobian(problem, unknowns)` (host kinematics) with the frames' kinematics on the card and every
-        frame's rows made in one array pass (`_level2.frame_rows`' maths, its entries in its order)."""
+        frame's rows made in one array pass (`_level2.frame_rows`' maths, its entries in its order); given connects, at
+        the frames put on them and through their closure (`_level2.closed_jacobian`)."""
         problem = self.problem
+        closure = problem.closure(unknowns)
+        unknowns = problem.closed(unknowns)
         poses = self.kinematics(unknowns, True)
         marks, groups = len(problem.fitting.place_sites), len(problem.fitting.frame_sites)
         _, seen = self.picked()
@@ -286,30 +268,10 @@ class Wide:
         entries = np.concatenate([own[frame, row, column], move_entries.ravel()])[order]
         prior_rows, prior_columns, prior_entries = _level2._priors(self, frames * per)
         shape = (frames * per + held, held + frames * width)
-        return coo_matrix((np.concatenate([entries, prior_entries]),
-                           (np.concatenate([rows, prior_rows]), np.concatenate([columns, prior_columns]))),
-                          shape=shape).tocsr()
-
-    def mappings(self, poses, values):
-        """Every frame's `_level2.dof_map` (frames x nv x width) in one pass: the root's place one for one, its rotation
-        vector by J_r, a leader its dof, a follower by its polynomial's slope at the frame's pose."""
-        problem, model = self.problem, self.problem.fitting.model
-        found = np.zeros((self.frames, model.nv, problem.width))
-        start = 0
-        if problem.root is not None:
-            dof = model.jnt_dofadr[0]
-            found[:, dof:dof + 3, :3] = np.eye(3)
-            found[:, dof + 3:dof + 6, 3:6] = [_level2.right_jacobian(rotation) for rotation in values[:, 3:6]]
-            start = 6
-        column = {int(joint): start + index for index, joint in enumerate(problem.leading)}
-        for joint, at in column.items():
-            found[:, model.jnt_dofadr[joint], at] = 1.0
-        for follower, leader, coefficients in self.shared[0]:
-            if leader in column:
-                moved = poses[:, model.jnt_qposadr[leader]] - model.qpos0[model.jnt_qposadr[leader]]
-                found[:, model.jnt_dofadr[follower], column[leader]] += sum(
-                    power * coefficients[power] * moved ** (power - 1) for power in range(1, 5))
-        return found
+        matrix = coo_matrix((np.concatenate([entries, prior_entries]),
+                             (np.concatenate([rows, prior_rows]), np.concatenate([columns, prior_columns]))),
+                            shape=shape).tocsr()
+        return matrix if closure is None else _level2.closed_jacobian(self, matrix, closure)
 
     def body_turns(self):
         """Every frame's body turns (frames x nbody x 3 x 3) from the last `kinematics`."""

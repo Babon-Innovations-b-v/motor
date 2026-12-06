@@ -75,6 +75,7 @@ def solved(configuration, tasks, limits, constraints, refresh=None, judged_from=
 
 LAM_FIRST, LAM_RAISE, LAM_MOST = 1e-3, 10.0, 1e8  # the judged steps' added damping (`fit._card._solve`'s)
 CLOSE_PASSES = 4  # Newton steps on the equalities alone after each step (`closed`; the card's `_solve.CLOSE_PASSES`)
+HOLD_PASSES, BOUND_SLACK = 3, 1e-9  # `held_change`'s solves after the first, a bound's reach (the card's `_step`'s)
 
 
 def connected(model, constraints):
@@ -85,19 +86,47 @@ def connected(model, constraints):
                     for index in range(model.neq)))
 
 
-def closed(configuration, constraints):
+def held_change(jacobian, error, at_low, at_high):
+    """The least change meeting the linearisation `jacobian @ change = -error` with the coordinates on a bound it
+    pushes out held (`at_low`, `at_high` masks; a held one's column zero), as the card's `_step.damped_step` holds
+    them with every row held: up to HOLD_PASSES solves after the first, each holding the coordinates the last one's
+    free change (the multipliers' `jacobian^T l`, the Lagrangian's) pushes out and releasing a held one it points back
+    inside, until the held set stands. The change and the held mask."""
+    held = np.zeros(jacobian.shape[1], dtype=bool)
+    for solve in range(HOLD_PASSES + 1):
+        masked = np.where(held[None, :], 0.0, jacobian)
+        change = -np.linalg.lstsq(masked, error, rcond=None)[0]
+        free = change if not held.any() else jacobian.T @ np.linalg.lstsq(masked.T, change, rcond=None)[0]
+        now = (at_low & (free < 0)) | (at_high & (free > 0))
+        if solve == HOLD_PASSES or np.array_equal(now, held):
+            return change, held
+        held = now
+
+
+def closed(configuration, limits, constraints):
     """`configuration` put back on its equalities in place (the card's `_solve.Closure`): CLOSE_PASSES Newton steps
-    on their errors alone, each the least change over the dofs not frozen that meets their linearisation. mink's step
-    meets only the linearisation, and along the closed girdle loop its curvature left mean's arms_raise in a 2-cycle
-    of 0.4 rad steps, the joint 8 mm open at both ends (2026-12-06)."""
+    on their errors alone, each the least change over the dofs not frozen that meets their linearisation, a limited
+    dof on its range's end it pushes out held (`held_change`) and the pose clipped into the ranges after (the card's
+    projection; mink's `ConfigurationLimit`'s). mink's step meets only the linearisation, and along the closed girdle
+    loop its curvature left mean's arms_raise in a 2-cycle of 0.4 rad steps, the joint 8 mm open at both ends
+    (2026-12-06); a plain least change (no range) pushed a knee on its range's end past it to meet its followers'
+    couplings, and mink's next step pulled it back: squat's frames 35 and 110 did not converge (2026-12-06)."""
     equality = next(constraint for constraint in constraints if isinstance(constraint, mink.EqualityConstraintTask))
     frozen = [index for constraint in constraints if isinstance(constraint, mink.DofFreezingTask)
               for index in constraint.dof_indices]
+    limit = next(limit for limit in limits if isinstance(limit, mink.ConfigurationLimit))
+    model = configuration.model
+    dofs = np.asarray(limit.indices, dtype=int)
+    coords = model.jnt_qposadr[model.dof_jntid[dofs]]
     for _ in range(CLOSE_PASSES):
         error = equality.compute_error(configuration)
         jacobian = equality.compute_jacobian(configuration)
         jacobian[:, frozen] = 0.0
-        configuration.integrate_inplace(-np.linalg.lstsq(jacobian, error, rcond=None)[0], 1.0)
+        at_low, at_high = np.zeros(model.nv, dtype=bool), np.zeros(model.nv, dtype=bool)
+        at_low[dofs] = configuration.q[coords] <= limit.lower[coords] + BOUND_SLACK
+        at_high[dofs] = configuration.q[coords] >= limit.upper[coords] - BOUND_SLACK
+        configuration.integrate_inplace(held_change(jacobian, error, at_low, at_high)[0], 1.0)
+        configuration.update(np.clip(configuration.q, limit.lower, limit.upper))
 
 
 def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=LAM_FIRST, decaying=False,
@@ -114,7 +143,7 @@ def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=
     seen = tasks + [constraint for constraint in constraints if isinstance(constraint, mink.EqualityConstraintTask)]
     closing = connected(configuration.model, constraints)
     if closing:  # the start on the connects too: an open start's cost no closed pose may undercut
-        closed(configuration, constraints)
+        closed(configuration, limits, constraints)
     kept, lam, cost = configuration.q.copy(), 0.0, np.inf
     before = weighted_errors(configuration, seen)
     for _ in range(MOST_STEPS):
@@ -142,7 +171,7 @@ def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=
             return kept
         configuration.integrate_inplace(velocity, 1.0)
         if closing:
-            closed(configuration, constraints)
+            closed(configuration, limits, constraints)
     raise NotConverged(f"a frame's fit did not converge in {MOST_STEPS} steps (its last step "
                        f"{np.linalg.norm(velocity)})")
 

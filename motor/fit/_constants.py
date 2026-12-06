@@ -18,7 +18,7 @@ from scipy.sparse import csc_matrix, diags, lil_matrix
 from scipy.sparse.linalg import spsolve
 from scipy.spatial.transform import Rotation
 
-from motor.fit._frames import weights
+from motor.fit._frames import BOUND_SLACK, CLOSE_PASSES, held_change, weights
 
 POLISHED = 1e-10  # the free gradient a Gauss-Newton polish takes level 2's end to (scipy's trf/lsmr stalls 2.5-3 mm short, #70)
 POLISH_ROUNDS = 80  # Gauss-Newton converges linearly here (about 0.64 a round): 30 rounds left 21 of 70 tuning cases at 1.5e-10 to 4.2e-9 (2026-10-31)
@@ -26,6 +26,8 @@ STALLED_ROUNDS = 8  # rounds with no new lowest free gradient after which the po
 FLOOR = 1e-8  # the free gradient a stalled polish may stand at (14 of 70 tuning cases stood at 1.5e-10 to 7.45e-10 the
 # same at 30 and at 80 rounds, 2026-10-31: the residuals' float64 noise, not too few rounds)
 BOUND_HELD = 1e-5  # an unknown this near its bound is held there by the polish
+CLOSED = 1e-12  # metres: a connect's gap this small ends the closure's Newton steps (`Problem.closure`; quadratic, so
+# a step's 1e-8 is ~1e-16 after one more)
 MARK_MOST = 0.03  # metres a marker may move on its body off its landmark's link
 INSIDE = 1e-9  # a start this far inside its bounds (least_squares wants a start within them)
 TOLD = 1e-8  # an inside joint's column this far, relative, from the others' span is one the data cannot tell (tall,
@@ -57,6 +59,10 @@ class Problem:
         self.free = list(free)
         self.costs = weights(fitting)
         self.data = mujoco.MjData(model)
+        self.couplings = [(int(model.eq_obj1id[eq]), int(model.eq_obj2id[eq]), model.eq_data[eq, :5].copy())
+                          for eq in range(model.neq) if model.eq_type[eq] == mujoco.mjtEq.mjEQ_JOINT]
+        self.connects, self.connect_cost = held_connects(fitting), float(np.mean(self.costs[1]))
+        self.signs, self.kept = None, {}  # `connect_signs`, made once; `closure`'s last ones by key
 
     def constants(self, unknowns):
         """The whole constants vector: the given one with the unknowns laid in."""
@@ -77,6 +83,49 @@ class Problem:
             start = 6
         qpos[self.fitting.model.jnt_qposadr[self.leading]] = values[start:]
         return self.fitting.coupled(qpos)
+
+    def poses(self, unknowns):
+        """Every frame's qpos (frames x nq) at `unknowns`, `qpos` over all frames in one pass (the card's
+        `_level2_wide.Wide` reads it too)."""
+        model = self.fitting.model
+        values = unknowns[len(self.slots):].reshape(len(self.path), self.width)
+        qpos = self.path.copy()
+        start = 0
+        if self.root is not None:
+            at = self.root
+            qpos[:, at:at + 3] = values[:, :3]
+            turn = Rotation.from_quat(self.path[:, at + 3:at + 7], scalar_first=True) * Rotation.from_rotvec(
+                values[:, 3:6])
+            qpos[:, at + 3:at + 7] = turn.as_quat(scalar_first=True)
+            start = 6
+        qpos[:, model.jnt_qposadr[self.leading]] = values[:, start:]
+        for follower, leader, coefficients in self.couplings:
+            moved = qpos[:, model.jnt_qposadr[leader]] - model.qpos0[model.jnt_qposadr[leader]] if leader >= 0 else 0.0
+            qpos[:, model.jnt_qposadr[follower]] = model.qpos0[model.jnt_qposadr[follower]] + sum(
+                coefficients[power] * moved ** power for power in range(5))
+        return qpos
+
+    def mappings(self, poses, values):
+        """Every frame's `_level2.dof_map` (frames x nv x width) in one pass: the root's place one for one, its rotation
+        vector by J_r, a leader its dof, a follower by its polynomial's slope at the frame's pose."""
+        from motor.fit._card._level2 import right_jacobian
+        model = self.fitting.model
+        found = np.zeros((len(self.path), model.nv, self.width))
+        start = 0
+        if self.root is not None:
+            dof = model.jnt_dofadr[0]
+            found[:, dof:dof + 3, :3] = np.eye(3)
+            found[:, dof + 3:dof + 6, 3:6] = [right_jacobian(rotation) for rotation in values[:, 3:6]]
+            start = 6
+        column = {int(joint): start + index for index, joint in enumerate(self.leading)}
+        for joint, at in column.items():
+            found[:, model.jnt_dofadr[joint], at] = 1.0
+        for follower, leader, coefficients in self.couplings:
+            if leader in column:
+                moved = poses[:, model.jnt_qposadr[leader]] - model.qpos0[model.jnt_qposadr[leader]]
+                found[:, model.jnt_dofadr[follower], column[leader]] += sum(
+                    power * coefficients[power] * moved ** (power - 1) for power in range(1, 5))
+        return found
 
     def start(self):
         """The unknowns' start: the constants as given, then each frame's coordinates at the path's."""
@@ -105,21 +154,25 @@ class Problem:
 
     def residuals(self, unknowns):
         """Every frame's weighed turn errors (the geodesic angle's rotation vector, mink's) and marker errors, then the
-        constants' prior rows."""
+        constants' prior rows; given connects, each frame's errors at its coordinates put on them (`closure`) and its
+        connects' gaps at its coordinates as given after them (`connect_cost` a metre)."""
         fitting, data, model = self.fitting, self.data, self.fitting.model
         constants = self.constants(unknowns)
         fitting.apply(constants)
+        closure = self.closure(unknowns)
+        point = self.closed(unknowns)
         turn_cost, place_costs = self.costs
         held = len(self.slots)
         found = []
         for frame in range(len(self.path)):
-            values = unknowns[held + frame * self.width:held + (frame + 1) * self.width]
+            values = point[held + frame * self.width:held + (frame + 1) * self.width]
             data.qpos[:] = self.qpos(frame, values)
             mujoco.mj_kinematics(model, data)
             seen = data.site_xmat[fitting.frame_sites].reshape(-1, 3, 3)
             off = Rotation.from_matrix(np.transpose(seen, (0, 2, 1)) @ self.turns[frame]).as_rotvec()
             found += [turn_cost * off.ravel(),
                       (place_costs[:, None] * (data.site_xpos[fitting.place_sites] - self.points[frame])).ravel()]
+            found += [] if closure is None else [self.connect_cost * closure.gaps[frame]]
         moved = 3 * len(self.free)
         found += [(place_costs[self.free][:, None] * unknowns[:moved].reshape(-1, 3)).ravel(),
                   float(np.mean(place_costs)) * unknowns[moved:held]]
@@ -127,15 +180,20 @@ class Problem:
 
     def sparsity(self):
         """Which unknowns each row reads: a frame's turn rows its own coordinates; its place rows those, a marker's
-        its own move and the moves of the inside joints it rides below;
-        a prior row its own constant."""
+        its own move and the moves of the inside joints it rides below; given connects, every row of a frame (its gap
+        rows after its place rows) the moves of the inside joints carrying one connect's body and not the other's too
+        (its closure's); a prior row its own constant."""
         fitting, held = self.fitting, len(self.slots)
         groups, marks = len(fitting.frame_sites), len(fitting.place_sites)
-        per = 3 * (groups + marks)
+        per = 3 * (groups + marks + len(self.connects))
         frames = len(self.path)
         found = lil_matrix((frames * per + held, held + frames * self.width), dtype=int)
+        carrying = [3 * (len(self.free) + joint) + axis for joint in np.nonzero(np.any(self.connect_signs(), axis=0))[0]
+                    for axis in range(3)]
         for frame in range(frames):
             found[frame * per:(frame + 1) * per, held + frame * self.width:held + (frame + 1) * self.width] = 1
+            for column in carrying:
+                found[frame * per:(frame + 1) * per, column] = 1
             placed = frame * per + 3 * groups
             for index, mark in enumerate(self.free):
                 found[placed + 3 * mark:placed + 3 * mark + 3, 3 * index:3 * index + 3] = 1
@@ -146,6 +204,130 @@ class Problem:
         for slot in range(held):
             found[frames * per + slot, slot] = 1
         return found
+
+    def connect_signs(self):
+        """(connects x inside joints): +1 where the inside joint carries the connect's first body and not its second,
+        -1 the reverse, else 0 (its move opens the connect as its parent turns it)."""
+        model, inside = self.fitting.model, self.fitting.inside
+
+        def carries(joint_body, body):
+            """Whether `joint_body` is `body` or one of its ancestors."""
+            while body > 0:
+                if body == joint_body:
+                    return True
+                body = model.body_parentid[body]
+            return False
+        return np.array([[float(carries(joint, first)) - float(carries(joint, second)) for joint in inside]
+                         for first, _, second, _ in self.connects]).reshape(len(self.connects), len(inside))
+
+    def gap_rows(self, pose, mapping):
+        """A frame's connect gaps at its qpos `pose` (the first point less the second, world, 3 a connect) and their
+        Jacobian (gaps x (constants, the frame's coordinates)): the points' place Jacobians (mj_jac) through the
+        frame's `mapping` (`mappings`), an inside joint's move by its parent's turn (`connect_signs`); the constants
+        as laid on."""
+        model, data, held = self.fitting.model, self.data, len(self.slots)
+        data.qpos[:] = pose
+        mujoco.mj_kinematics(model, data)
+        mujoco.mj_comPos(model, data)
+        if self.signs is None:
+            self.signs = self.connect_signs()
+        gaps, across = np.zeros(3 * len(self.connects)), np.zeros((3 * len(self.connects), held + self.width))
+        place = np.zeros((3, model.nv))
+        for index, (first, first_point, second, second_point) in enumerate(self.connects):
+            rows = slice(3 * index, 3 * index + 3)
+            for body, point, sign in ((first, first_point, 1.0), (second, second_point, -1.0)):
+                world = data.xpos[body] + data.xmat[body].reshape(3, 3) @ point
+                mujoco.mj_jac(model, data, place, None, world, body)
+                gaps[rows] += sign * world
+                across[rows, held:] += sign * place @ mapping
+            for joint in np.nonzero(self.signs[index])[0]:
+                column = 3 * (len(self.free) + joint)
+                parent = model.body_parentid[self.fitting.inside[joint]]
+                across[rows, column:column + 3] = self.signs[index, joint] * data.xmat[parent].reshape(3, 3)
+        return gaps, across
+
+    def closure(self, unknowns):
+        """Every frame's coordinates put on the model's connects (Seth's acromioclavicular joint) at the unknowns'
+        constants (laid on the model), as level 3 puts its poses (`_frames.closed`, the card's `_solve.Closure`): up to
+        CLOSE_PASSES Newton steps on the gaps alone until they are under CLOSED, each the least change of the frame's
+        coordinates meeting their linearisation (`_frames.held_change`: a coordinate on its bound it pushes out held),
+        clipped into the bounds; every frame's poses and mappings a pass in one array pass. A `Closure`; the last one
+        kept, and as the closure of its own closed point too (the same point, its gaps and their Jacobian there); None
+        without connects."""
+        if not self.connects:
+            return None
+        self.fitting.apply(self.constants(unknowns))
+        key = np.asarray(unknowns, dtype=float).tobytes() + self.fitting.model.body_pos.tobytes()
+        if key in self.kept:
+            return self.kept[key]
+        held, width, frames = len(self.slots), self.width, len(self.path)
+        low, high = (bound[held:held + width] for bound in self.bounds())
+        found, ending = (Closure(frames, width, held, 3 * len(self.connects)) for _ in range(2))
+        point = np.array(unknowns, dtype=float)
+        values = point[held:].reshape(frames, width)
+        moving, held_at = list(range(frames)), np.zeros((frames, width), dtype=bool)
+        for closing in range(CLOSE_PASSES + 1):
+            poses = self.poses(point)
+            mappings = self.mappings(poses, values)
+            for frame in list(moving):
+                gaps, across = self.gap_rows(poses[frame], mappings[frame])
+                if closing == 0:
+                    found.gaps[frame], found.across[frame] = gaps, across
+                ending.gaps[frame], ending.across[frame] = gaps, across
+                change, held_at[frame] = held_change(across[:, held:], gaps, values[frame] <= low + BOUND_SLACK,
+                                                     values[frame] >= high - BOUND_SLACK)
+                if closing == CLOSE_PASSES or np.abs(gaps).max() <= CLOSED:
+                    moving.remove(frame)
+                else:
+                    values[frame] = np.clip(values[frame] + change, low, high)
+            if not moving:
+                break
+        found.values = values
+        for frame in range(frames):
+            gap_turns = np.where(held_at[frame][None, :], 0.0, ending.across[frame, :, held:])
+            found.tangents[frame, :, held:] = np.eye(width)
+            found.tangents[frame] -= np.linalg.lstsq(gap_turns, ending.across[frame], rcond=None)[0]
+        ending.values, ending.tangents = found.values, found.tangents
+        self.kept = {key: found, point.tobytes() + self.fitting.model.body_pos.tobytes(): ending}
+        return found
+
+    def closed(self, unknowns):
+        """The whole unknowns with every frame's coordinates put on the connects (`closure`); as given without."""
+        closure = self.closure(unknowns)
+        if closure is None:
+            return unknowns
+        found = np.array(unknowns, dtype=float)
+        found[len(self.slots):] = closure.values.ravel()
+        return found
+
+
+class Closure:
+    """Every frame's coordinates put on the connects (`Problem.closure`): `values` (frames x width); the gaps (frames
+    x 3 a connect) and their Jacobian `across` (frames x gaps x (constants + width)) at the coordinates as given; the
+    `tangents` (frames x width x (constants + width)), the closed coordinates' derivative in the constants and the
+    frame's coordinates at the closed point: [0 I] less the least change's (its held coordinates' columns zero) of
+    [G_c G_q], exact on the connects (a step's linearisation there meets them to first order)."""
+
+    def __init__(self, frames, width, held, gaps):
+        self.values = np.zeros((frames, width))
+        self.gaps, self.across = np.zeros((frames, gaps)), np.zeros((frames, gaps, held + width))
+        self.tangents = np.zeros((frames, width, held + width))
+
+
+def held_connects(fitting):
+    """The model's active connects (`_card._level2.connects`, Seth's acromioclavicular joint; none without any),
+    refused when one is held on a marker's site (a move the closure does not carry)."""
+    model = fitting.model
+    active = [index for index in range(model.neq)
+              if int(model.eq_type[index]) == int(mujoco.mjtEq.mjEQ_CONNECT) and model.eq_active0[index]]
+    if not active:
+        return []
+    marked = {int(site) for site in fitting.mark_sites}
+    if any(int(model.eq_objtype[index]) == int(mujoco.mjtObj.mjOBJ_SITE)
+           and {int(model.eq_obj1id[index]), int(model.eq_obj2id[index])} & marked for index in active):
+        raise ValueError("level 2's closure: a connect held on a marker's site moves with its constant")
+    from motor.fit._card._level2 import connects
+    return connects(model)
 
 
 def told(problem, matrix):
@@ -257,8 +439,10 @@ def prepared(fitting, path, turns, points, given, free, wide):
 
 
 def finished(problem, unknowns, evaluations):
-    """(constants, angles frames x nq, evaluations) at the solved whole `unknowns`, the constants laid on the model."""
+    """(constants, angles frames x nq, evaluations) at the solved whole `unknowns`, its frames put on the connects
+    (`Problem.closed`), the constants laid on the model."""
     constants = problem.constants(unknowns)
+    unknowns = problem.closed(unknowns)
     problem.fitting.apply(constants)
     held = len(problem.slots)
     angles = np.array([problem.qpos(frame, unknowns[held + frame * problem.width:held + (frame + 1) * problem.width])
@@ -274,12 +458,13 @@ def off_bounds(unknowns, keep, bounds):
 
 
 def polished(problem, unknowns, keep, bounds):
-    """`unknowns` moved by Gauss-Newton steps (the exact float64 Jacobian, `problem.exact`: the host's or `_card._level2_wide`'s, a sparse
-    direct solve) on the told unknowns off their bounds, each step halved until the cost falls and kept within the
-    bounds, until their gradient is under POLISHED, or the lowest it reached once STALLED_ROUNDS find none lower and
-    that is under FLOOR; raises when POLISH_ROUNDS do neither."""
+    """`unknowns` moved by Gauss-Newton steps (the exact float64 Jacobian, `problem.exact`: the host's or
+    `_card._level2_wide`'s, a sparse direct solve) on the told unknowns off their bounds, each step halved until the
+    cost falls and kept within the bounds, the frames put on the connects at the start and after each step
+    (`Problem.closed`), until their gradient is under POLISHED, or the lowest it reached once STALLED_ROUNDS find none
+    lower and that is under FLOOR; raises when POLISH_ROUNDS do neither."""
     low, high = bounds
-    found = unknowns.copy()
+    found = problem.closed(unknowns.copy())
     best, lowest, since = found, np.inf, 0
     for _round in range(POLISH_ROUNDS):
         free = off_bounds(found, keep, bounds)
@@ -294,7 +479,8 @@ def polished(problem, unknowns, keep, bounds):
             return best
         step = spsolve((matrix.T @ matrix).tocsc(), -gradient)
         moved = descended(problem, found, free, step, (low, high))
-        found = moved if moved is not found else steadied(problem, found, free, step, (low, high), gradient)
+        found = problem.closed(moved if moved is not found else steadied(problem, found, free, step, (low, high),
+                                                                         gradient))
     raise ArithmeticError(f"level 2's polish left a free gradient of {np.abs(gradient).max():.2e} after {POLISH_ROUNDS} rounds")
 
 

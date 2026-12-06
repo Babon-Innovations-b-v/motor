@@ -19,7 +19,8 @@ before that.
   rad on 497-residual rows, 0.43 ms a step at 136 rows, 10.4 ms at 4,000.
 - Connects held (#16, owner 2026-12-06: "go for new solver code"): MuJoCo's active connect equalities (Seth's
   acromioclavicular AC_r and AC_l on the commercial body; the research body has none) are
-  `_objective.ConnectPerProblem` rows after every fitted objective (`_clip.connects`, `Clip` and `Sets`), held exactly as mink's
+  `_objective.ConnectPerProblem` rows after every fitted objective (`_level2.connects`, `Clip` and `Sets`), held
+  exactly as mink's
   `EqualityConstraintTask` constraint holds them (mink already did, it reads every equality row): the step meets
   c + C s = 0 by KKT's Schur complement on the same tile Cholesky factor (`_step._held_cholesky_kernel`, the
   multipliers in the hold passes' release test). Every pose on them (owner 2026-12-06: "push on"): `_solve.Closure`
@@ -27,27 +28,46 @@ before that.
   least change in the reduced dofs meeting their linearisation: `damped_step` with every row held, none fitted;
   integrated and projected), and with connects every step is judged (the skin's Levenberg-Marquardt control, from
   LAM_FIRST), so the cost falls on the closed loop; mink the same (`../_frames.closed`: the equalities' Newton steps,
-  least change over the dofs not frozen, `judged_solve`). Before that the step alone met only the linearisation:
-  on mean's arms_raise chain frame 35 a 2-cycle of 0.4 rad steps along the closed girdle loop, the gap 8 mm at both
-  ends, card and mink alike (Gauss-Newton lacks the hold's curvature), judged steps stalled with it 2.7-3.1 mm open.
-  Measured 2026-12-06: the girdle toy (test file) card = mink within the gate, the card's pose after each of its first
-  3 steps closed; research body bit for bit unchanged (subject2_squats1_Cam1, 240 frames, 20 sweeps' girdle.py).
-  Commercial mean body at level 1's tuned table (motor-commercial-20261205b, arms_raise and squat): every clip
-  converges (arms_raise's chain, NotConverged held without the closure, now 9-28 steps a frame), the AC gap 0.000 mm
-  median and max on every frame of both (open: 51.8 / 46.4 mm median, 56.2 / 82.0 max); card = mink on every chain
-  frame (arms_raise 42 frames: 0.0046 deg, 0.0115 mm worst, one frame over the 0.01 mm site gate; squat 36 frames:
-  0.0044 deg, 0.0079 mm; mink's gap 0, the card's 4e-6 mm). Region average (bones outside %, 9 regions): arms_raise
-  7.49 open -> 23.61 closed, squat 10.20 open -> 34.92 held without the closure -> 31.64 closed (forearm 81.5 %,
-  hand 73.4, LeftArm joint 86.1 mm): the table and level 2's constants were tuned with the AC open, so the arms stand
-  far off until level 1 is rerun (paid, the owner's yes). LabValidation subject2_squats1_Cam1 (commercial, level 3's
-  sweeps, `girdle.py`): 30 of 240 frames final after 4 sweeps, 66 after 10, 78 after 20 (held without the closure
-  11 / 20 / 36, open 16 after 4), the AC gap 0.00 mm on every sweep; the clavicle settles (clav_prot_r over
-  SETTLED_TURN on 4-5 frames a sweep, 16-20 held without the closure, 81-89 open), what still moves is the right
-  shoulder's gimbal (plane_elv_r and axial_rot_r jumping 2.1-2.8 rad on 15-21 frames, frames 63, 77, 109, 123).
-  Level 2 does not hold the connects (`../_constants.Problem` fits each frame's leading coordinates free, its
-  Jacobian `_level2*` reads the joint couplings only): on mean's squat its 30 frames start closed (level 3's) and it
-  opens them to 46.6 mm median, 80.9 max, so the girdle's markers' moves are fitted to poses MyoFullBody cannot take;
-  holding them there (scipy's trf, `_level2_lm` and the polish alike) is not done yet (#16).
+  least change over the dofs not frozen, `judged_solve`; a limited dof on its range's end the change pushes out held,
+  `_frames.held_change`, as `damped_step` holds it, and the pose clipped into the ranges after). Before that the
+  step alone met only the linearisation: on mean's arms_raise chain frame 35 a 2-cycle of 0.4 rad steps along the
+  closed girdle loop, the gap 8 mm at both ends, card and mink alike (Gauss-Newton lacks the hold's curvature),
+  judged steps stalled with it 2.7-3.1 mm open. Level 2 holds them too, exactly (the owner's call, 2026-12-06: an
+  exact hold, not a penalty; `../_constants.Problem.closure`): every frame's coordinates are put on the connects (up to
+  CLOSE_PASSES Newton steps on the gaps alone, `held_change`'s least change in level 2's own coordinates, clipped into
+  the bounds, until under `CLOSED` 1e-12 m) at the unknowns' constants (the scapula's inside joints open the AC joint,
+  their columns `Problem.connect_signs`); the residuals are each frame's at its closed coordinates plus its gaps at
+  the given ones (`connect_cost` a metre, so the normal directions have rows and Gauss-Newton's normal equations
+  stay whole); the exact Jacobian (`_level2.jacobian`, `_level2_wide.Wide.exact`) is the closed point's through the
+  closure's tangent ([0 I] less the held least change's of [G_c G_q], exact on the connects; `_level2.closed_jacobian`),
+  its gap rows after each frame's place rows; `_level2_lm.Set` and `polished` put every kept point back on the
+  connects (`Problem.closed`), and `finished` gives the closed angles; scipy's trf (host or wide) reads the same
+  residuals. Without a connect every path is as before, bit for bit (research mean squat: level 2's dump, angles and
+  measures identical, 2026-12-06). Toy (test file, the girdle with its shoulder blade one group): scipy's trf and the
+  card's LM 6e-9 mm and 2e-10 deg apart, the joint 3e-12 mm open, the Jacobian central differences' within 2e-10 of
+  its largest entry off the bounds. Measured 2026-12-06 on the commercial mean body at level 1's tuned table
+  (motor-commercial-20261205b, `ac2` scripts), main db848e9 with the per-frame hold, before -> after level 2 holds
+  the connects: level 2's AC gap on its 30 solved frames, squat 47.6 mm median (81.8 max) -> 0.000, arms_raise 46.5
+  (49.2) -> 0.000; bones outside the skin (all regions, %) squat 35.26 -> 11.88, arms_raise 22.25 -> 3.51; joints
+  (mm, median / 90 % / max) squat 36.1 / 84.0 / 184.1 -> 24.0 / 70.8 / 177.2, arms_raise 22.2 / 72.8 / 82.4 -> 12.2
+  / 31.4 / 36.7; turns (deg) squat 2.50 / 9.56 / 28.44 -> 1.77 / 9.82 / 29.33, arms_raise 1.63 / 7.76 / 9.31 -> 1.51
+  / 6.45 / 7.01; both clips converge (level 3's chain and sweeps). Card = mink on every chain frame with level 2's
+  closed constants: arms_raise 42 frames 0.0005 deg, 0.0007 mm worst; squat 36 frames 0.0008 deg, 0.0034 mm (with
+  level 2's open constants squat's frames 35 and 110 did not converge in mink, 300 steps of a 0.97 a step contracting
+  2-cycle along the girdle, the card stopping by its settled rule after 100 and 111; arms_raise frame 85 0.0056 mm on
+  this main, 0.0115 before the hips' sizing, its at-bound joints the same in both, so mink's range-blind closure was
+  not that miss; it is range-held now all the same, the two paths one rule). Cost: level 2 (LM and polish) squat
+  6.7 s -> 17.9 and 23.0 s on two runs (162 rounds,
+  stalled at a free gradient of 1.3e-9, polished; before 103), arms_raise 2.5 -> 9.2 s; one closure of 30 frames
+  0.022 s (every frame's poses and mappings a pass in one array pass; 0.19 s a frame at a time). The card's
+  per-frame closure (`Closure`) on the chain, measured twice interleaved on the shared card: arms_raise 0.22 ->
+  0.41 s a frame (31 -> 66 ms a step), squat 0.24 -> 0.44 s (28 -> 52 ms a step). The table and its weights were
+  tuned with the AC open: level 1 again (paid, the owner's yes) before this reaches SCORE's pin. LabValidation
+  subject2_squats1_Cam1 (commercial, level 3's sweeps, `girdle.py`, before level 2 held the connects): 30 of 240
+  frames final after 4 sweeps, 66 after 10, 78 after 20 (held without the closure 11 / 20 / 36, open 16 after 4), the
+  AC gap 0.00 mm on every sweep; the clavicle settles (clav_prot_r over SETTLED_TURN on 4-5 frames a sweep, 16-20 held
+  without the closure, 81-89 open), what still moves is the right shoulder's gimbal (plane_elv_r and axial_rot_r
+  jumping 2.1-2.8 rad on 15-21 frames, frames 63, 77, 109, 123).
 - `_project.py` (`Projection`, `project`): after each step, ranges clipped, followers set to polyval of their
   leader, frozen coordinates back to the row's seed, in MuJoCo's qpos layout (Newton's quaternion order converted
   by the caller).

@@ -149,7 +149,7 @@ class Set:
     columns), `bounds` (the whole unknowns' (low, high)); its point, residuals, cost, lambda and Arrow."""
 
     def __init__(self, problem, begin, keep, bounds):
-        self.problem, self.whole, self.keep = problem, begin.copy(), np.asarray(keep)
+        self.problem, self.whole, self.keep = problem, problem.closed(begin.copy()), np.asarray(keep)
         held = len(problem.slots)
         self.told_constants = int((self.keep < held).sum())
         frames = self.keep[self.told_constants:]
@@ -188,12 +188,14 @@ class Set:
         return self.stop is not None
 
     def tried(self, step):
-        """The step clipped into the bounds, kept when the cost falls (lambda by Nielsen's rule from the gain
-        ratio), else lambda raised; the Arrow made again at a new point."""
+        """The step clipped into the bounds and its frames put on the connects (`_constants.Problem.closed`, none
+        without), kept when the cost falls (lambda by Nielsen's rule from the gain ratio), else lambda raised; the
+        Arrow made again at a new point."""
         self.rounds += 1
-        moved = np.clip(self.point() + step, self.low, self.high)
         whole = self.whole.copy()
-        whole[self.keep] = moved
+        whole[self.keep] = np.clip(self.point() + step, self.low, self.high)
+        whole = self.problem.closed(whole)
+        moved = whole[self.keep]
         residuals = self.problem.residuals(whole)
         self.evaluations += 1
         cost = float(residuals @ residuals)

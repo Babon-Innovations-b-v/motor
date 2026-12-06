@@ -9,7 +9,7 @@ parent's turn; a prior row its constant's weight. The frames' kinematics come fr
 (`Kinematics`, the reference); `_level2_wide` gives the same in float64 with them on the card."""
 import mujoco
 import numpy as np
-from scipy.sparse import coo_matrix
+from scipy.sparse import coo_matrix, vstack
 
 
 def skew(vector):
@@ -39,6 +39,23 @@ def couplings(model):
     """Each joint coupling as (follower joint, leader joint, polynomial coefficients); a lock (no leader) left out."""
     return [(int(model.eq_obj1id[eq]), int(model.eq_obj2id[eq]), model.eq_data[eq, :5].copy())
             for eq in range(model.neq) if model.eq_type[eq] == mujoco.mjtEq.mjEQ_JOINT and model.eq_obj2id[eq] >= 0]
+
+
+def connects(mjm):
+    """The model's active connect equalities [(first body, its point, second body, its point)], each point in its
+    body's frame: a site pair's sites, else MuJoCo's two anchors (Seth's acromioclavicular joint, AC_r and AC_l)."""
+    found = []
+    for index in range(mjm.neq):
+        if int(mjm.eq_type[index]) != int(mujoco.mjtEq.mjEQ_CONNECT) or not mjm.eq_active0[index]:
+            continue
+        first, second = int(mjm.eq_obj1id[index]), int(mjm.eq_obj2id[index])
+        if int(mjm.eq_objtype[index]) == int(mujoco.mjtObj.mjOBJ_SITE):
+            found.append((int(mjm.site_bodyid[first]), np.array(mjm.site_pos[first], dtype=float),
+                          int(mjm.site_bodyid[second]), np.array(mjm.site_pos[second], dtype=float)))
+        else:
+            found.append((first, np.array(mjm.eq_data[index, :3], dtype=float), second,
+                          np.array(mjm.eq_data[index, 3:6], dtype=float)))
+    return found
 
 
 def dof_map(problem, qpos, rotation, coupled):
@@ -150,11 +167,13 @@ def _logs(turns):
 def jacobian(problem, unknowns):
     """The whole Jacobian of `problem.residuals` at `unknowns` (sparse, rows and columns as the residuals and
     `problem.sparsity`), the constants laid on the model as the residuals lay them; the frames' kinematics MuJoCo's on
-    the host."""
+    the host; given connects, on the connects (`closed_jacobian`)."""
     fitting = problem.fitting
     fitting.apply(problem.constants(unknowns))
+    closure = problem.closure(unknowns)
     held = len(problem.slots)
-    values = [unknowns[held + frame * problem.width:held + (frame + 1) * problem.width]
+    point = unknowns if closure is None else problem.closed(unknowns)
+    values = [point[held + frame * problem.width:held + (frame + 1) * problem.width]
               for frame in range(len(problem.path))]
     poses = [problem.qpos(frame, value) for frame, value in enumerate(values)]
     seen = [Kinematics(fitting, pose) for pose in poses]
@@ -167,7 +186,8 @@ def jacobian(problem, unknowns):
     triplets.append(_priors(problem, len(problem.path) * per))
     rows, columns, entries = (np.concatenate(part) for part in zip(*triplets))
     shape = (len(problem.path) * per + held, held + len(problem.path) * problem.width)
-    return coo_matrix((entries, (rows, columns)), shape=shape).tocsr()
+    matrix = coo_matrix((entries, (rows, columns)), shape=shape).tocsr()
+    return matrix if closure is None else closed_jacobian(problem, matrix, closure)
 
 
 def _priors(problem, first):
@@ -178,3 +198,28 @@ def _priors(problem, first):
     weights = np.concatenate([np.repeat(place_costs[problem.free], 3),
                               np.full(held - moved, float(np.mean(place_costs)))])
     return first + np.arange(held), np.arange(held), weights
+
+
+def closed_jacobian(problem, matrix, closure):
+    """The Jacobian of the residuals on the connects (`fit._constants.Problem.residuals` given connects) from
+    `matrix`, the rows' Jacobian at the closed point (`Closure.values`; frames' rows, then the priors): each frame's
+    rows through its closure's tangent (the chain rule, `Closure.tangents`: the constants and its own coordinates),
+    its connects' gap rows (`Closure.across`, at the unknowns as given) after them."""
+    held, frames, width = len(problem.slots), len(problem.path), problem.width
+    per = (matrix.shape[0] - held) // frames
+    frame, row, column = np.nonzero(closure.tangents)
+    columns = np.where(column < held, column, held + frame * width + column - held)
+    whole = held + frames * width
+    chain = coo_matrix((np.concatenate([np.ones(held), closure.tangents[frame, row, column]]),
+                       (np.concatenate([np.arange(held), held + frame * width + row]),
+                        np.concatenate([np.arange(held), columns]))), shape=(whole, whole))
+    frame, row, column = np.nonzero(closure.across)
+    gaps = len(closure.gaps[0])
+    gap_rows = coo_matrix((problem.connect_cost * closure.across[frame, row, column],
+                           (frame * gaps + row, np.where(column < held, column, held + frame * width + column - held))),
+                          shape=(frames * gaps, whole))
+    stacked = vstack([(matrix @ chain).tocsr(), gap_rows.tocsr()]).tocsr()
+    order = np.concatenate([np.concatenate([frame * per + np.arange(per), frames * per + held + frame * gaps
+                                            + np.arange(gaps)]) for frame in range(frames)]
+                           + [frames * per + np.arange(held)])
+    return stacked[order]

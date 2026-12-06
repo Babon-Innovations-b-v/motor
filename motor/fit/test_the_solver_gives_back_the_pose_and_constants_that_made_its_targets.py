@@ -141,13 +141,21 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-12-05) held_fingers' `filed(body) not in way` made `body != frame` (the frame body alone moves): framed on
   the third metacarpal, the lunate and capitate are held, the wrist frozen
   (a_hip_past_its_range_stops_at_its_end_and_its_follower_follows red).
-- (2026-12-06) _card._clip.connects' `continue` made unconditional (no connect held on the card): the girdle's
-  acromioclavicular gap 57.06 mm open on the card, mink's 4e-13 mm, the card 13.86 deg off mink
+- (2026-12-06) _card._level2.connects' (then _clip's) `continue` made unconditional (no connect held on the card):
+  the girdle's acromioclavicular gap 57.06 mm open on the card, mink's 4e-13 mm, the card 13.86 deg off mink
   (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red).
 - (2026-12-06) _card._solve.solved's per-step `closure.close` dropped (the start alone put on the connect): the card's
   pose 2.04 mm open after 2 steps, 0.115 after 3, its girdle sites 0.018 mm off mink's; _frames.closed's Newton step
   made zero: mink's pose put back on the connect still 44.83 mm open
   (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red).
+- (2026-12-06) _constants.Problem.closure's `if not self.connects` made `if True` (level 2 holds no connect):
+  scipy's trf and the card's LM leave the girdle's AC joint 115 mm open (level_2_ends_settled red).
+  _card._level2.closed_jacobian's `matrix @ chain` made `matrix` (no chain rule through the closure): the polish
+  stops at a free gradient of 0.30 and raises (level_2_ends_settled red). _frames.held_change's held set never
+  updated (a plain least change): the coordinate on its lower end moved out by -0.5
+  (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red). `_level2_lm.Set.tried`'s and `polished`'s
+  `closed` dropped stays green on the girdle; on the commercial mean body's squat level 2 without them (before they
+  were made) ran 200 rounds unsettled (gradient 3.1e-3) and the polish raised.
 
 Run: .venv/bin/python motor/fit/test_the_solver_gives_back_the_pose_and_constants_that_made_its_targets.py
 """
@@ -215,6 +223,13 @@ LEVEL3_FRAMES, LEVEL3_DEG, LEVEL3_MM = 17, 0.01, 0.01
 # rad off put back on it (`_frames.closed`), closed within LEVEL3_MM
 EARLY_STEPS, EARLY_OPEN = 3, 0.3
 SETTLED_GRADIENT = 1e-10  # the free gradient level 2 ends at, absolute (2026-10-30: scipy's trf/lsmr alone left 2.5e-7)
+# level 2 on the girdle (`level_2_ends_settled`), its shoulder blade's bodies one group (GIRDLE_BLADE: its inside joints
+# unknowns, their moves opening the connect): the AC joint closed on every solved frame within LEVEL2_CLOSED_MM, scipy's
+# trf and the card's LM within LEVEL2_APART_MM (constants) and LEVEL2_APART_DEG (angles), the residuals' exact Jacobian
+# on the connects central differences' within LEVEL2_EXACT of its largest entry off the bounds (2026-12-06: 3e-12 mm,
+# 6e-9 mm, 2e-10 deg, 2e-10)
+GIRDLE_BLADE = [{"thorax", "abducted", "upturned", "scapula"}]
+LEVEL2_CLOSED_MM, LEVEL2_APART_MM, LEVEL2_APART_DEG, LEVEL2_EXACT = 1e-6, 1e-6, 1e-6, 1e-6
 # The marker's move is pulled to its link by one row at its own weight against the five frames' (found 2026-10-29: 7.1 mm
 # of the true 10 mm, 10.0 with the pull dropped): along the true move at least MOVE_SHARE of it and no more than all of
 # it, off that line by under MOST_METRES.
@@ -955,7 +970,9 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
     its leader by the coupling; on a girdle whose acromioclavicular joint is a site connect (GIRDLE, as Seth's), the
     card's answer is mink's within the same and both hold the joint closed within LEVEL3_MM on every frame, the card's
     pose after each of its first EARLY_STEPS steps too (each trial pose put back on the connect, `_solve.Closure`), and
-    mink's `_frames.closed` puts a pose opened EARLY_OPEN rad at the clavicle back on it."""
+    mink's `_frames.closed` puts a pose opened EARLY_OPEN rad at the clavicle back on it, its least change holding a
+    coordinate on its range's end it pushes out and moving one it pulls inside (`_frames.held_change`, the card's
+    hold)."""
     import mujoco
     import numpy as np
     import warp as wp
@@ -1043,10 +1060,15 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
         frames = fit.Frames(fitting)
         start[int(model.jnt_qposadr[model.joint("prot").id])] += EARLY_OPEN
         frames.configuration.update(start)
-        _frames.closed(frames.configuration, frames.constraints)
+        _frames.closed(frames.configuration, frames.limits, frames.constraints)
         open_mm["mink (put back, `_frames.closed`)"] = 1000 * float(np.linalg.norm(np.subtract(
             *toy_sites(model, frames.configuration.q[None])[0, held])))
-    problems = [] if max(gaps) <= FRAMES_EXACT else [f"the card's frames {max(gaps):.2e} off MuJoCo's"]
+    across, ends, none = np.array([[1.0, 1.0]]), np.array([True, False]), np.zeros(2, dtype=bool)  # x + y = -1
+    pushed, kept_at = _frames.held_change(across, np.ones(1), ends, none)  # x on its lower end
+    inward, _ = _frames.held_change(across, np.ones(1), none, ends)  # x on its upper end
+    problems = [] if np.allclose(pushed, [0.0, -1.0]) and kept_at[0] else [f"a bound pushed out moved by {pushed}"]
+    problems += [] if np.allclose(inward, [-0.5, -0.5]) else [f"a bound left inward held: {inward}"]
+    problems += [] if max(gaps) <= FRAMES_EXACT else [f"the card's frames {max(gaps):.2e} off MuJoCo's"]
     problems += [] if not read else [f"{len(read)} of level 3's solves read Newton's joint places"]
     problems += [] if twisted <= TWIST_EXACT else [f"the card's hinge twists {twisted:.2e} off MuJoCo's"]
     solves = len(range(0, SHOULDER_FRAMES, _level3.STRIDE)) + sweeps  # the chain, then a sweep a solve (no skin)
@@ -1289,7 +1311,11 @@ def card_posed_as_the_cpu(points, rig):
 def level_2_ends_settled():
     """On noisy markers (the toy's, 2 mm noise, seeded) level 2's solve ends where the cost's gradient on its free
     told unknowns off their bounds is under SETTLED_GRADIENT, float64's floor: not stalled short of it by scipy's
-    trf/lsmr step or by float32 coordinates in the residuals."""
+    trf/lsmr step or by float32 coordinates in the residuals. On the girdle (GIRDLE, its shoulder blade one group,
+    GIRDLE_BLADE) level 2 holds the AC connect exactly (`_constants.Problem.closure`, owner 2026-12-06): scipy's trf
+    on the exact Jacobian and the card's LM both end with the joint closed within LEVEL2_CLOSED_MM on every frame,
+    within LEVEL2_APART_MM and LEVEL2_APART_DEG of each other, settled under SETTLED_GRADIENT; the residuals' exact
+    Jacobian on the connect is central differences' within LEVEL2_EXACT off the bounds."""
     from motor import fit
     import numpy as np
     from motor.fit._card._level2 import jacobian
@@ -1307,7 +1333,56 @@ def level_2_ends_settled():
         unknowns = problem.start()
         inside = off_bounds(unknowns, told(problem, jacobian(problem, unknowns)), problem.bounds())
         gradient = float(np.abs((jacobian(problem, unknowns).T @ problem.residuals(unknowns))[inside]).max())
-    return [] if gradient < SETTLED_GRADIENT else [f"level 2 stopped at a free gradient of {gradient:.2e}"]
+        problems = [] if gradient < SETTLED_GRADIENT else [f"level 2 stopped at a free gradient of {gradient:.2e}"]
+        return problems + level_2_on_the_girdle_holds_its_connect(folder)
+
+
+def level_2_on_the_girdle_holds_its_connect(folder):
+    """`level_2_ends_settled`'s girdle (GIRDLE_BLADE): the problems found."""
+    import numpy as np
+    from motor import fit
+    from motor.fit._card._level2 import jacobian
+    from motor.fit._constants import Problem, off_bounds, staged, told
+    path = pathlib.Path(folder) / "girdle.xml"
+    path.write_text(GIRDLE)
+    marks = [(f"{body}{number}", body, np.array(point)) for body, points in GIRDLE_MARKS.items()
+             for number, point in enumerate(points)]
+    fitting = fit.Fitting(path, [(body, body, np.eye(3)) for body in GIRDLE_MARKS], marks, (), None, GIRDLE_BLADE)
+    turns, points = girdle_clip(fitting)
+    start, free = fit.Frames(fitting).fitted(turns, points), list(range(len(marks)))
+    held = [fitting.model.site(name).id for name in ("AC_clavicle", "AC_scapula")]
+    solved = {"scipy's trf": staged(fitting, start, turns, points, fitting.neutral(), free, jacobian),
+              "the card's LM": staged(fitting, start, turns, points, fitting.neutral(), free, wide=True, card=True)}
+    problems = []
+    for name, (_, angles, _) in solved.items():
+        placed = toy_sites(fitting.model, angles)
+        gap = 1000 * float(np.linalg.norm(placed[:, held[0]] - placed[:, held[1]], axis=-1).max())
+        problems += [] if gap <= LEVEL2_CLOSED_MM else [f"{name} leaves the girdle's AC joint {gap:.2e} mm open"]
+    (constants, angles, _), (card_constants, card_angles, _) = solved.values()
+    apart = 1000 * float(np.abs(card_constants - constants).max())
+    degrees = float(np.degrees(np.abs(card_angles[:, 7:] - angles[:, 7:]).max()))
+    problems += [] if apart <= LEVEL2_APART_MM else [f"the card's girdle constants {apart:.2e} mm off scipy's"]
+    problems += [] if degrees <= LEVEL2_APART_DEG else [f"the card's girdle angles {degrees:.2e} deg off scipy's"]
+    fitting.apply(fitting.neutral())
+    problem = Problem(fitting, card_angles, turns, points, card_constants, free)
+    unknowns = problem.start()
+    inside = off_bounds(unknowns, told(problem, jacobian(problem, unknowns)), problem.bounds())
+    gradient = float(np.abs((jacobian(problem, unknowns).T @ problem.residuals(unknowns))[inside]).max())
+    problems += [] if gradient < SETTLED_GRADIENT else [f"the girdle's level 2 stopped at a gradient of {gradient:.2e}"]
+    problem = Problem(fitting, start, turns, points, fitting.neutral(), free)
+    point = problem.start()
+    point[len(problem.slots):] += np.random.default_rng(4).normal(0.0, 0.02, point.size - len(problem.slots))
+    point = problem.closed(point)
+    exact, differences = jacobian(problem, point).toarray(), []
+    for column in range(point.size):
+        moved = [point.copy(), point.copy()]
+        moved[0][column] += 1e-6
+        moved[1][column] -= 1e-6
+        differences.append((problem.residuals(moved[0]) - problem.residuals(moved[1])) / 2e-6)
+    low, high = problem.bounds()
+    inner = (point > low + 1e-5) & (point < high - 1e-5)
+    off = float(np.abs(exact - np.array(differences).T)[:, inner].max() / np.abs(exact).max())
+    return problems + ([] if off <= LEVEL2_EXACT else [f"level 2's Jacobian on the connect {off:.2e} off differences"])
 
 
 def a_step_the_cost_cannot_see_is_judged_by_its_gradient():
