@@ -34,12 +34,15 @@ before that.
   closed girdle loop, the gap 8 mm at both ends, card and mink alike (Gauss-Newton lacks the hold's curvature),
   judged steps stalled with it 2.7-3.1 mm open. Level 2 holds them too, exactly (the owner's call, 2026-12-06: an
   exact hold, not a penalty; `../_constants.Problem.closure`): every frame's coordinates are put on the connects (up to
-  CLOSE_PASSES Newton steps on the gaps alone, `held_change`'s least change in level 2's own coordinates, clipped into
-  the bounds, until under `CLOSED` 1e-12 m) at the unknowns' constants (the scapula's inside joints open the AC joint,
-  their columns `Problem.connect_signs`); the residuals are each frame's at its closed coordinates plus its gaps at
-  the given ones (`connect_cost` a metre, so the normal directions have rows and Gauss-Newton's normal equations
-  stay whole); the exact Jacobian (`_level2.jacobian`, `_level2_wide.Wide.exact`) is the closed point's through the
-  closure's tangent ([0 I] less the held least change's of [G_c G_q], exact on the connects; `_level2.closed_jacobian`),
+  `CLOSE_MOST` Newton steps on the gaps alone, `held_change`'s least change in level 2's own coordinates, clipped into
+  the bounds, until under `CLOSED` 1e-12 m; a coordinate on its bound as given stays there, so the closure is smooth
+  where the polish holds one and its tangent exact, a frame those pins leave open closed again with them free; a
+  trial far off the connects needs more than 4 steps, the 2026-12-06 commercial seed step) at the unknowns'
+  constants (the scapula's inside joints open the AC joint, their columns `Problem.connect_signs`); the residuals
+  are each frame's at its closed coordinates plus its gaps at the given ones (`connect_cost` a metre, so the normal
+  directions have rows and Gauss-Newton's normal equations stay whole); the exact Jacobian (`_level2.jacobian`,
+  `_level2_wide.Wide.exact`) is the closed point's through the closure's tangent ([0 I] less the least change's of
+  [G_c G_q], every coordinate on its bound held, exact on the connects; `_level2.closed_jacobian`),
   its gap rows after each frame's place rows; `_level2_lm.Set` and `polished` put every kept point back on the
   connects (`Problem.closed`), and `finished` gives the closed angles; scipy's trf (host or wide) reads the same
   residuals. No closure ends open unseen (failures propagate): a point level 2 keeps or gives back with a gap over

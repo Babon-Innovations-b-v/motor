@@ -18,7 +18,7 @@ from scipy.sparse import csc_matrix, diags, lil_matrix
 from scipy.sparse.linalg import spsolve
 from scipy.spatial.transform import Rotation
 
-from motor.fit._frames import BOUND_SLACK, CLOSE_PASSES, held_change, weights
+from motor.fit._frames import BOUND_SLACK, held_change, weights
 
 POLISHED = 1e-10  # the free gradient a Gauss-Newton polish takes level 2's end to (scipy's trf/lsmr stalls 2.5-3 mm short, #70)
 POLISH_ROUNDS = 80  # Gauss-Newton converges linearly here (about 0.64 a round): 30 rounds left 21 of 70 tuning cases at 1.5e-10 to 4.2e-9 (2026-10-31)
@@ -28,6 +28,11 @@ FLOOR = 1e-8  # the free gradient a stalled polish may stand at (14 of 70 tuning
 BOUND_HELD = 1e-5  # an unknown this near its bound is held there by the polish
 CLOSED = 1e-12  # metres: a connect's gap this small ends the closure's Newton steps (`Problem.closure`; quadratic, so
 # a step's 1e-8 is ~1e-16 after one more)
+CLOSE_MOST = 16  # Newton steps a frame's closure takes at most (`Problem.closure`; pinned, then again unpinned). From
+# a trial far off the connects 4 left the commercial seed step's 17.7 mm open (2026-12-06, every body raised). Measured
+# 2026-12-06 with a cap of 100: every closure that closed did so within 11 steps (g01's seed step, 15 clips: start
+# gaps to 156 mm; the fit test's girdle opened -1/0/1 rad at its five joints through staged: 10), none between 11 and
+# 100 (a frame its pins leave open never closes pinned)
 OPEN_MOST = 1e-9  # metres: a connect's gap a kept point's closure may leave (`Problem.closed` raises over it, a trial
 # over it is refused); the fit test's LEVEL2_CLOSED_MM. Measured 2026-12-06: every kept point's closure under 1e-12 (the
 # girdle toy and the commercial mean squat), the squat's LM trials up to 3.3e-9 (each refused by its cost)
@@ -252,10 +257,13 @@ class Problem:
     def closure(self, unknowns):
         """Every frame's coordinates put on the model's connects (Seth's acromioclavicular joint) at the unknowns'
         constants (laid on the model), as level 3 puts its poses (`_frames.closed`, the card's `_solve.Closure`): up to
-        CLOSE_PASSES Newton steps on the gaps alone until they are under CLOSED, each the least change of the frame's
+        CLOSE_MOST Newton steps on the gaps alone until they are under CLOSED, each the least change of the frame's
         coordinates meeting their linearisation (`_frames.held_change`: a coordinate on its bound it pushes out held),
-        clipped into the bounds; every frame's poses and mappings a pass in one array pass. A `Closure`; the last one
-        kept, and as the closure of its own closed point too (the same point, its gaps and their Jacobian there); None
+        clipped into the bounds; every frame's poses and mappings a pass in one array pass. A coordinate on its bound
+        as given stays there (so the closure is smooth where the polish holds a coordinate on its bound, and its
+        tangent, every coordinate on its bound at the closed point held, exact): a frame those pins leave open after
+        CLOSE_MOST steps is closed again from its given coordinates with them free. A `Closure`; the last one kept,
+        and as the closure of its own closed point too (the same point, its gaps and their Jacobian there); None
         without connects. Its `left`: the largest gap at the values (the passes spent, or a bound held it)."""
         if not self.connects:
             return None
@@ -268,26 +276,31 @@ class Problem:
         found, ending = (Closure(frames, width, held, 3 * len(self.connects)) for _ in range(2))
         point = np.array(unknowns, dtype=float)
         values = point[held:].reshape(frames, width)
-        moving, held_at = list(range(frames)), np.zeros((frames, width), dtype=bool)
-        for closing in range(CLOSE_PASSES + 1):
+        given, steps, moving = values.copy(), np.zeros(frames, dtype=int), list(range(frames))
+        pinned = (values <= low + BOUND_SLACK) | (values >= high - BOUND_SLACK)
+        while moving:
+            first = not steps.any()
             poses = self.poses(point)
             mappings = self.mappings(poses, values)
             for frame in list(moving):
                 gaps, across = self.gap_rows(poses[frame], mappings[frame])
-                if closing == 0:
+                if first:
                     found.gaps[frame], found.across[frame] = gaps, across
                 ending.gaps[frame], ending.across[frame] = gaps, across
-                change, held_at[frame] = held_change(across[:, held:], gaps, values[frame] <= low + BOUND_SLACK,
-                                                     values[frame] >= high - BOUND_SLACK)
-                if closing == CLOSE_PASSES or np.abs(gaps).max() <= CLOSED:
+                if np.abs(gaps).max() <= CLOSED:
+                    moving.remove(frame)
+                elif steps[frame] == CLOSE_MOST and pinned[frame].any():
+                    values[frame], pinned[frame], steps[frame] = given[frame], False, -1
+                elif steps[frame] == CLOSE_MOST:
                     moving.remove(frame)
                 else:
+                    change = held_change(np.where(pinned[frame][None, :], 0.0, across[:, held:]), gaps,
+                                         values[frame] <= low + BOUND_SLACK, values[frame] >= high - BOUND_SLACK)[0]
                     values[frame] = np.clip(values[frame] + change, low, high)
-            if not moving:
-                break
+                steps[frame] += 1
         found.values, found.left = values, float(np.abs(ending.gaps).max())
-        for frame in range(frames):
-            gap_turns = np.where(held_at[frame][None, :], 0.0, ending.across[frame, :, held:])
+        for frame, held_at in enumerate((values <= low + BOUND_SLACK) | (values >= high - BOUND_SLACK)):
+            gap_turns = np.where(held_at[None, :], 0.0, ending.across[frame, :, held:])
             found.tangents[frame, :, held:] = np.eye(width)
             found.tangents[frame] -= np.linalg.lstsq(gap_turns, ending.across[frame], rcond=None)[0]
         ending.values, ending.tangents, ending.left = found.values, found.tangents, found.left
@@ -302,7 +315,7 @@ class Problem:
             return unknowns
         if closure.left > OPEN_MOST:
             raise ArithmeticError(f"level 2's closure left a connect {1000 * closure.left:.2e} mm open after "
-                                  f"{CLOSE_PASSES} Newton steps")
+                                  f"{CLOSE_MOST} Newton steps")
         found = np.array(unknowns, dtype=float)
         found[len(self.slots):] = closure.values.ravel()
         return found
@@ -312,9 +325,9 @@ class Closure:
     """Every frame's coordinates put on the connects (`Problem.closure`): `values` (frames x width); the gaps (frames
     x 3 a connect) and their Jacobian `across` (frames x gaps x (constants + width)) at the coordinates as given; the
     `tangents` (frames x width x (constants + width)), the closed coordinates' derivative in the constants and the
-    frame's coordinates at the closed point: [0 I] less the least change's (its held coordinates' columns zero) of
-    [G_c G_q], exact on the connects (a step's linearisation there meets them to first order); `left`, the largest
-    gap at `values`."""
+    frame's coordinates at the closed point: [0 I] less the least change's (the columns of its coordinates on a
+    bound zero) of [G_c G_q], exact on the connects (a step's linearisation there meets them to first order); `left`,
+    the largest gap at `values`."""
 
     def __init__(self, frames, width, held, gaps):
         self.values = np.zeros((frames, width))

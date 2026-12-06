@@ -156,6 +156,12 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red). `_level2_lm.Set.tried`'s and `polished`'s
   `closed` dropped stayed green on the girdle until it was opened (next); on the commercial mean body's squat level 2
   without them (before they were made) ran 200 rounds unsettled (gradient 3.1e-3) and the polish raised.
+- (2026-12-06) _constants.CLOSE_MOST made 4 (level 2's closure 4 plain Newton steps, as it was): the girdle opened
+  FAR_OPEN is left 3.58 mm open and `closed` raises (level_2_ends_settled red); every commercial body's seed step
+  raised so in the polish's first trial (g01: 17.7 mm open). `Problem.closure`'s `pinned` made all False (a
+  coordinate on its bound released as `held_change` alone decides): level 2's Jacobian at the girdle opened
+  BOUND_OPEN 0.167 off differences, 0.159 with the tangent's held set its last solve's as it was
+  (level_2_ends_settled red); so g01's polish stood at a free gradient of 0.92 for 80 rounds and raised.
 - (2026-12-06) on the girdle opened EARLY_OPEN rad at the clavicle (level_2_ends_settled red each):
   `_level2_lm.Set.__init__`'s `problem.closed(begin.copy())` made `begin.copy()`: the card LM's start 44.8 mm open,
   no step kept; `Set.tried`'s `whole = self.problem.closed(whole)` dropped: its kept steps 37.8 mm open;
@@ -233,6 +239,12 @@ LEVEL3_FRAMES, LEVEL3_DEG, LEVEL3_MM = 17, 0.01, 0.01
 # the girdle's connect after each of the card's first EARLY_STEPS steps, and mink's pose with the clavicle EARLY_OPEN
 # rad off put back on it (`_frames.closed`), closed within LEVEL3_MM
 EARLY_STEPS, EARLY_OPEN = 3, 0.3
+# level 2's closure from the girdle opened far (`level_2_ends_settled`), radians at each joint: 4 plain Newton steps
+# leave it 3.58 mm open, 8 close it to 2e-13 mm (2026-12-06; commercial g01's polish trial left 17.7 mm after 4)
+FAR_OPEN = {"prot": 1.0, "abd": -1.0, "upward": 1.0, "wing": 1.0}
+# the girdle opened BOUND_OPEN rad at each joint and closed: 18 of its coordinates on a bound, where level 2's
+# Jacobian is checked again (2026-12-06: 0.144 off differences when the closure released them, 1.2e-10 pinned)
+BOUND_OPEN = {"prot": -1.0, "elev": -1.0, "abd": -1.0, "upward": -1.0, "wing": -1.0}
 SETTLED_GRADIENT = 1e-10  # the free gradient level 2 ends at, absolute (2026-10-30: scipy's trf/lsmr alone left 2.5e-7)
 # level 2 on the girdle (`level_2_ends_settled`), its shoulder blade's bodies one group (GIRDLE_BLADE: its inside joints
 # unknowns, their moves opening the connect): the AC joint closed on every solved frame within LEVEL2_CLOSED_MM, scipy's
@@ -1359,10 +1371,11 @@ def level_2_ends_settled():
     GIRDLE_BLADE) level 2 holds the AC connect exactly (`_constants.Problem.closure`, owner 2026-12-06): scipy's trf
     on the exact Jacobian and the card's LM both end with the joint closed within LEVEL2_CLOSED_MM on every frame,
     within LEVEL2_APART_MM and LEVEL2_APART_DEG of each other, settled under SETTLED_GRADIENT; the residuals' exact
-    Jacobian on the connect is central differences' within LEVEL2_EXACT off the bounds. From the girdle opened
-    EARLY_OPEN rad at the clavicle every point level 2 keeps is on the connect within LEVEL2_CLOSED_MM: the card LM's
-    start and each step it keeps (at least one), the polish's answer given no free unknown and moving only the
-    constants; with no closing step a trial left open is refused and a point left open raises."""
+    Jacobian on the connect is central differences' within LEVEL2_EXACT off the bounds, at a closed point and at one
+    with coordinates on their bounds (BOUND_OPEN). From the girdle opened EARLY_OPEN rad at the clavicle every point
+    level 2 keeps is on the connect within LEVEL2_CLOSED_MM: the card LM's start and each step it keeps (at least
+    one), the polish's answer given no free unknown and moving only the constants, and the closure of the girdle
+    opened far (FAR_OPEN); with no closing step a trial left open is refused and a point left open raises."""
     from motor import fit
     import numpy as np
     from motor.fit._card._level2 import jacobian
@@ -1440,13 +1453,21 @@ def level_2_on_the_girdle_holds_its_connect(folder):
     opens["the polish given no free unknown"] = open_mm(polished(wide, opened, np.array([], dtype=int), bounds))
     opens["the polish moving only the constants"] = open_mm(polished(wide, opened, keep[keep < len(wide.slots)],
                                                                      bounds))
+    far = begin.copy()  # every frame's girdle FAR_OPEN rad off at each of its joints: a trial far off the connect
+    for name, amount in FAR_OPEN.items():
+        far[len(wide.slots) + 6 + wide.leading.index(fitting.model.joint(name).id)::wide.width] += amount
+    wide.problem.kept = {}
+    try:
+        opens["the closure of the girdle opened far"] = open_mm(wide.closed(np.clip(far, *bounds)))
+    except ArithmeticError as error:
+        problems += [f"the girdle opened far is not put back on its connect: {error}"]
     problems += [f"{name} leaves the opened girdle's AC joint {gap:.2e} mm open" for name, gap in opens.items()
                  if gap > LEVEL2_CLOSED_MM]
     problems += [] if kept else ["the card LM kept no step from the opened girdle"]
     lm = Set(wide, opened, keep, bounds)
     lm.linearised()
-    before, lam, passes, asked = lm.whole, lm.lam, _constants.CLOSE_PASSES, "the LM's trial"
-    _constants.CLOSE_PASSES, wide.problem.kept = 0, {}  # no Newton step: every closure leaves the joint open
+    before, lam, passes, asked = lm.whole, lm.lam, _constants.CLOSE_MOST, "the LM's trial"
+    _constants.CLOSE_MOST, wide.problem.kept = 0, {}  # no Newton step: every closure leaves the joint open
     try:
         lm.tried(steps([lm.arrow], [lm.lam])[0])
         problems += [] if lm.whole is before and lm.lam > lam else ["level 2's LM kept a trial its closure left open"]
@@ -1456,21 +1477,27 @@ def level_2_on_the_girdle_holds_its_connect(folder):
     except ArithmeticError as error:
         problems += [] if asked == "closed" else [f"level 2's LM raised on a trial left open, not refused: {error}"]
     finally:
-        _constants.CLOSE_PASSES = passes
+        _constants.CLOSE_MOST = passes
     problem = Problem(fitting, start, turns, points, fitting.neutral(), free)
-    point = problem.start()
-    point[len(problem.slots):] += np.random.default_rng(4).normal(0.0, 0.02, point.size - len(problem.slots))
-    point = problem.closed(point)
-    exact, differences = jacobian(problem, point).toarray(), []
-    for column in range(point.size):
-        moved = [point.copy(), point.copy()]
-        moved[0][column] += 1e-6
-        moved[1][column] -= 1e-6
-        differences.append((problem.residuals(moved[0]) - problem.residuals(moved[1])) / 2e-6)
     low, high = problem.bounds()
-    inner = (point > low + 1e-5) & (point < high - 1e-5)
-    off = float(np.abs(exact - np.array(differences).T)[:, inner].max() / np.abs(exact).max())
-    return problems + ([] if off <= LEVEL2_EXACT else [f"level 2's Jacobian on the connect {off:.2e} off differences"])
+    noisy, bounded = problem.start(), problem.start()
+    noisy[len(problem.slots):] += np.random.default_rng(4).normal(0.0, 0.02, noisy.size - len(problem.slots))
+    for name, amount in BOUND_OPEN.items():
+        bounded[len(problem.slots) + 6 + problem.leading.index(fitting.model.joint(name).id)::problem.width] += amount
+    for given in (noisy, np.clip(bounded, low, high)):
+        point = problem.closed(given)
+        exact, differences = jacobian(problem, point).toarray(), []
+        for column in range(point.size):
+            moved = [point.copy(), point.copy()]
+            moved[0][column] += 1e-6
+            moved[1][column] -= 1e-6
+            differences.append((problem.residuals(moved[0]) - problem.residuals(moved[1])) / 2e-6)
+        inner = (point > low + 1e-5) & (point < high - 1e-5)
+        off = float(np.abs(exact - np.array(differences).T)[:, inner].max() / np.abs(exact).max())
+        on = int(((point <= low + 1e-9) | (point >= high - 1e-9))[len(problem.slots):].sum())
+        problems += [] if off <= LEVEL2_EXACT else [f"level 2's Jacobian on the connect {off:.2e} off differences "
+                                                    f"({on} coordinates on a bound)"]
+    return problems
 
 
 def a_step_the_cost_cannot_see_is_judged_by_its_gradient():
