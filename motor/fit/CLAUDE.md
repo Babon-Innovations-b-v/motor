@@ -13,8 +13,9 @@ staying the judged measure; one kernel for the CPU and the card), `_frozen.py` m
 - **Reuse, not handwritten maths** (owner, 2026-10-28): per frame mink 1.3.0 (Apache-2.0, pinned in
   `pyproject.toml` with qpsolvers 4.13.0 and daqp 0.10.3), its `FrameTask`s for the
   groups' turns (orientation only, on the calibration sites) and the places (position only, each target's turn its
-  site's own so the error is the plain place error), `EqualityConstraintTask` as a hard constraint (the couplings,
-  OpenSim's default), `ConfigurationLimit` on the leading joints only, `DofFreezingTask` for the fingers; the
+  site's own so the error is the plain place error), `EqualityConstraintTask` as a hard constraint (the couplings
+  and connects, Seth's AC joint; OpenSim's default; the card holds the connects too, `_card/CLAUDE.md`),
+  `ConfigurationLimit` on the leading joints only, `DofFreezingTask` for the fingers; the
   constants by scipy's `least_squares` with bounds. No handwritten iterative solver here; never bring one back.
   One exception, the owner's (2026-11-03, "yes make", #70 comment 6607949871, to the card plan's step 2 in comment
   6607775555): level 2's constants by our own Levenberg-Marquardt with the Schur complement on the card

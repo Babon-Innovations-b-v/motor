@@ -1,6 +1,7 @@
 """A site's place and a link frame's turn on the card with their own offset and weight per problem (rows from several
 bodies or level-1 sets in one batch): Newton's IKObjectivePosition and IKObjectiveRotation with the offset and weight
-read per problem instead of one for all."""
+read per problem instead of one for all; and MuJoCo's connect equality (`ConnectPerProblem`), one link's point less the
+other's, the rows `_step` holds exactly."""
 import warp as wp
 from newton import ik
 
@@ -50,6 +51,83 @@ class PlacePerProblem(ik.IKObjectivePosition):
         wp.launch(_place_jacobian, dim=[body_q.shape[0], model.joint_dof_count],
                   inputs=[self.link_index, self.offsets, self.weights, self.affects_dof, body_q, joint_S_s,
                           start_idx], outputs=[jacobian], device=self.device)
+
+
+@wp.kernel(enable_backward=False)
+def _connect_residuals(body_q: wp.array2d[wp.transform], first_link: int, first_offset: wp.array[wp.vec3],
+                       second_link: int, second_offset: wp.array[wp.vec3], start_idx: int,
+                       problem_of: wp.array[wp.int32], residuals: wp.array2d[wp.float32]):
+    row = wp.tid()
+    problem = problem_of[row]
+    gap = (wp.transform_point(body_q[row, first_link], first_offset[problem])
+           - wp.transform_point(body_q[row, second_link], second_offset[problem]))
+    for axis in range(3):
+        residuals[row, start_idx + axis] = gap[axis]
+
+
+@wp.func
+def _point_rate(motion: wp.spatial_vector, point: wp.vec3):
+    """A world point's velocity under a dof's world twist."""
+    return wp.vec3(motion[0], motion[1], motion[2]) + wp.cross(wp.vec3(motion[3], motion[4], motion[5]), point)
+
+
+@wp.kernel(enable_backward=False)
+def _connect_jacobian(body_q: wp.array2d[wp.transform], first_link: int, first_offset: wp.array[wp.vec3],
+                      first_affects: wp.array[wp.uint8], second_link: int, second_offset: wp.array[wp.vec3],
+                      second_affects: wp.array[wp.uint8], joint_s: wp.array2d[wp.spatial_vector], start_idx: int,
+                      jacobian: wp.array3d[wp.float32]):
+    problem, dof = wp.tid()
+    motion = joint_s[problem, dof]
+    rate = wp.vec3(0.0, 0.0, 0.0)
+    if first_affects[dof] != 0:
+        rate += _point_rate(motion, wp.transform_point(body_q[problem, first_link], first_offset[problem]))
+    if second_affects[dof] != 0:
+        rate -= _point_rate(motion, wp.transform_point(body_q[problem, second_link], second_offset[problem]))
+    for axis in range(3):
+        jacobian[problem, start_idx + axis, dof] = rate[axis]
+
+
+class ConnectPerProblem(ik.IKObjective):
+    """MuJoCo's connect equality: the first link's point less the second's (m, unweighted), offsets [problems] vec3
+    in each link's frame; analytic only. Its rows are held, not fitted (`_step.damped_step`'s `held`), so it goes
+    after every fitted objective; each end's dofs are Newton's own IKObjectivePosition's (`ends`)."""
+
+    def __init__(self, first_link, first_offsets, second_link, second_offsets):
+        super().__init__()
+        self.links, self.offsets = (first_link, second_link), (first_offsets, second_offsets)
+        self.ends = [ik.IKObjectivePosition(link, wp.vec3(0.0, 0.0, 0.0), offsets)
+                     for link, offsets in zip(self.links, self.offsets)]
+
+    def residual_dim(self):
+        return 3
+
+    def supports_analytic(self):
+        return True
+
+    def bind_device(self, device):
+        super().bind_device(device)
+        for end in self.ends:
+            end.bind_device(device)
+
+    def set_batch_layout(self, total_residuals, residual_offset, n_batch):
+        super().set_batch_layout(total_residuals, residual_offset, n_batch)
+        for end in self.ends:
+            end.set_batch_layout(total_residuals, residual_offset, n_batch)
+
+    def init_buffers(self, model, jacobian_mode):
+        for end in self.ends:
+            end.init_buffers(model, jacobian_mode)
+
+    def compute_residuals(self, body_q, joint_q, model, residuals, start_idx, problem_idx):
+        wp.launch(_connect_residuals, dim=body_q.shape[0],
+                  inputs=[body_q, self.links[0], self.offsets[0], self.links[1], self.offsets[1], start_idx,
+                          problem_idx], outputs=[residuals], device=self.device)
+
+    def compute_jacobian_analytic(self, body_q, joint_q, model, jacobian, joint_S_s, start_idx):
+        wp.launch(_connect_jacobian, dim=[body_q.shape[0], model.joint_dof_count],
+                  inputs=[body_q, self.links[0], self.offsets[0], self.ends[0].affects_dof, self.links[1],
+                          self.offsets[1], self.ends[1].affects_dof, joint_S_s, start_idx], outputs=[jacobian],
+                  device=self.device)
 
 
 @wp.func
@@ -172,8 +250,25 @@ def _turn_residuals_wide(body_q: wp.array2d[wp.transformd], target: wp.array[wp.
         residuals[row, start_idx + axis] = wp.float64(weight[problem]) * turn[axis]
 
 
+@wp.kernel(enable_backward=False)
+def _connect_residuals_wide(body_q: wp.array2d[wp.transformd], first_link: int, first_offset: wp.array[wp.vec3],
+                            second_link: int, second_offset: wp.array[wp.vec3], start_idx: int,
+                            problem_of: wp.array[wp.int32], residuals: wp.array2d[wp.float64]):
+    row = wp.tid()
+    problem = problem_of[row]
+    gap = (wp.transform_point(body_q[row, first_link], _wide(first_offset[problem]))
+           - wp.transform_point(body_q[row, second_link], _wide(second_offset[problem])))
+    for axis in range(3):
+        residuals[row, start_idx + axis] = gap[axis]
+
+
 def wide_residuals(objective, body_q, start_idx, problem_of, residuals):
     """One objective's residuals in float64 into residuals [rows, count] from body_q [rows, bodies] transformd."""
+    if isinstance(objective, ConnectPerProblem):
+        wp.launch(_connect_residuals_wide, dim=body_q.shape[0],
+                  inputs=[body_q, objective.links[0], objective.offsets[0], objective.links[1], objective.offsets[1],
+                          start_idx, problem_of], outputs=[residuals], device=body_q.device)
+        return
     if isinstance(objective, PlacePerProblem):
         kernel, target = _place_residuals_wide, objective.target_positions
     elif isinstance(objective, TurnPerProblem):

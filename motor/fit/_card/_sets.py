@@ -10,7 +10,7 @@ from scipy.spatial.transform import Rotation
 
 from motor.fit._skin import PosedSkins
 
-from ._clip import card
+from ._clip import card, connect_objectives
 from ._objective import PlacePerProblem, TurnPerProblem
 from ._seeds import newton_order
 from ._solve import solved_in_chunks
@@ -89,6 +89,8 @@ class Sets:
             objectives += [PlacePerProblem(base.link(site), card(offsets[mark][rows], wp.vec3),
                                            card(points[rows, mark], wp.vec3), card(place_costs[rows, mark], wp.float32))
                            for mark, site in enumerate(base.place_sites)]
+            objectives += connect_objectives(base.body, base.mjm,
+                                             lambda point: card(np.tile(point, (stop - start, 1)), wp.vec3))
             return ik.IKSolver(base.model, stop - start, objectives, optimizer="lm",
                                jacobian_mode=ik.IKJacobianType.ANALYTIC)._impl
         return made

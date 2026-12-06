@@ -1,7 +1,7 @@
 """A clip's level 3 on the card (#70, plan step 5's first piece): the card loop (`_solve`) set up from a fitted MuJoCo
-model as `../_frames.Frames` sets mink up (the turns' and the markers' sites and costs, the couplings held, the leading
-joints in their followers-free ranges, the frozen dofs), every frame one row seeded on its own (`_seeds`). The
-prototype's setup (the card build's gate.py) made production; mink in `../_frames.py` stays the reference."""
+model as `../_frames.Frames` sets mink up (the turns' and the markers' sites and costs, the couplings and connects
+held, the leading joints in their followers-free ranges, the frozen dofs), every frame one row seeded on its own
+(`_seeds`). The prototype's setup (the card build's gate.py) made production; mink in `../_frames.py` stays the reference."""
 import weakref
 from types import SimpleNamespace
 
@@ -11,7 +11,7 @@ import warp as wp
 from scipy.spatial.transform import Rotation
 
 from ._forward import Exact
-from ._objective import PlacePerProblem, TurnPerProblem
+from ._objective import ConnectPerProblem, PlacePerProblem, TurnPerProblem
 from ._project import Projection
 from ._seeds import newton_order
 from ._skin_step import BoneSkin
@@ -30,6 +30,31 @@ def couplings(mjm):
              np.array(mjm.eq_data[index, :5], dtype=float))
             for index in range(mjm.neq)
             if int(mjm.eq_type[index]) == int(mujoco.mjtEq.mjEQ_JOINT) and mjm.eq_active0[index]]
+
+
+def connects(mjm):
+    """The model's active connect equalities [(first body, its point, second body, its point)], each point in its
+    body's frame: a site pair's sites, else MuJoCo's two anchors (Seth's acromioclavicular joint, AC_r and AC_l)."""
+    found = []
+    for index in range(mjm.neq):
+        if int(mjm.eq_type[index]) != int(mujoco.mjtEq.mjEQ_CONNECT) or not mjm.eq_active0[index]:
+            continue
+        first, second = int(mjm.eq_obj1id[index]), int(mjm.eq_obj2id[index])
+        if int(mjm.eq_objtype[index]) == int(mujoco.mjtObj.mjOBJ_SITE):
+            found.append((int(mjm.site_bodyid[first]), np.array(mjm.site_pos[first], dtype=float),
+                          int(mjm.site_bodyid[second]), np.array(mjm.site_pos[second], dtype=float)))
+        else:
+            found.append((first, np.array(mjm.eq_data[index, :3], dtype=float), second,
+                          np.array(mjm.eq_data[index, 3:6], dtype=float)))
+    return found
+
+
+def connect_objectives(body, mjm, offsets_of):
+    """Each of `mjm`'s connects (`connects`) as a `ConnectPerProblem` on Newton's bodies (`body`: name to index),
+    `offsets_of(point)` a point's card array of rows."""
+    return [ConnectPerProblem(body[mjm.body(first).name], offsets_of(first_point), body[mjm.body(second).name],
+                              offsets_of(second_point))
+            for first, first_point, second, second_point in connects(mjm)]
 
 
 def coordinate_bounds(limited):
@@ -145,6 +170,8 @@ class Clip:
                                            card(points[start:stop, mark], wp.vec3),
                                            card(np.full(rows, cost), wp.float32))
                            for mark, (site, cost) in enumerate(zip(self.place_sites, self.place_costs))]
+            objectives += connect_objectives(self.body, self.mjm,
+                                             lambda point: card(np.tile(point, (rows, 1)), wp.vec3))
             return ik.IKSolver(self.model, rows, objectives, optimizer="lm",
                                jacobian_mode=ik.IKJacobianType.ANALYTIC)._impl
         return made

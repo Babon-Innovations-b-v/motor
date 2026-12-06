@@ -141,6 +141,9 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-12-05) held_fingers' `filed(body) not in way` made `body != frame` (the frame body alone moves): framed on
   the third metacarpal, the lunate and capitate are held, the wrist frozen
   (a_hip_past_its_range_stops_at_its_end_and_its_follower_follows red).
+- (2026-12-06) _card._clip.connects' `continue` made unconditional (no connect held on the card): the girdle's
+  acromioclavicular gap 57.06 mm open on the card, mink's 4e-13 mm, the card 13.86 deg off mink
+  (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red).
 
 Run: .venv/bin/python motor/fit/test_the_solver_gives_back_the_pose_and_constants_that_made_its_targets.py
 """
@@ -848,6 +851,43 @@ SHOULDER_MARKS = {"thorax": [(0.1, 0.05, 0.15), (-0.1, 0.05, 0.15), (0.0, -0.08,
                   "forearm": [(0.03, -0.1, 0.0), (0.0, -0.22, -0.02)],
                   "hand": [(0.03, -0.07, 0.0), (-0.03, -0.07, 0.0)]}
 SHOULDER_FRAMES, SHOULDER_NUDGE = 9, 0.004  # the clip's frames; its markers nudged off (m), as no skin fits exactly
+# A girdle as Seth's (the commercial body's shoulder): a two-hinge clavicle and a three-hinge scapula off the thorax,
+# the arm on the scapula, the clavicle's tip held on the scapula's acromion by a site connect (AC, an equality connect
+# as Seth's AC_r and AC_l); each hinge in its own body (Newton merges a body's hinges into one D6).
+GIRDLE = """<mujoco model="girdle">
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="thorax" pos="0 0 1.2">
+      <freejoint name="root"/><geom type="box" size="0.12 0.08 0.2" mass="20"/>
+      <body name="sternal" pos="0 0.02 0.15">
+        <joint name="prot" axis="0 0 1" range="-0.6 0.6"/><geom type="sphere" size="0.01" mass="0.01"/>
+        <body name="clavicle">
+          <joint name="elev" axis="1 0 0" range="-0.4 0.6"/>
+          <geom type="capsule" fromto="0 0 0 0 0.15 0" size="0.01" mass="0.2"/>
+          <site name="AC_clavicle" pos="0 0.15 0"/>
+        </body></body>
+      <body name="abducted" pos="-0.08 0.14 0.05">
+        <joint name="abd" axis="0 0 1" range="-1 1"/><geom type="sphere" size="0.01" mass="0.01"/>
+        <body name="upturned">
+          <joint name="upward" axis="1 0 0" range="-1 1"/><geom type="sphere" size="0.01" mass="0.01"/>
+          <body name="scapula">
+            <joint name="wing" axis="0 1 0" range="-1 1"/><geom type="box" size="0.01 0.05 0.07" mass="0.3"/>
+            <site name="AC_scapula" pos="0.08 0.03 0.1"/>
+            <body name="humerus" pos="0.08 0.03 0.07">
+              <joint name="elevation" axis="1 0 0" range="-1.5 2.5"/>
+              <geom type="capsule" fromto="0 0 0 0 0 -0.28" size="0.03" mass="2"/>
+              <body name="forearm" pos="0 0 -0.28">
+                <joint name="elbow" axis="1 0 0" range="0 2.6"/>
+                <geom type="capsule" fromto="0 0 0 0 0 -0.24" size="0.02" mass="1"/>
+              </body></body></body></body></body>
+    </body></worldbody>
+  <equality><connect name="AC" site1="AC_clavicle" site2="AC_scapula"/></equality>
+</mujoco>
+"""
+GIRDLE_MARKS = {"thorax": [(0.1, 0.05, 0.15), (-0.1, 0.05, 0.15), (0.0, -0.08, -0.1)],
+                "clavicle": [(0.0, 0.1, 0.02)], "scapula": [(0.02, -0.03, 0.05), (-0.03, 0.0, -0.05)],
+                "humerus": [(0.02, -0.05, -0.1), (0.0, 0.03, -0.25)],
+                "forearm": [(0.03, 0.0, -0.1), (0.0, 0.02, -0.22)]}
 FRAMES_EXACT = 1e-12  # m and rad: level 3's card frames against MuJoCo's own mj_kinematics (float64 both)
 TWIST_EXACT = 1e-6  # its hinges' twists (float32, Newton's analytic Jacobian's) against MuJoCo's anchors and axes
 
@@ -877,6 +917,27 @@ def shoulder_clip(fitting):
     return np.array(turns), np.array(points), np.array(poses)
 
 
+def girdle_clip(fitting):
+    """The girdle's clip: (turns, points) of SHOULDER_FRAMES poses, the root walking, the clavicle protracting and
+    rising with the scapula left still (its targets pull the AC joint apart), the arm rising and the elbow bending;
+    the markers nudged SHOULDER_NUDGE off."""
+    import mujoco
+    import numpy as np
+    model, data = fitting.model, mujoco.MjData(fitting.model)
+    at = {name: int(model.jnt_qposadr[model.joint(name).id]) for name in ("prot", "elev", "elevation", "elbow")}
+    nudge, turns, points = np.random.default_rng(7), [], []
+    for frame in range(SHOULDER_FRAMES):
+        share = frame / (SHOULDER_FRAMES - 1)
+        data.qpos[:] = model.qpos0
+        data.qpos[:3] = 0.3 * share, 0.05 * share, 1.2
+        data.qpos[at["prot"]], data.qpos[at["elev"]] = 0.3 * share, 0.2 * share
+        data.qpos[at["elevation"]], data.qpos[at["elbow"]] = 0.3 + 1.2 * share, 0.2 + 1.5 * share
+        mujoco.mj_kinematics(model, data)
+        turns.append([data.site_xmat[site].reshape(3, 3) for site in fitting.frame_sites])
+        points.append(data.site_xpos[fitting.mark_sites] + nudge.normal(0, SHOULDER_NUDGE, (len(fitting.marks), 3)))
+    return np.array(turns), np.array(points)
+
+
 def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
     """Level 3 on the card at a coupled shoulder girdle (SHOULDER): the residuals' and the skin's link frames are
     MuJoCo's own float64 (`_card._forward.Exact`, mj_kinematics on the compiled model) within FRAMES_EXACT at every
@@ -884,7 +945,8 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
     reads both (never Newton's float32-built joint places, `_forward.Forward`:
     on mean's jump they stood 7.3 um off at a hand and the card stopped 0.0073 deg off mink in the girdle, sites
     0.024 mm, 2026-11-06), and its answer is mink's within LEVEL3_DEG and LEVEL3_MM on every frame, the follower on
-    its leader by the coupling."""
+    its leader by the coupling; on a girdle whose acromioclavicular joint is a site connect (GIRDLE, as Seth's), the
+    card's answer is mink's within the same and both hold the joint closed within LEVEL3_MM on every frame."""
     import mujoco
     import numpy as np
     import warp as wp
@@ -941,6 +1003,22 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
         degrees = float(np.degrees(np.abs(card[:, 7:] - mink[:, 7:]).max()))
         lead, follow = (int(model.jnt_qposadr[model.joint(name).id]) for name in ("clavicle_r2", "unrot_r2"))
         coupled = float(np.abs(card[:, follow] + card[:, lead]).max())
+        path = pathlib.Path(folder) / "girdle.xml"
+        path.write_text(GIRDLE)
+        marks = [(f"{body}{number}", body, np.array(point)) for body, points in GIRDLE_MARKS.items()
+                 for number, point in enumerate(points)]
+        fitting = Fitting(path, [(body, body, np.eye(3)) for body in GIRDLE_MARKS], marks)
+        turns, points = girdle_clip(fitting)
+        model, held = fitting.model, [fitting.model.site(name).id for name in ("AC_clavicle", "AC_scapula")]
+        girdle_mink = fit.Frames(fitting).fitted(turns, points)
+        girdle_card, _ = _level3.angles(_clip.for_fitting(fitting, path), turns, points, None,
+                                        fit.Frames(fitting).start(turns[0], points[0]))
+        placed = {"mink": toy_sites(model, girdle_mink), "card": toy_sites(model, girdle_card)}
+        open_mm = {name: 1000 * float(np.linalg.norm(found[:, held[0]] - found[:, held[1]], axis=-1).max())
+                   for name, found in placed.items()}
+        sites = list(fitting.frame_sites) + list(fitting.place_sites)
+        girdle_apart = 1000 * float(np.linalg.norm(placed["card"][:, sites] - placed["mink"][:, sites], axis=-1).max())
+        girdle_degrees = float(np.degrees(np.abs(girdle_card[:, 7:] - girdle_mink[:, 7:]).max()))
     problems = [] if max(gaps) <= FRAMES_EXACT else [f"the card's frames {max(gaps):.2e} off MuJoCo's"]
     problems += [] if not read else [f"{len(read)} of level 3's solves read Newton's joint places"]
     problems += [] if twisted <= TWIST_EXACT else [f"the card's hinge twists {twisted:.2e} off MuJoCo's"]
@@ -948,7 +1026,11 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
     problems += [] if len(driven) == solves else [f"{len(driven)} of level 3's {solves} solves on MuJoCo's twists"]
     problems += [] if degrees <= LEVEL3_DEG else [f"the card's angles {degrees:.5f} deg off mink's"]
     problems += [] if apart <= LEVEL3_MM else [f"the card's sites {apart:.5f} mm off mink's"]
-    return problems + ([] if coupled <= 1e-6 else [f"the follower {coupled:.2e} rad off its leader's coupling"])
+    problems += [] if coupled <= 1e-6 else [f"the follower {coupled:.2e} rad off its leader's coupling"]
+    problems += [f"{name}'s acromioclavicular joint {gap:.5f} mm open" for name, gap in open_mm.items()
+                 if gap > LEVEL3_MM]
+    problems += [] if girdle_degrees <= LEVEL3_DEG else [f"the card's girdle {girdle_degrees:.5f} deg off mink's"]
+    return problems + ([] if girdle_apart <= LEVEL3_MM else [f"the card's girdle sites {girdle_apart:.5f} mm off"])
 
 
 def decoy_box(model, qpos):

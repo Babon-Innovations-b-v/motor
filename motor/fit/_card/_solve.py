@@ -26,7 +26,7 @@ import numpy as np
 import warp as wp
 
 from ._forward import Forward, frames
-from ._objective import wide_residuals
+from ._objective import ConnectPerProblem, wide_residuals
 from ._per_row import rowwise
 from ._project import project, rows_of
 from ._skin_step import SKIN_CHUNK_ROWS
@@ -174,6 +174,16 @@ def _wide_residuals(optimizer, forward, joint_q, body_q, wide):
         wide_residuals(objective, body_q, start, optimizer.problem_idx, wide)
 
 
+def held_rows(optimizer):
+    """How many of the optimizer's last residual rows are held, not fitted: its connects' (`ConnectPerProblem`),
+    refused unless after every fitted objective."""
+    connected = [isinstance(objective, ConnectPerProblem) for objective in optimizer.objectives]
+    if connected != sorted(connected):
+        raise ValueError("a connect's rows must come after every fitted objective's")
+    return sum(objective.residual_dim() for objective in optimizer.objectives
+               if isinstance(objective, ConnectPerProblem))
+
+
 def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STEPS, set_places=None, row_set=None,
            skin=None, hold=None, bounds=None, marked=False, exact=None, judged_from=None):
     """Every row's pose fitted from joint_q [rows, coords] (Newton's layout): (qpos [rows, coords] in MuJoCo's
@@ -235,6 +245,7 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
     judged, lam = wp.ones(rows, dtype=wp.int32, device=device), wp.zeros(rows, dtype=wp.float32, device=device)
     kept_q, kept_residuals = wp.clone(current), wp.zeros_like(wide)
     kept_cost = wp.array(np.full(rows, np.inf), dtype=wp.float64, device=device)
+    held = held_rows(optimizer)
 
     def step():
         """One step for every row: the Jacobian, the float64 residuals, the damped step, integrate, project, stop;
@@ -260,7 +271,7 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
         wp.launch(_narrowed, dim=wide.shape, inputs=[wide], outputs=[narrow], device=device)
         wp.launch(_to_mujoco, dim=(rows, coords), inputs=[current], outputs=[qpos], device=device)
         full, norms = damped_step(reduction, jacobian, narrow, qpos, active, sets_of, held_off,
-                                  lam if judging else None, step_bounds)
+                                  lam if judging else None, step_bounds, held)
         optimizer._integrate_dq(current, dq_in=full, joint_q_out=following, joint_qd_out=velocity)
         wp.launch(_to_mujoco, dim=(rows, coords), inputs=[following], outputs=[qpos], device=device)
         project(projection, qpos, seeds, sets_of, own_bounds)

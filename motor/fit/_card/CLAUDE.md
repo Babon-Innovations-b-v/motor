@@ -17,6 +17,23 @@ before that.
   IKOptimizerLM pattern. Reduced size on MyoFullBody measured 37 (128 dofs, 40 frozen, 51 followers, no follower
   leads another, 2026-10-29), inside sm_120's shared memory (fits up to 79); the 37 kernel equals float64 to 1.6e-7
   rad on 497-residual rows, 0.43 ms a step at 136 rows, 10.4 ms at 4,000.
+- Connects held (#16, owner 2026-12-06: "go for new solver code"): MuJoCo's active connect equalities (Seth's
+  acromioclavicular AC_r and AC_l on the commercial body; the research body has none) are
+  `_objective.ConnectPerProblem` rows after every fitted objective (`_clip.connects`, `Clip` and `Sets`), held exactly as mink's
+  `EqualityConstraintTask` constraint holds them (mink already did, it reads every equality row): the step meets
+  c + C s = 0 by KKT's Schur complement on the same tile Cholesky factor (`_step._held_cholesky_kernel`, the
+  multipliers in the hold passes' release test); no projection (mink has none; the next step's linearisation closes
+  what curvature opens). Measured 2026-12-06: the girdle toy (test file) card = mink 0.0003 deg / 0.001 mm, AC closed
+  to 1e-5 mm (57 mm open without); research body bit for bit unchanged (subject2_squats1_Cam1, 240 frames). On the
+  commercial body, subject2_squats1_Cam1: AC gap 51.1 mm median (80.8 max) -> 0.00 (0.04), yet the girdle still does
+  not settle (held: 11 of 240 frames final after 4 sweeps, 20 after 10; open: 16 after 4; clav_prot_r over
+  SETTLED_TURN on 81-89 frames a sweep open, 16-20 held, clav_elev_r 5-12 -> 41-57): the skin rows drive it (the
+  open no-skin run settled 26 frames in 2 sweeps).
+  Mean body at level 1's tuned table (motor-commercial-20261205b): squat's region average 10.20 -> 34.92 (forearm
+  4.4 -> 96.3 %, hand 19.6 -> 87.5, LeftArm joint 15.5 -> 61.7 mm); arms_raise's chain frame 35 never stops, mink's
+  too (a 2-cycle of 0.4 rad steps along the closed girdle loop, the gap 8 mm at both ends: Gauss-Newton without the
+  hold's curvature, its multipliers times the AC's second derivative; judged steps stop with it 2.7 mm open). The
+  table was tuned with the AC open. Not shippable as is: needs the owner's call.
 - `_project.py` (`Projection`, `project`): after each step, ranges clipped, followers set to polyval of their
   leader, frozen coordinates back to the row's seed, in MuJoCo's qpos layout (Newton's quaternion order converted
   by the caller).
