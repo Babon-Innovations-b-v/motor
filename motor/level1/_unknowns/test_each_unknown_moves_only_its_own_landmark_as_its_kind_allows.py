@@ -20,6 +20,10 @@ Breaks (each applied once, seen red, reverted), in SCORE's `tuning` before the m
 - (2026-11-03) segment_ends' left-out middle (`continue`) dropped: the hips' middle counted beside both hips.
 Break (applied once, seen red, reverted), in MOTOR, 2026-12-03:
 - layout's `if axis != LONG_AXIS` dropped: a_joint_link_moves_only_across_its_bone red.
+Break (applied once, seen red, reverted), 2026-12-06:
+- layout's padded `VERTICAL` made `0`: a_held_pad_moves_only_through_the_sole red (the pad slides along the sole).
+- sparsity's floor row back on the foot's region alone (`grounded` as `"foot" in regions`): the knee and PSIS miss
+  it, a_landmark_reaches_its_parents_and_childrens_rows red.
 """
 import numpy as np
 import pytest
@@ -60,6 +64,13 @@ def a_landmark_reaches_its_parents_and_childrens_rows():
     knee = next(index for index, (pool, kind, _, _) in enumerate(ENTRIES) if pool == "knee_l" and kind == "trust")
     assert list(pattern[:6, knee]) == [1, 0, 1, 1, 0, 1]
     assert pattern[:6, -1].all()  # a global weight reaches every row
+    # the floor row: the feet's lowest point rides the root and the legs, so a thigh or pelvis landmark reaches it, a
+    # hand's does not (2026-12-06)
+    hand = {"wrist_l": {"segment": "LeftHand", "solver": True, "trust": 1.0, "link": [0, 0, 0]}}
+    entries = level1.layout({**TABLE, **hand}, held=(), joints={"knee_l", "knee_r"})
+    floor = level1.sparsity(entries, [("floor", "foot")], cases=1)[0]
+    reaching = {entries[index][0] for index in np.flatnonzero(floor) if entries[index][1] == "trust"}
+    assert reaching == {"knee_l", "PSIS_l"}, reaching
 
 
 def a_pair_of_group_ends_is_one_mirrored_unknown_a_middle_one_on_the_mid_plane_within_its_reach():
@@ -101,7 +112,24 @@ def a_segment_ends_shift_is_one_mirrored_unknown_a_middle_one_never_sideways():
     assert len(level1.prior(unknowns, entries)) == sum(kind in ("link", "end") for _, kind, _, _ in entries)
 
 
-CASES = (a_joint_link_moves_only_across_its_bone, a_right_landmark_moves_mirrored,
+def a_held_pad_moves_only_through_the_sole():
+    pads = ("heel_plantar_l", "heel_plantar_r")
+    table = {**TABLE, **{name: {"segment": segment, "solver": True, "trust": 1.0, "link": [0.01, -0.017, 0.02]}
+                         for name, segment in zip(pads, ("LeftFoot", "RightFoot"))}}
+    assert not [entry for entry in level1.layout(table, held=pads, joints=set()) if entry[0] == pads[0]
+                and entry[1] == "link"]  # held: no link of its own
+    entries = level1.layout(table, held=pads, joints=set(), padded=pads)
+    links = [index for index, (pool, kind, _, _) in enumerate(entries) if pool == pads[0] and kind == "link"]
+    assert [entries[index][2] for index in links] == [level1.VERTICAL]
+    unknowns = np.zeros(len(entries))
+    unknowns[links] = 2.0
+    rows, _ = level1.applied(unknowns, entries, {name: row["link"] for name, row in table.items()}, table,
+                             {"marker goal": 1.0, "end weight": 1.0})
+    for name in pads:  # both sides the same height, nothing else of the link moved
+        assert np.allclose(rows[name]["link"], [0.01, -0.017 + 2 * level1.LINK_UNIT, 0.02])
+
+
+CASES = (a_joint_link_moves_only_across_its_bone, a_right_landmark_moves_mirrored, a_held_pad_moves_only_through_the_sole,
          a_landmark_reaches_its_parents_and_childrens_rows,
          a_pair_of_group_ends_is_one_mirrored_unknown_a_middle_one_on_the_mid_plane_within_its_reach,
          a_segment_ends_shift_is_one_mirrored_unknown_a_middle_one_never_sideways)

@@ -87,6 +87,24 @@ def skin_parts(clip, rig, segments, worlds):
                     for frame in frames], skins) for name in sorted(set(labels))}
 
 
+def floor_parts(clip, rig, segments, worlds):
+    """`TapedMeasures`' floor on `per_frame_model`: the feet's colliders' surface points (`following.feet_colliders`,
+    `contact.geom_surface` laid by each geom's place and turn in its body's frame) [(link, local point)] frame by frame
+    over every frame of `worlds`, the link shifted copy by copy, and each frame's floor (m: min(0, SOMA's lowest skin
+    point, `fit/_card/_measure.skin_lowest`)), as `following.under_floor` measures them."""
+    from scipy.spatial.transform import Rotation
+    from motor import following
+    from motor.contact import geom_surface
+    from motor.fit._card._measure import skin_lowest
+    mjm, bodies, parts = clip.mjm, clip.model.body_count, []
+    for geom in following.feet_colliders(mjm):
+        turn = Rotation.from_quat(mjm.geom_quat[geom], scalar_first=True).as_matrix()
+        link = clip.body[mjm.body(int(mjm.geom_bodyid[geom])).name]
+        parts += [(link, local) for local in geom_surface(mjm, geom) @ turn.T + mjm.geom_pos[geom]]
+    floors = np.minimum(0.0, np.asarray(skin_lowest(rig, segments, worlds)) / 1000)
+    return [(link + frame * bodies, local) for frame in range(len(worlds)) for link, local in parts], floors
+
+
 def turn_groups(clip, segments, worlds):
     """`TapedMeasures`' turns on `per_frame_model`: {segment: (FRAME_BODY's link per frame, identity offset, SOMA's
     turn per frame x y z w)}, the judged table folded into SOMA's side (TO_OWN.T @ the world's turn @

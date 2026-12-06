@@ -54,10 +54,10 @@ def exact_stacked(blocks, unknowns, entries):
 
 
 def laid_out(table):
-    """Level 1's unknowns over the landmark `table` (`level1.layout`): links, trusts, every segment end's shift
-    (`level1.segment_ends`), the two global weights."""
+    """Level 1's unknowns over the landmark `table` (`level1.layout`): links (the held plantar pads' vertical part
+    only, `landmarks.PADS`), trusts, every segment end's shift (`level1.segment_ends`), the two global weights."""
     return level1.layout(table, held=landmarks.HELD, joints=set(),
-                         shifted=level1.segment_ends(groups(), landmarks.SOMA_MIDDLES))
+                         shifted=level1.segment_ends(groups(), landmarks.SOMA_MIDDLES), padded=landmarks.PADS)
 
 
 def worker_set(unknowns, entries, table, rig):

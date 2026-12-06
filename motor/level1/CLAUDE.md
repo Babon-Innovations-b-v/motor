@@ -42,6 +42,38 @@ A trial point a body's level 3 does not stop on (an evaluation's None) is refuse
 `_paired` reports each step as per-case paired changes on the fixed case set against the noise floor (same point scored twice).
 `relative` writes the trusts over the largest (the fit reads them only relative to one another, so the scale level 1 leaves them at changes nothing; the command's result_table.json); `rewritten` (in `_rewriting.py`, re-exported; moved out 2026-10-30 to keep `__init__.py` under 300 lines) writes a result into `landmarks/_table.py` (within the named body's table, #16: `RESEARCH_LANDMARKS` unless told; `centres_rewritten` the same, `RESEARCH_CENTRES`), `weight_rewritten` its global weights into their modules (MARKER_GOAL in `fit/_frames.py`, END_WEIGHT in `fit/__init__.py`).
 
+- **The pads' height and the floor term (owner, 2026-12-06)**: the plantar pads (`landmarks.PADS`) stay held in the
+  fit, but level 1 tunes each pad pair's link along the foot's own y (`layout(padded=)`, `VERTICAL`; a link unknown:
+  REACH, PRIOR, mirrored as any). The objective's third term, `floor`: per clip the feet's depth under each frame's
+  floor, min(0, SOMA's lowest skin point that frame) (owner, 2026-12-06: only real faults count), one-sided, root
+  mean square over the frames as the skin and turn rows (`following.under_floor`, the measures' "feet under floor
+  mm", CPU and card alike; the card's per-frame skin lowest `fit/_card/_measure.skin_lowest`, posed once a clip), one
+  row a case, sorted first, weighed over its own start mean square as the other terms; its exact rows are
+  `_adjoint`'s floor row. `sparsity` lets every unknown whose regions touch `GROUNDED` (pelvis, spine, thigh, shin,
+  foot) reach it: the feet's lowest point rides the root. On the commercial layout (228 unknowns, 33 rows a case) 187
+  columns reach it and the differences path's column groups go 115 to 187 (the floor row foot-only before: 59
+  columns); `--exact` runs difference none. Why the term: the commercial tuned point's feet ride 5 to 11 mm high and
+  the forefoot pokes out (feet 28.6 % outside on the mean body); the pads cut 6 mm took the feet to 16.7 % but put the
+  toe collider 2.3 mm under the floor on rigwalk.
+  Measured (mean body, 15 clips; level 1's start the commercial run's seeds, its tuned point the CPU worker on
+  motor-commercial-20261205b's result table, weights and shifts, "pads3" the same with both pads 3 mm shorter;
+  2026-12-06), the floor rows in mm, start / tuned / pads3: rigwalk 1.55 / 1.30 / 2.18 (45 to 69 of 150 frames under
+  at tuned / pads3), running 0.90 / 0.75 / 1.31, circle 1.81 / 2.25 / 3.44, lunge 5.30 / 4.93 / 5.23, kneel 36.31 /
+  40.67 / 41.36, sit_stand 37.89 / 37.47 / 38.04, squat 60.19 / 61.66 / 62.52, the rest under 1.6. The root mean
+  square was chosen over the deepest frame (the first build's row) by measurement: the deepest frame gives one frame
+  a gradient, the root mean square every frame under, and it moves more with the pads (rigwalk +68 % against +43 % for
+  3 mm). The floor term at the tuned point is 51.1 % of the objective (1.075 of 2.103; pads3 52.8 %, 1.110 of 2.102),
+  and of it squat 55.2 %, kneel 24.0 %, sit_stand 20.4 %, lunge 0.35 %, rigwalk 0.024 %. So the per-frame floor does
+  NOT yet make the term weigh rigwalk's toe-off: kneel's, sit_stand's and squat's depth sits on frames with a knee at
+  its 120 degree range end (kneel 152 of 210 frames, every one of its 147 frames under; sit_stand 38 of 46; squat 54
+  of 84), the shin hanging from the held knee and the foot 90 to 165 mm under SOMA's (squat frame 32: talus 43 mm
+  under 0, SOMA's ankle 89 mm up). Held limits are MOTOR's right answer; no link, pad or shift reaches them. Left out
+  (the owner's call, not made), the rows on frames with both knees inside their range at the tuned point: kneel 0,
+  sit_stand 5.32, squat 4.26, lunge 4.93, circle 2.25, rigwalk 1.30. Not for a run until that is decided. A run with
+  this term needs a new run folder (its unknowns and rows are new; the start point is unchanged, every new unknown 0,
+  so its seeds' angles stand); SCORE's `tools/cloud/level1/on_machine.py` reads `laid_out` and the workers' own
+  measures, so it needs no change.
+
 - **A run tunes one model body** (#16, 2026-12-03): its cases' job.json name it (`"body"`, the research body when
   none; `_evaluation.model_body`, two refused), and `python -m motor.level1` lays it (`myo.laid`) before its unknowns
   are laid out, as each worker does: the bone groups, the landmark set and the end reads level 1 starts from are that

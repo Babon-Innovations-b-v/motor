@@ -12,7 +12,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from motor import calibration
-from motor.bone_groups import COMMERCIAL_GROUPS, RESEARCH_GROUPS, sided_map
+from motor.bone_groups import COMMERCIAL_GROUPS, FEET, RESEARCH_GROUPS, groups, sided_map
 from motor.contact import surface
 from motor.fit._frozen import frozen_turn
 from motor.fit._skin import (EVERY, HAND, bone_meshes, bone_points, depth_mm, envelope, marks, region, skin as skinned,
@@ -131,6 +131,29 @@ def root_mean_square(values):
     return float(np.sqrt(np.mean(np.square(np.asarray(values, dtype=float)))))
 
 
+def feet_colliders(model):
+    """The feet's colliders (geom ids): every collider on a body of a FEET bone group (`bone_groups.groups`)."""
+    feet = {body for segment, (_, _, _, bodies) in groups().items() if segment.endswith(FEET) for body in bodies}
+    return [geom for geom in range(model.ngeom) if (model.geom_contype[geom] or model.geom_conaffinity[geom])
+            and mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, model.geom_bodyid[geom]) in feet]
+
+
+def feet_height(model, data, feet):
+    """The feet's lowest point at `data`'s pose (mm, the person's frame, the floor at 0): the least height of
+    `contact.surface`'s points of the colliders `feet` (`feet_colliders`)."""
+    return 1000 * float((surface(model, data, feet) @ TO_OWN.T)[:, 1].min())
+
+
+def under_floor(feet, skin):
+    """The feet's depth under the floor over one clip (mm; level 1's floor row, `level1.case_residuals`; owner,
+    2026-12-06): each frame's floor is min(0, SOMA's lowest skin point that frame, `skin` mm), so a frame where SOMA
+    itself goes under 0 (kneel, sit_stand) asks no more than SOMA does; its depth max(0, floor - the feet's lowest
+    point `feet` mm), one-sided as the skin's; their root mean square over the frames, as the skin and turn rows (every
+    frame under reaches the row, not the deepest alone)."""
+    return root_mean_square(np.maximum(0.0, np.minimum(0.0, np.asarray(skin, dtype=float))
+                                       - np.asarray(feet, dtype=float)))
+
+
 def measures(model, angles, rig, segments, worlds, scales):
     data = mujoco.MjData(model)
     names = [str(joint) for joint in rig["names"]]
@@ -142,6 +165,7 @@ def measures(model, angles, rig, segments, worlds, scales):
     turns = {segment: [] for segment in segments if segment in FRAME_BODY}
     frozen = {segment: [] for segment in turns}
     lowest, skin_lowest, outside, depth, deep, by_bone, hand_parts, no_fingers = [], [], {}, {}, {}, {}, {}, {}
+    feet, feet_lowest = feet_colliders(model), []
     folded = []  # the bone vertices' share outside on each skin frame whose skin folds (`fit._skin.unfolded`)
     faces, meshes = envelope(rig), bone_meshes(model)
     hand_tips = {side: soma_point(f"{side}Hand tip", rig) for side in hand}
@@ -169,6 +193,7 @@ def measures(model, angles, rig, segments, worlds, scales):
         skin = skinned(rig, segments, world)
         lowest.append(1000 * low)
         skin_lowest.append(1000 * float(skin[:, 1].min()))
+        feet_lowest.append(feet_height(model, data, feet))
         if frame % EVERY == 0:
             own, bones = bone_points(model, data, meshes)
             parts = np.array([region(bone) for bone in bones])
@@ -216,6 +241,7 @@ def measures(model, angles, rig, segments, worlds, scales):
             "lowest collider mm": [float(np.median(lowest)), float(np.min(lowest))],
             "skin lowest mm": [float(np.median(skin_lowest)), float(np.min(skin_lowest))],
             "collider under skin mm": float(np.median(np.array(skin_lowest) - np.array(lowest))),
+            "feet under floor mm": under_floor(feet_lowest, skin_lowest),
             "bones outside skin %": {key: 100 * float(np.mean(value)) for key, value in outside.items()},
             "bones outside depth mm": {key: depth_mm(value) for key, value in deep.items()},
             "outside depth p95 mm": {key: float(np.percentile(value, 95)) if value else 0.0

@@ -345,23 +345,24 @@ def touching_all(model, states, ground, up, skin):
     return found
 
 
-def surface(model, data, geoms):
-    """Points round each collider (MuJoCo's frame): its surface sampled in 26 directions (a capsule's at both ends)."""
+def geom_surface(model, geom):
+    """Points round one collider in its own frame: its surface sampled in 26 directions (a capsule's at both ends)."""
     directions = np.array([[x, y, z] for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z], float)
     directions /= np.linalg.norm(directions, axis=1, keepdims=True)
-    found = []
-    for geom in geoms:
-        size, kind = model.geom_size[geom], model.geom_type[geom]
-        if kind == mujoco.mjtGeom.mjGEOM_CAPSULE:
-            local = np.concatenate([directions * size[0] + [0, 0, size[1]], directions * size[0] - [0, 0, size[1]]])
-        elif kind == mujoco.mjtGeom.mjGEOM_BOX:
-            local = np.sign(directions) * size
-        elif kind == mujoco.mjtGeom.mjGEOM_SPHERE:
-            local = directions * size[0]
-        else:  # an ellipsoid
-            local = directions * size
-        found.append(local @ data.geom_xmat[geom].reshape(3, 3).T + data.geom_xpos[geom])
-    return np.concatenate(found)
+    size, kind = model.geom_size[geom], model.geom_type[geom]
+    if kind == mujoco.mjtGeom.mjGEOM_CAPSULE:
+        return np.concatenate([directions * size[0] + [0, 0, size[1]], directions * size[0] - [0, 0, size[1]]])
+    if kind == mujoco.mjtGeom.mjGEOM_BOX:
+        return np.sign(directions) * size
+    if kind == mujoco.mjtGeom.mjGEOM_SPHERE:
+        return directions * size[0]
+    return directions * size  # an ellipsoid
+
+
+def surface(model, data, geoms):
+    """Points round each collider (MuJoCo's frame): `geom_surface`'s, placed where the collider stands."""
+    return np.concatenate([geom_surface(model, geom) @ data.geom_xmat[geom].reshape(3, 3).T + data.geom_xpos[geom]
+                           for geom in geoms])
 
 
 def lowest_of(heights):

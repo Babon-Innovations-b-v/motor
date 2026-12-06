@@ -27,7 +27,7 @@ from motor.calibration._ends import SIDEWAYS, mirrored_starts, segment_ends, shi
 from motor.level1._rewriting import centres_rewritten, relative, rewritten, weight_rewritten  # noqa: F401  (level 1's writers, read as level1.<name>)
 from motor.level1._objective import TERMS, case_residuals, labels, weights  # noqa: F401  (read as level1.<name>)
 from motor.level1._unknowns import (END_REACH, GLOBALS, LATERAL, LINK_UNIT, LOG_UNIT, LONG_AXIS, MIRROR,  # noqa: F401
-                                    MOVES, PARENT, PRIOR, REACH, REGION, WEIGHT_REACH, applied, bounds,
+                                    MOVES, PARENT, PRIOR, REACH, REGION, VERTICAL, WEIGHT_REACH, applied, bounds,
                                     centre_members, ended, layout, mirrored, offsets, paired, prior, reached,
                                     sparsity)
 

@@ -56,6 +56,16 @@ joined_passes = constant_measures.passes
 regions = constant_measures.region_rows(np.concatenate([pose, moves]), np.zeros(9))
 region_rows = {" ".join(name): [value, pose_row.tolist(), constant_row.tolist()] for name, (value, pose_row, constant_row) in regions.items()}
 region_passes = constant_measures.passes
+floor = [part for frame in range(3) for part in ((4 * frame + 3, (0.0, 0.05, -1.2)), (4 * frame + 1, (0.05, 0.0, -0.4)))]
+floored = _measures.TapedMeasures(held, joints, to_own, turns, skins, (floor, [0.0, -0.05, 0.0]))
+point = np.concatenate([pose, moves])
+floor_row = [piece.tolist() if hasattr(piece, "tolist") else piece for piece in floored.region_rows(point, np.zeros(9))[("floor", "foot")]]
+floor_nudged = []
+for column in range(len(point)):
+    for sign in (1, -1):
+        moved = point.copy(); moved[column] += sign * step
+        floor_nudged.append(floored.region_rows(moved, np.zeros(9))[("floor", "foot")][0])
 print("JSON" + json.dumps({"taped": taped, "nudged": nudged, "step": step, "passes": passes,
                            "constant_taped": constant_taped, "constant_nudged": constant_nudged,
-                           "joined same": joined_same, "joined_poses": joined_poses, "regions": region_rows, "region passes": region_passes, "joined passes": joined_passes, "separate passes": separate_passes}))
+                           "joined same": joined_same, "joined_poses": joined_poses, "regions": region_rows, "region passes": region_passes, "joined passes": joined_passes, "separate passes": separate_passes,
+                           "floor row": floor_row, "floor nudged": floor_nudged}))

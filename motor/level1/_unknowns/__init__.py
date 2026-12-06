@@ -8,6 +8,7 @@ import numpy as np
 from motor.calibration._ends import SIDEWAYS
 
 LONG_AXIS = 1  # MyoFullBody's bodies run along their own y (OpenSim's convention): the axis a joint link keeps
+VERTICAL = 1  # the foot's (calcn's) own y, up through the sole: the one axis a held plantar pad's link moves on
 MIRROR = np.array([1.0, 1.0, -1.0])  # a right landmark's body-frame vector as its left one's
 LATERAL = 2  # the body-frame axis MIRROR flips: a middle end's centre never moves along it (the mid-plane)
 LINK_UNIT = 0.005  # metres per unknown's unit: finite-difference steps and bounds are in these units
@@ -25,6 +26,8 @@ PARENT = {"Spine1": "Hips", "Spine2": "Spine1", "Chest": "Spine2", "Neck1": "Che
                               (("Shoulder", None, "Chest"), ("Arm", "Shoulder", None), ("ForeArm", "Arm", None),
                                ("Hand", "ForeArm", None), ("Leg", None, "Hips"), ("Shin", "Leg", None),
                                ("Foot", "Shin", None), ("ToeBase", "Foot", None))}}
+GROUNDED = ("pelvis", "spine", "thigh", "shin", "foot")  # the regions whose unknowns reach the floor row: the feet's
+# lowest point rides the root (the pelvis, which the trunk's markers pull as well) and the legs below it (2026-12-06)
 REGION = {"Hips": "pelvis", "Spine1": "spine", "Spine2": "spine", "Chest": "spine", "Neck1": "spine",
           "Neck2": "spine", "Head": "head", **{f"{side}{part}": region for side in ("Left", "Right") for part, region in
                                                 (("Shoulder", "shoulder"), ("Arm", "shoulder"), ("ForeArm", "forearm"),
@@ -65,9 +68,10 @@ def ended(groups, middles):
     return {centre: sorted(segments) for centre, segments in found.items()}
 
 
-def layout(table, held, joints, ends=None, shifted=None):
-    """The unknowns: [(pool, kind, axes or None, segments)], kind "link" (axes: the body-frame components it moves)
-    or "trust", then each group end's centre ("centre": a left and right pair one, under the left's name, its three
+def layout(table, held, joints, ends=None, shifted=None, padded=()):
+    """The unknowns: [(pool, kind, axes or None, segments)], kind "link" (axes: the body-frame components it moves;
+    a held landmark none, but a held plantar pad in `padded` its VERTICAL one: owner, 2026-12-06, the pads' height
+    under the foot tuned against the floor term) or "trust", then each group end's centre ("centre": a left and right pair one, under the left's name, its three
     body-frame axes; a middle end's two, off LATERAL), then each segment end's shift ("end": a left and right pair one,
     under the left's name, the person's frame's three axes; a middle end's two, off `SIDEWAYS`; `_ends`), then each
     global weight ("global", None, None). `table` {name: row} (the harness's rows: "segment", "solver"), `held` names
@@ -83,6 +87,8 @@ def layout(table, held, joints, ends=None, shifted=None):
             axes = [axis for axis in range(3) if axis != LONG_AXIS] if any(name in joints for name in names) \
                 else [0, 1, 2]
             out.extend((pool, "link", axis, segments) for axis in axes)
+        elif pool in padded:
+            out.append((pool, "link", VERTICAL, segments))
         out.append((pool, "trust", None, segments))
     centres = {}
     for centre, segments in (ends or {}).items():
@@ -159,13 +165,15 @@ def reached(segments):
 def sparsity(entries, rows, cases):
     """The Jacobian's pattern (residuals x unknowns, 0/1): `rows` one case's labels, repeated for `cases` cases, then
     the prior's rows (each link's and centre's own). A landmark or group end reaches the rows of the groups it reaches (`reached`) and their
-    regions; a global weight every row; a trust no prior row."""
+    regions, the floor row when one of them is GROUNDED; a global weight every row; a trust no prior row."""
     links = [index for index, (_, kind, _, _) in enumerate(entries) if kind in MOVES]
     pattern = np.zeros((len(rows) * cases + len(links), len(entries)), dtype=np.int8)
     for column, (_, kind, _, segments) in enumerate(entries):
         near = reached(segments) if segments else None
         regions = {REGION[segment] for segment in near} if near else None
-        hit = [near is None or (key in regions if label == "skin" else key in near) for label, key in rows]
+        grounded = near is None or bool(regions & set(GROUNDED))
+        hit = [near is None or (grounded if label == "floor" else key in regions if label == "skin" else key in near)
+               for label, key in rows]
         pattern[:len(rows) * cases, column] = np.tile(hit, cases)
     for row, column in enumerate(links):
         pattern[len(rows) * cases + row, column] = 1

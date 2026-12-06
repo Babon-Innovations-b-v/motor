@@ -72,7 +72,8 @@ def measures_on(clip, sites, out, one):
     `_check_chained.py`)."""
     scales, segments, worlds, rig = _real.soma_of(str(out / "table.json"), str(out / "weights.json"), out, one, saved)
     return TapedMeasures(sites, _real.joint_parts(clip, scales, segments, worlds), TO_OWN,
-                         _real.turn_groups(clip, segments, worlds), _real.skin_parts(clip, rig, segments, worlds))
+                         _real.turn_groups(clip, segments, worlds), _real.skin_parts(clip, rig, segments, worlds),
+                         _real.floor_parts(clip, rig, segments, worlds))
 
 
 def jacobian(problem, unknowns):

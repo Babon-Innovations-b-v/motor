@@ -5,11 +5,15 @@ turn against SOMA's, the card's own `_turn_error`). A body batched per frame: ev
 links named per frame. Feeds `_adjoint.case_rows`. Newton's Python only. Each region's bone points' depth outside
 SOMA's posed skin (`fit/_skin.marks_kernel`'s measure: the distance to the skin's closest point when outside by the
 winding number, 0 inside): the closest point and the side are found off the tape (SOMA never moves with the pose), the
-distance to that point taped, so its row is the unit normal's (the envelope rule of a closest point)."""
+distance to that point taped, so its row is the unit normal's (the envelope rule of a closest point). The feet's floor
+row (owner, 2026-12-06): their colliders' surface points' heights, each frame's lowest's depth under that frame's
+floor taped, so its row is that point's height's, downwards (the lowest point found off the tape, the envelope rule
+again), over the depths' root mean square."""
 import numpy as np
 import warp as wp
 
 from motor.level1._adjoint._taped import _turn_error
+from motor.level1._objective import FLOOR_KEY
 
 
 @wp.kernel
@@ -187,9 +191,11 @@ class TapedMeasures:
     3 x 3 turn into SOMA's frame; `turns` {group: (link per frame, frozen offset quat x y z w, SOMA's turn per frame
     (frames, 4) x y z w, both folded into the link's frame and SOMA's)}; `skins` {region: (bone points per frame
     [[(link, local point in the link frame scaled)]], SOMA's posed skin per frame [(verts (n, 3), faces (m, 3))]), the
-    same skin for every region}."""
+    same skin for every region}; `floor` (the feet's colliders' surface points [(link, local point in the link frame)]
+    frame by frame, the same count each frame; each frame's floor height, m: min(0, SOMA's lowest skin point)), the
+    floor row's (`_real.floor_parts`)."""
 
-    def __init__(self, sites, joints, to_own, turns, skins=None):
+    def __init__(self, sites, joints, to_own, turns, skins=None, floor=None):
         device = sites.model.device
         self.sites, self.joint_names, self.turn_names = sites, sorted(joints), sorted(turns)
         self.frames = len(next(iter(joints.values()))[1]) if joints else len(next(iter(turns.values()))[0])
@@ -214,6 +220,12 @@ class TapedMeasures:
         self.turn_targets = wp.array(wanted, dtype=wp.vec4, device=device)
         self.degrees = wp.zeros(len(wanted), dtype=wp.float32, device=device, requires_grad=True)
         self.skins = _Skins(skins or {}, device, sites.model.body_count // self.frames)
+        points, floors = floor or ([], [])
+        self.floors = np.asarray(floors, dtype=np.float64)
+        self.floor_link = wp.array([link for link, _ in points], dtype=wp.int32, device=device)
+        self.floor_local = wp.array(np.array([local for _, local in points], dtype=np.float32).reshape(-1, 3),
+                                    dtype=wp.vec3, device=device)
+        self.floor_points = wp.zeros(len(points), dtype=wp.vec3, device=device, requires_grad=True)
 
     def _evaluate(self, inner, outer):
         """Forward kinematics at `inner`, then every joint difference and turn degree."""
@@ -229,6 +241,10 @@ class TapedMeasures:
                   inputs=[body_q, self.turn_links, self.turn_offsets, self.turn_targets], outputs=[self.degrees],
                   device=device)
         self.skins.evaluate(body_q, self.to_own, device)
+        if self.floor_link.shape[0]:
+            wp.launch(_bone_points, dim=self.floor_link.shape[0], inputs=[body_q, self.floor_link, self.floor_local,
+                                                                          self.to_own], outputs=[self.floor_points],
+                      device=device)
 
     def part_turns(self):
         """After an evaluation: each joint part's d (its joint and frame's difference) / d (its local point), its share
@@ -337,7 +353,9 @@ class TapedMeasures:
         with the root mean square's own gradient (a vector-Jacobian product: a skin's over its depths, `_Skins.seed`;
         a turn's over its frames' degrees), not one a link frame entry (2026-11-01: a frame's ~600 passes each ran the
         whole tape back, most of a block's time). `passes` counts them. The turns are level 1's second term (owner,
-        2026-11-03)."""
+        2026-11-03); with `floor`, ("floor", FLOOR_KEY): the feet's depth under each frame's floor (mm, root mean
+        square over the frames, `following.under_floor`) and its two rows, one pass seeded downwards on each frame's
+        lowest point's height (the lowest found off the tape: its envelope rule; owner, 2026-12-06)."""
         tape = wp.Tape()
         with tape:
             self._evaluate(inner, outer)
@@ -378,6 +396,18 @@ class TapedMeasures:
             seed[part] = degrees[part] / (self.frames * root)
             found[("turn", name)] = (root, *passed({self.degrees: wp.array(seed, dtype=wp.float32,
                                                                            device=self.degrees.device)}))
+        if self.floor_link.shape[0]:
+            heights = self.floor_points.numpy().astype(np.float64)[:, 1].reshape(len(self.floors), -1)
+            lowest = np.argmin(heights, axis=1)
+            depths = 1000.0 * np.maximum(0.0, self.floors - heights[np.arange(len(lowest)), lowest])
+            root = float(np.sqrt(np.mean(np.square(depths))))
+            if root == 0.0:
+                found[("floor", FLOOR_KEY)] = (0.0, np.zeros(pose_size), np.zeros(constant_size))
+            else:
+                seed = np.zeros((*heights.shape, 3), dtype=np.float32)
+                seed[np.arange(len(lowest)), lowest, 1] = -1000.0 * depths / (len(depths) * root)
+                found[("floor", FLOOR_KEY)] = (root, *passed({self.floor_points: wp.array(
+                    seed.reshape(-1, 3), dtype=wp.vec3, device=self.floor_points.device)}))
         return found
 
     def _measured(self, inner, outer, pose, constants):

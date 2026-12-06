@@ -2,8 +2,10 @@
 error (mm), each bone group's rotation error on the calibration table as it stands (`evaluation._measure.judged_turn`,
 deg; beside it on main's frozen table) and the share of bone vertices outside SOMA's
 posed skin by region, as `evaluation._measure.measures` gives them ("joints mm", "per joint mm", "turns deg",
-"per group deg", "bones outside skin %", "bones outside depth mm", "bones outside all %"); its other readings (tips, lengths, floor, depths)
-stay on the CPU. The frames' poses by MuJoCo's float64 kinematics (`Posed`), the joint and turn errors one Warp
+"per group deg", "bones outside skin %", "bones outside depth mm", "bones outside all %") and the feet's depth
+under each frame's floor (`following.under_floor` on the host, off `Posed`'s frames and `skin_lowest`: "feet under
+floor mm", level 1's floor row); its other readings (tips, lengths, lowest points, depths) stay on the CPU. The
+frames' poses by MuJoCo's float64 kinematics (`Posed`), the joint and turn errors one Warp
 kernel each in float64, the winding test Warp's mesh query on the card over every EVERY-th frame against the skin posed once per case
 (`Skins`: identical each evaluation); medians on the host from the per-frame arrays, as the CPU's `summary`.
 Newton's Python (mujoco, warp) and a CUDA card."""
@@ -75,6 +77,18 @@ def kept_skins(rig, segments, worlds, frames):
     return KEPT[key]
 
 
+LOWEST = {}  # {`posed_key`: SOMA's lowest skin point per frame, mm}, a clip's own
+
+
+def skin_lowest(rig, segments, worlds):
+    """SOMA's lowest skin point on every frame of `worlds` (mm, the person's frame, as `following.measures`' "skin
+    lowest mm"), posed once per `posed_key`: the floor row's per-frame floor (`following.under_floor`)."""
+    key = posed_key(rig, segments, worlds)
+    if key not in LOWEST:
+        LOWEST[key] = [1000 * float(skinned(rig, segments, world)[:, 1].min()) for world in worlds]
+    return LOWEST[key]
+
+
 class Skins:
     """SOMA's skin posed on every EVERY-th frame of one case, each a Warp mesh on the card (posed once per clip), and
     which are `kept` (`kept_skins`)."""
@@ -93,14 +107,16 @@ class Skins:
 class Posed:
     """Every frame's body and geom poses by MuJoCo's own float64 kinematics on the host (the CPU measure's; with MuJoCo
     Warp's float32 poses one bone vertex fell across the skin on heavy_kimodo, 2026-10-29), the body poses
-    on the card in float64, and the kept bone vertices of the skin frames as `fit._skin.bone_points` places them."""
+    on the card in float64, the kept bone vertices of the skin frames as `fit._skin.bone_points` places them, and
+    every frame's feet's lowest point (`feet`, mm: `following.feet_height`)."""
 
     def __init__(self, model, angles, frames):
-        data, meshes = mujoco.MjData(model), bone_meshes(model)
-        xpos, xmat, points = [], [], []
+        data, meshes, feet = mujoco.MjData(model), bone_meshes(model), cpu.feet_colliders(model)
+        xpos, xmat, points, self.feet = [], [], [], []
         for frame, qpos in enumerate(angles):
             data.qpos[:] = qpos
             mujoco.mj_kinematics(model, data)
+            self.feet.append(cpu.feet_height(model, data, feet))
             xpos.append(data.xpos.copy())
             xmat.append(data.xmat.reshape(-1, 3, 3).copy())
             if frame in frames:
@@ -199,6 +215,7 @@ def measures(model, angles, rig, segments, worlds, scales, skins=None):
             "bones outside skin %": {key: 100 * float(np.mean(value)) for key, value in outside.items()},
             "bones outside depth mm": skin_depths(depths[skins.kept], data.bones) if unfolded_any else {},
             "bones outside all %": 100 * float(np.mean(sum(outside.values(), []))) if unfolded_any else None,
+            "feet under floor mm": cpu.under_floor(data.feet, skin_lowest(rig, segments, worlds)),
             "skin folded frames": {"frames": len(folded),
                                    "all": 100 * float(folded.mean()) if len(folded) else 0.0}}
 
