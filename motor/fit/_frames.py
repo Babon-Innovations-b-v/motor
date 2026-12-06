@@ -3,7 +3,8 @@ inverse kinematics: per frame one quadratic program a step, run to convergence (
 bone groups' turns (orientation-only `FrameTask`s on the calibration sites, the main term), the landmarks' markers
 (position-only `FrameTask`s on the marker sites) weighed as OpenSim's IK weighs
 its goals (each goal's squared errors over its own count: `weights`), the model's couplings held exactly
-(`EqualityConstraintTask` as a constraint, OpenSim's default), the leading joints kept in their ranges
+(`EqualityConstraintTask` as a constraint, OpenSim's default; given a connect, Seth's acromioclavicular joint, every
+pose put back on them after its step and the steps judged: `closed`), the leading joints kept in their ranges
 (`ConfigurationLimit`), the joints no target sees frozen (`DofFreezingTask`), and given the frames' posed skins the
 bones held inside them (`SkinTask`: each kept bone vertex's depth outside, `_skin_rows`, #70 2026-11-01). Each frame
 starts from the one before."""
@@ -49,12 +50,13 @@ def solved(configuration, tasks, limits, constraints, refresh=None, judged_from=
     """mink's steps on `configuration` (from where it stands) until a step is under STEP_DONE, its own norm or the
     change it makes to the tasks' and constraints' weighted errors (a step along a direction no task sees, a gimbal's
     two cancelling joints at the shoulder's zero elevation, never ends by its own norm: #70's arms_raise): its qpos;
-    `refresh`, when given, sets the targets again before each step. With a `SkinTask`, or given `judged_from` (the
-    judged steps' first added damping, lowered on every kept step: `judged_solve`'s `decaying`, with its `gain`), the
-    steps are judged (`judged_solve`). Not converged in MOST_STEPS raises NotConverged."""
+    `refresh`, when given, sets the targets again before each step. With a `SkinTask` or a connect (`connected`), or
+    given `judged_from` (the judged steps' first added damping, lowered on every kept step: `judged_solve`'s
+    `decaying`, with its `gain`), the steps are judged (`judged_solve`). Not converged in MOST_STEPS raises
+    NotConverged."""
     if judged_from is not None:
         return judged_solve(configuration, tasks, limits, constraints, refresh, judged_from, decaying=True, gain=gain)
-    if any(isinstance(task, SkinTask) for task in tasks):
+    if any(isinstance(task, SkinTask) for task in tasks) or connected(configuration.model, constraints):
         return judged_solve(configuration, tasks, limits, constraints, refresh)
     seen = tasks + [constraint for constraint in constraints if isinstance(constraint, mink.EqualityConstraintTask)]
     for _ in range(MOST_STEPS):
@@ -72,6 +74,30 @@ def solved(configuration, tasks, limits, constraints, refresh=None, judged_from=
 
 
 LAM_FIRST, LAM_RAISE, LAM_MOST = 1e-3, 10.0, 1e8  # the judged steps' added damping (`fit._card._solve`'s)
+CLOSE_PASSES = 4  # Newton steps on the equalities alone after each step (`closed`; the card's `_solve.CLOSE_PASSES`)
+
+
+def connected(model, constraints):
+    """Whether `constraints` hold the model's equalities (an `EqualityConstraintTask`) and the model has an active
+    connect among them (Seth's acromioclavicular joint): its steps then go judged and closed (`closed`)."""
+    return (any(isinstance(constraint, mink.EqualityConstraintTask) for constraint in constraints)
+            and any(int(model.eq_type[index]) == int(mujoco.mjtEq.mjEQ_CONNECT) and model.eq_active0[index]
+                    for index in range(model.neq)))
+
+
+def closed(configuration, constraints):
+    """`configuration` put back on its equalities in place (the card's `_solve.Closure`): CLOSE_PASSES Newton steps
+    on their errors alone, each the least change over the dofs not frozen that meets their linearisation. mink's step
+    meets only the linearisation, and along the closed girdle loop its curvature left mean's arms_raise in a 2-cycle
+    of 0.4 rad steps, the joint 8 mm open at both ends (2026-12-06)."""
+    equality = next(constraint for constraint in constraints if isinstance(constraint, mink.EqualityConstraintTask))
+    frozen = [index for constraint in constraints if isinstance(constraint, mink.DofFreezingTask)
+              for index in constraint.dof_indices]
+    for _ in range(CLOSE_PASSES):
+        error = equality.compute_error(configuration)
+        jacobian = equality.compute_jacobian(configuration)
+        jacobian[:, frozen] = 0.0
+        configuration.integrate_inplace(-np.linalg.lstsq(jacobian, error, rcond=None)[0], 1.0)
 
 
 def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=LAM_FIRST, decaying=False,
@@ -84,8 +110,11 @@ def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=
     taken at no more than `first`, it lowered the cost by under `gain` of it (a target no pose reaches leaves the cost
     large, and Gauss-Newton's steps along what the reached targets see only weakly go on for good); a turned-back fit
     ends on a step under STEP_DONE or past LAM_MOST (no step lowers its cost). The card's (`fit._card._solve`) the same
-    rule."""
+    rule. Given a connect (`connected`), the start and every step's pose are put back on the equalities (`closed`)."""
     seen = tasks + [constraint for constraint in constraints if isinstance(constraint, mink.EqualityConstraintTask)]
+    closing = connected(configuration.model, constraints)
+    if closing:  # the start on the connects too: an open start's cost no closed pose may undercut
+        closed(configuration, constraints)
     kept, lam, cost = configuration.q.copy(), 0.0, np.inf
     before = weighted_errors(configuration, seen)
     for _ in range(MOST_STEPS):
@@ -112,6 +141,8 @@ def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=
         if np.linalg.norm(velocity) < STEP_DONE:
             return kept
         configuration.integrate_inplace(velocity, 1.0)
+        if closing:
+            closed(configuration, constraints)
     raise NotConverged(f"a frame's fit did not converge in {MOST_STEPS} steps (its last step "
                        f"{np.linalg.norm(velocity)})")
 

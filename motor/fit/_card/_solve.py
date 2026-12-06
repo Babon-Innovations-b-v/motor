@@ -21,7 +21,10 @@ cost (the float64 residuals' and the skin's) is not under the last kept pose's i
 damping raised LAM_RAISE times (from LAM_FIRST), a kept one lowers it (to 0 under LAM_FIRST); a row turned back stops
 when its step is under STEP_DONE or its damping passes LAM_MOST (no step lowers its cost: its minimum, though a kink),
 the stop rule's cost and change read on kept poses only (#70, 2026-11-01: the skin's depth bends where its closest
-point jumps, and the plain steps cycled for good on a sampled frame and ran away on another)."""
+point jumps, and the plain steps cycled for good on a sampled frame and ran away on another). Given connects (Seth's
+acromioclavicular joint, `_objective.ConnectPerProblem`), the start and every trial pose are put back on them
+(`Closure`) and every step is judged, as mink's frames (`../_frames.closed`): a pose off the closed girdle loop is
+never kept."""
 import numpy as np
 import warp as wp
 
@@ -50,6 +53,7 @@ ROOT_TURN = 3  # the free root's quaternion starts at coordinate 3 in both layou
 LAM_FIRST = 1e-3  # the step control's first added damping, then LAM_RAISE times each turned-back step
 LAM_RAISE = 10.0
 LAM_MOST = 1e8  # a row turned back past this damping has no step that lowers its cost: it stops there
+CLOSE_PASSES = 4  # Newton steps on the connects' gaps alone after each step (`Closure`)
 
 
 class NotConverged(RuntimeError):
@@ -184,6 +188,48 @@ def held_rows(optimizer):
                if isinstance(objective, ConnectPerProblem))
 
 
+class Closure:
+    """The rows' poses put back on the optimizer's connects (`ConnectPerProblem`) after each step, as `_project` puts
+    them back on the couplings: CLOSE_PASSES Newton steps on the connects' gaps alone, each the least change (in the
+    reduced dofs, mink's S^T S measure) that meets their linearisation (`_step.damped_step` with every row held, none
+    fitted), integrated and projected. The step's own linearisation leaves the closed girdle loop by its curvature (a
+    2-cycle of 0.4 rad steps on mean's arms_raise, 2026-12-06): a pose off the connect is never judged or kept."""
+
+    def __init__(self, optimizer, forward, rows):
+        device = optimizer.model.device
+        self.optimizer, self.forward = optimizer, forward
+        self.connects = [objective for objective in optimizer.objectives if isinstance(objective, ConnectPerProblem)]
+        held = 3 * len(self.connects)
+        self.jacobian = wp.zeros((rows, held, optimizer.model.joint_dof_count), dtype=wp.float32, device=device)
+        self.wide = wp.zeros((rows, held), dtype=wp.float64, device=device)
+        self.gap = wp.zeros((rows, held), dtype=wp.float32, device=device)
+        self.body_q = wp.empty((rows, forward.bodies), dtype=wp.transformd, device=device)
+        self.following = wp.empty((rows, optimizer.model.joint_coord_count), dtype=wp.float32, device=device)
+        self.velocity = wp.zeros((rows, optimizer.model.joint_dof_count), dtype=wp.float32, device=device)
+
+    def close(self, reduction, projection, current, qpos, seeds, active, sets_of, step_bounds, own_bounds):
+        """`current` (Newton's layout) moved onto the connects in place, an inactive row left; `qpos` scratch."""
+        optimizer, device = self.optimizer, current.device
+        rows, coords = current.shape
+        for _ in range(CLOSE_PASSES):
+            optimizer._fk_two_pass(optimizer.model, current, optimizer.body_q, optimizer.X_local, rows)
+            optimizer._compute_motion_subspace(joint_q_in=current, body_q=optimizer.body_q,
+                                               joint_S_s_out=optimizer.joint_S_s)
+            frames(self.forward, current, self.body_q)
+            for index, connect in enumerate(self.connects):
+                connect.compute_jacobian_analytic(optimizer.body_q, current, optimizer.model, self.jacobian,
+                                                  optimizer.joint_S_s, 3 * index)
+                wide_residuals(connect, self.body_q, 3 * index, optimizer.problem_idx, self.wide)
+            wp.launch(_narrowed, dim=self.wide.shape, inputs=[self.wide], outputs=[self.gap], device=device)
+            wp.launch(_to_mujoco, dim=(rows, coords), inputs=[current], outputs=[qpos], device=device)
+            full, _ = damped_step(reduction, self.jacobian, self.gap, qpos, active, sets_of, None, None, step_bounds,
+                                  self.gap.shape[1])
+            optimizer._integrate_dq(current, dq_in=full, joint_q_out=self.following, joint_qd_out=self.velocity)
+            wp.launch(_to_mujoco, dim=(rows, coords), inputs=[self.following], outputs=[qpos], device=device)
+            project(projection, qpos, seeds, sets_of, own_bounds)
+            wp.launch(_to_newton, dim=(rows, coords), inputs=[qpos], outputs=[current], device=device)
+
+
 def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STEPS, set_places=None, row_set=None,
            skin=None, hold=None, bounds=None, marked=False, exact=None, judged_from=None):
     """Every row's pose fitted from joint_q [rows, coords] (Newton's layout): (qpos [rows, coords] in MuJoCo's
@@ -233,19 +279,22 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
     steps = wp.zeros(rows, dtype=wp.int32, device=device)
     taken = wp.zeros(1, dtype=wp.int32, device=device)
 
+    held = held_rows(optimizer)
     held_off = None if skin is None else (lambda slopes, *_: skin.normal(optimizer.joint_S_s, slopes))
     if hold is not None:
         held_off = hold.normal
     step_bounds, own_bounds = (None, None) if bounds is None else (bounds[:2], bounds[2:])
     unread = wp.zeros(1, dtype=wp.float64, device=device)  # the stop rule's skin sums when there is none (flag 0)
     skin_sums = (skin.cost, skin.change, 1) if skin is not None else (unread, unread, 0)
-    judging = skin is not None or judged_from is not None
+    judging = skin is not None or judged_from is not None or held > 0
     first = wp.float32(LAM_FIRST if judged_from is None else judged_from)
     no_skin = None if skin is not None else wp.zeros(rows, dtype=wp.float64, device=device)
     judged, lam = wp.ones(rows, dtype=wp.int32, device=device), wp.zeros(rows, dtype=wp.float32, device=device)
     kept_q, kept_residuals = wp.clone(current), wp.zeros_like(wide)
     kept_cost = wp.array(np.full(rows, np.inf), dtype=wp.float64, device=device)
-    held = held_rows(optimizer)
+    closure = Closure(optimizer, forward, rows) if held else None
+    if closure is not None:  # the start on the connects too: an open start's cost no closed pose may undercut
+        closure.close(reduction, projection, current, qpos, seeds, active, sets_of, step_bounds, own_bounds)
 
     def step():
         """One step for every row: the Jacobian, the float64 residuals, the damped step, integrate, project, stop;
@@ -276,6 +325,8 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
         wp.launch(_to_mujoco, dim=(rows, coords), inputs=[following], outputs=[qpos], device=device)
         project(projection, qpos, seeds, sets_of, own_bounds)
         wp.launch(_to_newton, dim=(rows, coords), inputs=[qpos], outputs=[current], device=device)
+        if closure is not None:
+            closure.close(reduction, projection, current, qpos, seeds, active, sets_of, step_bounds, own_bounds)
         wp.launch(_stopped, dim=rows, inputs=[wide, before, norms, history, taken, active, *skin_sums, int(judging),
                                               judged, lam, steps], device=device)
         wp.launch(_counted, dim=1, inputs=[taken], device=device)

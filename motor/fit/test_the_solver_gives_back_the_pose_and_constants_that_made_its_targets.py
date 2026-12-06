@@ -144,6 +144,10 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-12-06) _card._clip.connects' `continue` made unconditional (no connect held on the card): the girdle's
   acromioclavicular gap 57.06 mm open on the card, mink's 4e-13 mm, the card 13.86 deg off mink
   (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red).
+- (2026-12-06) _card._solve.solved's per-step `closure.close` dropped (the start alone put on the connect): the card's
+  pose 2.04 mm open after 2 steps, 0.115 after 3, its girdle sites 0.018 mm off mink's; _frames.closed's Newton step
+  made zero: mink's pose put back on the connect still 44.83 mm open
+  (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red).
 
 Run: .venv/bin/python motor/fit/test_the_solver_gives_back_the_pose_and_constants_that_made_its_targets.py
 """
@@ -207,6 +211,9 @@ MOST_RADIANS = 1e-4
 # level 3 on the card against mink's frames (`level_3_on_the_card_is_minks_frames`): the plan's gate on a clip of
 # LEVEL3_FRAMES frames
 LEVEL3_FRAMES, LEVEL3_DEG, LEVEL3_MM = 17, 0.01, 0.01
+# the girdle's connect after each of the card's first EARLY_STEPS steps, and mink's pose with the clavicle EARLY_OPEN
+# rad off put back on it (`_frames.closed`), closed within LEVEL3_MM
+EARLY_STEPS, EARLY_OPEN = 3, 0.3
 SETTLED_GRADIENT = 1e-10  # the free gradient level 2 ends at, absolute (2026-10-30: scipy's trf/lsmr alone left 2.5e-7)
 # The marker's move is pulled to its link by one row at its own weight against the five frames' (found 2026-10-29: 7.1 mm
 # of the true 10 mm, 10.0 with the pull dropped): along the true move at least MOVE_SHARE of it and no more than all of
@@ -946,13 +953,16 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
     on mean's jump they stood 7.3 um off at a hand and the card stopped 0.0073 deg off mink in the girdle, sites
     0.024 mm, 2026-11-06), and its answer is mink's within LEVEL3_DEG and LEVEL3_MM on every frame, the follower on
     its leader by the coupling; on a girdle whose acromioclavicular joint is a site connect (GIRDLE, as Seth's), the
-    card's answer is mink's within the same and both hold the joint closed within LEVEL3_MM on every frame."""
+    card's answer is mink's within the same and both hold the joint closed within LEVEL3_MM on every frame, the card's
+    pose after each of its first EARLY_STEPS steps too (each trial pose put back on the connect, `_solve.Closure`), and
+    mink's `_frames.closed` puts a pose opened EARLY_OPEN rad at the clavicle back on it."""
     import mujoco
     import numpy as np
     import warp as wp
     from scipy.spatial.transform import Rotation
     from motor import fit
     from motor.fit import Fitting
+    from motor.fit import _frames
     from motor.fit._card import _clip, _forward, _level3, _solve
     from motor.fit._card._seeds import newton_order
     if not fit.on_card():
@@ -1019,6 +1029,23 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
         sites = list(fitting.frame_sites) + list(fitting.place_sites)
         girdle_apart = 1000 * float(np.linalg.norm(placed["card"][:, sites] - placed["mink"][:, sites], axis=-1).max())
         girdle_degrees = float(np.degrees(np.abs(girdle_card[:, 7:] - girdle_mink[:, 7:]).max()))
+        girdle = _clip.for_fitting(fitting, path)
+        start = fit.Frames(fitting).start(turns[-1], points[-1])
+        for most in range(1, EARLY_STEPS + 1):  # every kept pose on the connect, not only the last
+            optimizer = girdle.optimizer_for(turns[-1:], points[-1:])(0, 1)
+            early, _ = _solve.solved(optimizer, girdle.reduction, girdle.projection,
+                                     wp.array(newton_order(start[None]).astype(np.float32), dtype=wp.float32,
+                                              device=girdle.model.device),
+                                     wp.array(start[None].astype(np.float32), dtype=wp.float32,
+                                              device=girdle.model.device), most, marked=True, exact=girdle.exact())
+            open_mm[f"card (after {most} steps)"] = 1000 * float(np.linalg.norm(np.subtract(
+                *toy_sites(model, early.numpy().astype(float))[0, held])))
+        frames = fit.Frames(fitting)
+        start[int(model.jnt_qposadr[model.joint("prot").id])] += EARLY_OPEN
+        frames.configuration.update(start)
+        _frames.closed(frames.configuration, frames.constraints)
+        open_mm["mink (put back, `_frames.closed`)"] = 1000 * float(np.linalg.norm(np.subtract(
+            *toy_sites(model, frames.configuration.q[None])[0, held])))
     problems = [] if max(gaps) <= FRAMES_EXACT else [f"the card's frames {max(gaps):.2e} off MuJoCo's"]
     problems += [] if not read else [f"{len(read)} of level 3's solves read Newton's joint places"]
     problems += [] if twisted <= TWIST_EXACT else [f"the card's hinge twists {twisted:.2e} off MuJoCo's"]
