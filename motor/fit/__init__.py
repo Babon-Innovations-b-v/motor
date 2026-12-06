@@ -210,13 +210,12 @@ def card_path(fit, turns, points, lengths):
 def card_paths(fits, turns, points, lengths):
     """Every set's sampled frames' angles on the card, one launch a frame for all sets (`_card._sampled.path_across`):
     `fits` one `Fitting` a set of one body, `turns`, `points` that set's sampled targets, each recording (`lengths`
-    frames each, end to end, the same in every set) started from its set's own `Frames.start`."""
+    frames each, end to end, the same in every set) started from its set's own `Frames.start`, a frame whose gimbal
+    rests on a range's end also fitted from its mirror (`_sampled.restarted_across`)."""
     from ._card import _clip, _sampled, _sets
-    starts = [Frames(fit) for fit in fits]
+    frames = [Frames(fit) for fit in fits]
     sets = _sets.Sets([_clip.for_fitting(fit, fit.path) for fit in fits])
-    return _sampled.path_across(sets, turns, points, _sampled.recording_firsts(lengths),
-                                lambda number, index: starts[number].start(turns[number][index],
-                                                                           points[number][index]))
+    return _sampled.path_across(sets, turns, points, _sampled.recording_firsts(lengths), frames)
 
 
 def constants(fit, recordings):
@@ -273,8 +272,7 @@ def angles(fit, turns, points, skins=None):
 def card_angles(fit, turns, points, skins=None):
     """`angles` on the card, every frame at once (`_card._level3.angles`, from mink's own start): (angles, sweeps)."""
     from ._card import _clip, _level3
-    return _level3.angles(_clip.for_fitting(fit, fit.path), turns, points, skins,
-                          Frames(fit).start(turns[0], points[0]))
+    return _level3.angles(_clip.for_fitting(fit, fit.path), Frames(fit), turns, points, skins)
 
 
 def constants_record(found):

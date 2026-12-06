@@ -13,8 +13,10 @@ Jacobian's floor in that valley; a toy row seeded 0.5 mm off: the float64 step e
 the float32 pose's rounding moves the cost 9e-9 either way, so it went A, B, A for good). A monotone fall never
 returns, so the cycle rule cannot stop one early. It also stops, as mink's frames do (`../_frames.solved`), when a step
 moved its float64 residuals (the weighted errors) by under MOVED_DONE: a drift no objective sees, elv_angle and its
-follower cancelling at zero shoulder elevation (#70's arms_raise). A stopped row's step is zero from then on. A row still going at MOST_STEPS
-raises NotConverged, as mink's frames do (`../_frames.py`). Given the rows' posed skins, the bones-in-skin rows
+follower cancelling at zero shoulder elevation (#70's arms_raise). A stopped row's step is zero from then on. A row
+still going at MOST_STEPS raises NotConverged, as mink's frames do (`../_frames.py`), and so does one whose step is
+not finite until its added damping passes LAM_MOST (`_repaired`: no step taken, the damping raised, as a turned-back
+step's). Given the rows' posed skins, the bones-in-skin rows
 (`_skin_step`) are in each step's normal equations and in the stop rule's cost and change, as mink's `SkinTask` is,
 and each step is judged (Levenberg-Marquardt's control, as `../_frames.solved` with the skin): a trial pose whose
 cost (the float64 residuals' and the skin's) is not under the last kept pose's is turned back and the row's added
@@ -125,14 +127,22 @@ def _judged(residuals: wp.array2d[wp.float64], skin_cost: wp.array[wp.float64], 
 def _stopped(residuals: wp.array2d[wp.float64], before: wp.array2d[wp.float64], norms: wp.array[wp.float32],
              history: wp.array2d[wp.float64], taken: wp.array[wp.int32], active: wp.array[wp.int32],
              skin_cost: wp.array[wp.float64], skin_change: wp.array[wp.float64], skin: int, judging: int,
-             judged: wp.array[wp.int32], lam: wp.array[wp.float32], steps: wp.array[wp.int32]):
+             judged: wp.array[wp.int32], lam: wp.array[wp.float32], steps: wp.array[wp.int32],
+             broken: wp.array[wp.int32]):
     """The stop rule for one step (taken[0] steps before it): history holds each row's cost at the last three poses,
     before its residuals at the last pose; with `skin` the bones-in-skin rows' cost and change (`_skin_step`) too,
     read on kept poses only (`_judged`); with `judging` (the skin, or the caller's judged steps) a turned-back row
-    stops on a short step or past LAM_MOST."""
+    stops on a short step or past LAM_MOST. A row whose step was not finite (`_repaired`) goes on, and stops broken
+    once its added damping passes LAM_MOST."""
     row = wp.tid()
     step = taken[0]
     if active[row] == 0:
+        return
+    if not wp.isfinite(norms[row]):
+        steps[row] = step + 1
+        if lam[row] > LAM_MOST:
+            broken[row] = 1
+            active[row] = 0
         return
     if judging != 0 and judged[row] == 0:
         steps[row] = step + 1
@@ -159,6 +169,22 @@ def _stopped(residuals: wp.array2d[wp.float64], before: wp.array2d[wp.float64], 
     unseen = step >= 1 and wp.sqrt(moved) < wp.float64(MOVED_DONE)
     if norms[row] < STEP_DONE or settled or cycling or unseen:
         active[row] = 0
+
+
+@wp.kernel(enable_backward=False)
+def _repaired(norms: wp.array[wp.float32], full: wp.array2d[wp.float32], lam: wp.array[wp.float32],
+              active: wp.array[wp.int32]):
+    """A row whose step is not finite takes none and its added damping is raised LAM_RAISE times (from LAM_FIRST),
+    as a turned-back step's. The float32 Cholesky loses mink's DAMPING (float64's) under its rounding: at a cost of zero
+    (exact targets) on a gimbal at zero elevation (two columns equal) its step was NaN and the projection clamped every
+    coordinate onto its lower bound (an unlimited elevation onto -1e30, the cost 3e60, returned as an answer,
+    2026-12-06). A row whose step is finite keeps its damping, bit for bit."""
+    row = wp.tid()
+    if active[row] == 0 or wp.isfinite(norms[row]):
+        return
+    for dof in range(full.shape[1]):
+        full[row, dof] = 0.0
+    lam[row] = wp.max(lam[row] * LAM_RAISE, LAM_FIRST)
 
 
 @wp.kernel(enable_backward=False)
@@ -250,8 +276,8 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
     `normal(slopes, reduced, qpos)` their (J^T J, J^T r, squared sum) in the reduced dofs (`rra`'s held leg
     directions) and, with `judged_from`, `cost(qpos)` their float64 cost in the judged steps' cost; `bounds`: each
     row's own ranges, (reduced lower, reduced upper [rows, size], lower, upper [rows, coords]) card arrays, in place
-    of the reduction's and the projection's (`rra`'s footing). `marked`: a row still going at `most_steps` is given
-    steps -1 instead of NotConverged raised, for the caller to solve it otherwise.
+    of the reduction's and the projection's (`rra`'s footing). `marked`: a row still going at `most_steps`, or broken
+    (`_repaired`), is given steps -1 instead of NotConverged raised, for the caller to solve it otherwise.
     `exact`: the residuals', the skin's and the Jacobian's link frames and twists from MuJoCo's own float64 geometry
     (`_forward.Exact`, its `drive`) instead of Newton's float32-built joint places (one set only). `judged_from`:
     each step judged as with the skin (Levenberg-Marquardt's control), its added damping from this and lowered on
@@ -286,6 +312,7 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
     narrow = wp.empty((rows, optimizer.n_residuals), dtype=wp.float32, device=device)
     active = wp.ones(rows, dtype=wp.int32, device=device)
     steps = wp.zeros(rows, dtype=wp.int32, device=device)
+    broken = wp.zeros(rows, dtype=wp.int32, device=device)
     taken = wp.zeros(1, dtype=wp.int32, device=device)
 
     held = held_rows(optimizer)
@@ -299,6 +326,8 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
     first = wp.float32(LAM_FIRST if judged_from is None else judged_from)
     no_skin = None if skin is not None else wp.zeros(rows, dtype=wp.float64, device=device)
     judged, lam = wp.ones(rows, dtype=wp.int32, device=device), wp.zeros(rows, dtype=wp.float32, device=device)
+    # the plain steps' added damping: 0 (adding it leaves every row's damping as it is) until a step is not finite
+    repair = lam if judging else wp.zeros(rows, dtype=wp.float32, device=device)
     kept_q, kept_residuals = wp.clone(current), wp.zeros_like(wide)
     kept_cost = wp.array(np.full(rows, np.inf), dtype=wp.float64, device=device)
     closure = Closure(optimizer, forward, rows) if held else None
@@ -328,8 +357,9 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
             _wide_residuals(optimizer, forward, current, body_q, wide)
         wp.launch(_narrowed, dim=wide.shape, inputs=[wide], outputs=[narrow], device=device)
         wp.launch(_to_mujoco, dim=(rows, coords), inputs=[current], outputs=[qpos], device=device)
-        full, norms = damped_step(reduction, jacobian, narrow, qpos, active, sets_of, held_off,
-                                  lam if judging else None, step_bounds, held)
+        full, norms = damped_step(reduction, jacobian, narrow, qpos, active, sets_of, held_off, repair, step_bounds,
+                                  held)
+        wp.launch(_repaired, dim=rows, inputs=[norms, full, repair, active], device=device)
         optimizer._integrate_dq(current, dq_in=full, joint_q_out=following, joint_qd_out=velocity)
         wp.launch(_to_mujoco, dim=(rows, coords), inputs=[following], outputs=[qpos], device=device)
         project(projection, qpos, seeds, sets_of, own_bounds)
@@ -337,7 +367,7 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
         if closure is not None:
             closure.close(reduction, projection, current, qpos, seeds, active, sets_of, step_bounds, own_bounds)
         wp.launch(_stopped, dim=rows, inputs=[wide, before, norms, history, taken, active, *skin_sums, int(judging),
-                                              judged, lam, steps], device=device)
+                                              judged, repair, steps, broken], device=device)
         wp.launch(_counted, dim=1, inputs=[taken], device=device)
 
     graph = None
@@ -352,11 +382,13 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
             wp.capture_launch(graph)
         if done % 10 == 9 and not active.numpy().any():
             break
-    going = active.numpy()
+    going, failed = active.numpy(), broken.numpy()
+    if failed.any() and not marked:
+        raise NotConverged(f"{int(failed.sum())} rows' steps were not finite past a damping of {LAM_MOST}")
     if going.any() and not marked:
         raise NotConverged(f"{int(going.sum())} rows did not stop in {most_steps} steps")
-    if going.any():
-        steps.assign(np.where(going != 0, -1, steps.numpy()).astype(np.int32))
+    if going.any() or failed.any():
+        steps.assign(np.where((going != 0) | (failed != 0), -1, steps.numpy()).astype(np.int32))
     left = 0.0 if closure is None else closure.left(kept_q)
     if left > OPEN_MOST:
         raise ArithmeticError(f"a row's pose left a connect {1000 * left:.2e} mm open after {CLOSE_PASSES} closing "
@@ -367,12 +399,12 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
 
 
 def solved_in_chunks(optimizer_for, reduction, projection, joint_q, seeds, chunk_rows=CHUNK_ROWS, set_places=None,
-                     row_set=None, skin=None, exact=None):
+                     row_set=None, skin=None, exact=None, marked=False):
     """`solved` over joint_q's rows CHUNK_ROWS at a time, each row given CLIP_STEPS: (qpos [rows, coords] in MuJoCo's
     layout, steps [rows]) as host arrays. optimizer_for(start, stop) gives the IKOptimizerLM for rows start:stop
     (one IKSolver a chunk: its buffers are per row); joint_q and seeds are host arrays [rows, coords]; set_places and row_set as `solved`'s;
     `skin` (bones, skins): the clip's `_skin_step.BoneSkin` and each row's posed skin (`fit._skin.PosedSkins`), the
-    chunks then at most SKIN_CHUNK_ROWS rows (a distinct skin a mesh on the card); `exact` as `solved`'s."""
+    chunks then at most SKIN_CHUNK_ROWS rows (a distinct skin a mesh on the card); `exact` and `marked` as `solved`'s."""
     found, steps = [], []
     if skin is not None:
         chunk_rows = min(chunk_rows, SKIN_CHUNK_ROWS)
@@ -386,7 +418,7 @@ def solved_in_chunks(optimizer_for, reduction, projection, joint_q, seeds, chunk
         qpos, made = solved(optimizer, reduction, projection, chunk(joint_q), chunk(seeds), CLIP_STEPS,
                             set_places=set_places,
                             row_set=None if row_set is None else np.asarray(row_set)[start:stop], skin=rows,
-                            exact=exact)
+                            exact=exact, marked=marked)
         found.append(qpos.numpy())
         steps.append(made.numpy())
     return np.concatenate(found), np.concatenate(steps)

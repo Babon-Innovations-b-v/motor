@@ -166,15 +166,16 @@ class Clip:
             self._exact = Exact(self.model, self.mjm)
         return self._exact
 
-    def angles(self, turns, points, seeds, skins=None, exact=False):
+    def angles(self, turns, points, seeds, skins=None, exact=False, marked=False):
         """Every frame's angles (frames x nq, MuJoCo's layout) and steps, each frame from its own seed [frames, nq]:
         `turns` frames x groups x 3 x 3, `points` frames x markers x 3, `skins` each frame's posed skin
         (`fit._skin.PosedSkins`; None: no skin rows); `exact`: the residuals on MuJoCo's float64 frames (`exact()`,
-        level 3's, mink's own model), else on Newton's float32-built joint places."""
+        level 3's, mink's own model), else on Newton's float32-built joint places; `marked`: a row that does not stop
+        given steps -1, not raised (`_solve.solved`)."""
         seeds = np.asarray(seeds, dtype=float)
         return solved_in_chunks(self.optimizer_for(np.asarray(turns), np.asarray(points)), self.reduction,
                                 self.projection, newton_order(seeds), seeds, skin=self.skin_of(skins),
-                                exact=self.exact() if exact else None)
+                                exact=self.exact() if exact else None, marked=marked)
 
 
 MAPPED = 1e-5  # m, the plan's site tolerance: Newton's float32 sites at rest off MuJoCo's (heavy: 0.0073 mm)

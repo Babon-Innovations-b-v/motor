@@ -297,6 +297,48 @@ before that.
   The test (`level_3_on_the_card_reads_minks_own_model_at_the_shoulder`, a toy girdle with MyoFullBody's own places)
   checks the frames equal mj_kinematics' to 1e-12, the hinge twists MuJoCo's to 1e-6, and that every level 3 solve
   reads both.
+- **A fit that holds a gimbal on a range's end is fitted again from its mirror and its slide** (#16, 2026-12-06; the
+  owner's "fix it now", Seth's ranges kept exactly: a clamp of shoulder_elv to [0, pi] was refused, his negative
+  elevation is how the arm hangs behind the body). A gimbal (`../_frames.gimbals`, read off the model's geometry, no
+  joint named, no table): three leading hinges one after another in a chain whose first and third axes are parallel
+  within PARALLEL (10 deg) with the middle at its zero and whose outer ranges each span a half turn (Seth's
+  plane_elv, shoulder_elv, axial_rot, the axial axis 5.9 deg off the plane's; his axial_rot, elbow_flexion, pro_sup;
+  in MyoFullBody shoulder_rot, elbow_flex, pro_sup; its neck, wrist and finger triples span under pi and are none).
+  Near the middle's zero (or half turn) only the outer two's sum (difference) is seen, so a fit drifts along it onto a
+  range's end, and as the middle leaves it keeps that minimum the ranges make. One rule on every path of levels 2 and
+  3 (`../_frames.refitted`: mink's `Frames.restarted`, `_level3.restarted`, `_sampled.restarted_across`): a fit
+  without the skin whose gimbal rests a coordinate on its range's end (ENDED 1e-6) is fitted again from its mirror
+  (`Frames.mirrored`: the middle's sign turned, each outer turned by pi the way leaving its range least, put in its
+  range: the descent the end stopped goes on from across it) and its slide (`Frames.slid`: the outer pair turned a
+  quarter turn along their sum off the end, past the hill to the next minimum inside, where no mirror fits: Seth's
+  plane past pi either way), kept when its cost is lower by over RESTART_GAIN (1e-6), again from what was kept while
+  a round lowers it (REFIT_ROUNDS 4: a mirror may land on another end). A refit that does not stop is dropped (the
+  card's `marked` rows, mink's NotConverged and open closures caught): a refit never fails a fit that stopped. Each
+  row's result is a function of its own fit, so the card's sweeps still give mink's. It replaces 9e8da55's refit from
+  the frame's own start (`Frames.start`), which the review showed slides into the same minimum: an arm swung across
+  the body (plane 2.5, axial -1.2, elevation 0.6 to -0.7 and back, exact targets) stayed 6.8 deg off on 25 of 27 frames
+  on all four paths before and after it, now 0 (the fit test's GIMBAL_ACROSS); 600 poses drawn in Seth's ranges one
+  after another (10 clips of 60, the toy gimbal) and 300 on a gimbal with Seth's axes (5 clips, the card's paths), 0
+  frames off (cost under 1e-8), before up to 19 of 60 frames 83 deg off. Not every drawn clip converges: on Seth's
+  axes seed 2's primary fit (a 1.9 rad jump from the frame before, plain steps with no connect) cycles on the card and
+  in mink before and after; the toy's seed 13 after (its frame 4 now exact, frame 5's fit from it cycles), both
+  raising NotConverged, never a wrong answer. LabValidation subject2_squats1_Cam1
+  (commercial): level 3 settles in 10 sweeps, all 240 frames final (9e8da55: 12; main: not settling), the right
+  shoulder's plane on no end, its axial rotation on its end on 1 frame (elevation -0.027), 13 refits taken of 26
+  seeds, level 3 100 s. Bit for bit unchanged against main 912daf2 (angles, level 2's record): the commercial mean
+  body's arms_raise, squat and rigwalk at motor-commercial-20261205b's point (no gimbal on an end: no refit asked;
+  45.5, 14.7, 11.5 s against main's 45.6, 14.2, 11.4) and the research mean body's arms_raise and squat at
+  motor-research-20261203's (its shoulder_rot, elbow_flex, pro_sup gimbal: 154 refit seeds on 77 frames, none taken;
+  arms_raise 15.8 s against 14.8, squat 6.2 against 6.1). Test: the fit test's `gimbal_off_its_poses`.
+- **A card step that is not finite is not taken** (#25, 2026-12-06): the float32 Cholesky loses mink's DAMPING
+  (float64's 1e-9) under its rounding; at a cost of zero on a gimbal at zero elevation (two columns equal) the step
+  was NaN, and the projection clamped every coordinate onto its lower bound (an unlimited elevation onto -1e30, cost
+  3e60), returned with no error on every frame of a walking swing, mink exact. `_solve._repaired`: such a row takes no
+  step and its added damping is raised as a turned-back step's (the plain steps' added damping 0 until then, so every
+  other row's damping is the same bits); past LAM_MOST it stops broken and `solved` raises NotConverged (`marked`:
+  steps -1). A damping floor at 1e-5 or 1e-6 of each dof's diagonal fixed it too but moved the commercial clips' bits
+  (the skin rows' large J^T J): refused. The reviewer's "results depend on earlier clips" was the same NaN (a gimbal
+  pose that worked alone went to -1e30 after other clips): gone with it. Test: the fit test's walk clip and NaN target.
 - **A clip's rows get CLIP_STEPS (3000), a footing's MOST_STEPS (300)** (#98, 2026-11-07): seven video squats
   and jumps failed level 3's chain on `NotConverged` at 300, each one row whose shoulder stood at zero elevation (its
   range's end), the plane of elevation seen only through the scapula's couplings: under mink's damping at the clip's

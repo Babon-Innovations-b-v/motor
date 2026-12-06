@@ -12,7 +12,9 @@ fit ends on a step that moves no task's error, though the step itself is not sma
 axes its Jacobian can tell apart from the other unknowns (a pair fixed to the root: their common shift is the root's
 place; a marked body welded under a markerless hinged middle: the hinge's own axis), and every other axis it keeps,
 the other unknowns' span taken by their Gram matrix exactly as by the pivoted QR; the constants are found the same
-with no card (CUDA hidden: mink's frames and scipy's solve, a CPU-only machine's way). It runs in Newton's own Python (mink
+with no card (CUDA hidden: mink's frames and scipy's solve, a CPU-only machine's way); a frame whose fit holds a
+shoulder gimbal on a range's end is fitted again from its mirror and its slide, on every path of levels 2 and 3, and a
+card step that is not finite is not taken. It runs in Newton's own Python (mink
 pinned there; MOTOR's own Python, the pins in pyproject.toml).
 
 Level 1's skin residual (fit._skin.marks, depth_mm) is a bone point's distance to the skin's closest point when
@@ -58,7 +60,7 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   solve raises "Invalid device identifier: cuda:0" (a CPU-only machine's fault; the_solver_gives_back_the_angles_and_the_
   constants (no card) red). constants_on's `wide=card` made `wide=True` stays green: level 2's card solve
   (`_card._level2_lm`, `_level2_wide`) runs on Warp's default device, the CPU with no card.
-- (2026-11-06) _card._level3.angles' settle rule `still[final - 1 - frames[0]]` made `True` (every frame final
+- (2026-11-06) _card._level3.angles' settle rule `still[final - 1 - rows[0]]` made `True` (every frame final
   after one sweep, its seed the chain's, not the frame before's answer): 1 sweep over 17 frames; the skin pass
   dropped from `_level3.sweep` (`return free`): angles 0.502 deg, sites 10.1 mm, bones 10.0 mm off mink's
   (level_3_on_the_card_is_minks_frames red). The toy has one minimum a frame, so a sweep seeded from each frame's own
@@ -176,6 +178,20 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-12-06) _constants.polished's step not `shortened` (plain Gauss-Newton, as it was): the overshooting toy
   (OVERSHOT) stands at a free gradient of 4.71e-6 after POLISH_ROUNDS and the polish raises (level_2_ends_settled
   red); so g01's commercial squat on the processors raised at 1.59e-9.
+- (2026-12-06) the refits (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red each, `gimbal_off_its_poses`):
+  `_frames.Frames.reseeded`'s mirrors dropped: random 1's 10 frames off, cost up to 1.72, all four paths; its slides
+  dropped: random 1's frame 23 (cost 2.1e-2), all four; `_frames.REFIT_ROUNDS` 1: random 1's frame 25 (1.6e-2), mink's
+  paths; `Frames.kept`'s `<` made `>`: poses' frame 3 (9.2e-2) and across's 25 frames, all four; `mirrored`'s turn
+  chosen nearer its zero, not leaving its range least: random 16's frame 5 (6.5e-2); `slid`'s sign kept at an
+  elevation near pi: random 28's frame 2 (0.15); `_card._level3.restarted` returning `found`: poses, across and random
+  1 on level 3 on the card; `_card._sampled.restarted_across` keeping `found`: the same on level 2 on the card.
+- (2026-12-06) `_card._solve.solved`'s `_repaired` launch dropped: the walk's first frame at zero cost and zero
+  elevation steps NaN and never stops, "1 rows did not stop in 3000 steps" on levels 3 and 2 on the card (before the
+  stop rule's broken rows: its every coordinate clamped onto its lower bound, -1e30, returned); `solved`'s raise on
+  broken rows made `if False`: "the card gave back a fit of a NaN target".
+- (2026-12-06) the card's turn cost doubled in `_clip.for_fitting`: "the card's angles 0.03497 deg off mink's" and its
+  sites 0.204 mm on the toy shoulder, green while the reference was `fit.angles` (with LEVEL3_CARD, the card itself);
+  the girdle's (mink's `Frames.fitted` already) red either way.
 
 Run: .venv/bin/python motor/fit/test_the_solver_gives_back_the_pose_and_constants_that_made_its_targets.py
 """
@@ -846,14 +862,15 @@ def level_3_on_the_card_is_minks_frames():
         turns, points, _ = posed_targets(fitting, truth, poses)
         skins = shin_skins(fitting, truth, poses)
         fitting.apply(truth)
-        mink = fit.angles(fitting, turns, points, skins)
+        mink = fit.Frames(fitting).fitted(turns, points, skins=skins)
         card, sweeps = fit.card_angles(fitting, turns, points, skins)
         kept, fit.LEVEL3_CARD = fit.LEVEL3_CARD, True
         try:
             switched = fit.angles(fitting, turns, points, skins)
+            fit.LEVEL3_CARD = False
+            off = fit.angles(fitting, turns, points, skins)
         finally:
             fit.LEVEL3_CARD = kept
-        off = fit.angles(fitting, turns, points, skins)
         model = fitting.model
         degrees = float(np.degrees(np.abs(card[:, 7:] - mink[:, 7:]).max()))
         sites = 1000 * float(np.linalg.norm(toy_sites(model, card) - toy_sites(model, mink), axis=-1).max())
@@ -940,6 +957,45 @@ GIRDLE_MARKS = {"thorax": [(0.1, 0.05, 0.15), (-0.1, 0.05, 0.15), (0.0, -0.08, -
                 "forearm": [(0.03, 0.0, -0.1), (0.0, 0.02, -0.22)]}
 FRAMES_EXACT = 1e-12  # m and rad: level 3's card frames against MuJoCo's own mj_kinematics (float64 both)
 TWIST_EXACT = 1e-6  # its hinges' twists (float32, Newton's analytic Jacobian's) against MuJoCo's anchors and axes
+# A shoulder gimbal as Seth's (plane of elevation, elevation, axial rotation; the arm hanging along -z, so at zero
+# elevation the plane and the axial rotation turn it about one axis, seen only through their sum): the plane's range
+# -1.5 to pi and the axial's +-pi/2 Seth's, the elevation unlimited as his. GIMBAL_POSES (plane, elevation, axial) take
+# the arm from one plane through near zero elevation into another 2.4 rad away: from the second pose the third's fit,
+# mink's and the card's alike, lands on the mirror (the elevation's sign turned, the plane and the axial rotation held
+# on their ends, cost 5.8e-2) without the refit (2026-12-06). GIMBAL_ACROSS swings the arm across the body (plane 2.5,
+# axial -1.2) from 0.6 elevation to -0.7 and back: from the standing start every path held the axial rotation on +pi/2,
+# 6.8 deg off on 25 of 27 frames (the review of 9e8da55, 2026-12-06). GIMBAL_RANDOM's clips of poses drawn in Seth's
+# ranges one after another (the elevation in OpenSim's -0.78 to 2.53), each frame from the one before: without the
+# mirrors seed 1's 10 frames stay on a range's end (cost up to 1.7), without the slides its frame 23, with one refit
+# round its frame 25; a mirror turned the way nearer its zero, not the way leaving its range least, seed 16's frame 5;
+# a slide along the outer sum at an elevation near pi (the outer axes then opposed: along their difference) seed 28's
+# frame 2. The walk (`gimbal_clips`) swings the arm through zero elevation, its plane and axial rotation
+# drifting: on the card the first frame's fit reached its exact pose and its next step, the float32 Cholesky at zero
+# cost and zero elevation, was NaN; projected, every coordinate stood on its lower bound, the unlimited elevation on
+# -1e30, returned on every frame (cost 3e60)
+GIMBAL = """<mujoco model="gimbal">
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="thorax" pos="0 0 1.2">
+      <freejoint name="root"/><geom type="box" size="0.12 0.08 0.2" mass="20"/>
+      <body name="planed" pos="0 0.2 0.15">
+        <joint name="plane" axis="0 0 1" range="-1.5 3.14159"/><geom type="sphere" size="0.01" mass="0.01"/>
+        <body name="elevated">
+          <joint name="elevation" axis="-1 0 0" limited="false"/><geom type="sphere" size="0.01" mass="0.01"/>
+          <body name="humerus">
+            <joint name="axial" axis="0 0 1" range="-1.5708 1.5708"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.28" size="0.03" mass="2"/>
+          </body></body></body>
+    </body></worldbody>
+</mujoco>
+"""
+GIMBAL_MARKS = {"thorax": [(0.1, 0.05, 0.15), (-0.1, 0.05, 0.15), (0.0, -0.08, -0.1)],
+                "humerus": [(0.03, 0.0, -0.1), (0.0, 0.03, -0.25)]}
+GIMBAL_POSES = [(-1.3, 0.3, 1.3), (-1.3, 0.05, 1.3), (1.1, 1.0, -1.1), (1.1, 1.3, -1.1)]
+GIMBAL_ACROSS = [(2.5, round(0.6 - 0.1 * step, 2), -1.2) for step in range(14)] + [
+    (2.5, round(-0.6 + 0.1 * step, 2), -1.2) for step in range(13)]
+GIMBAL_RANDOM = (1, 16, 28), 30  # GIMBAL_RANDOM's clips' seeds and their frames
+GIMBAL_COST = MOST_RADIANS ** 2  # a frame's cost over this misses its exact targets (the mirrors miss by 1e-3 or more)
 
 
 def shoulder_clip(fitting):
@@ -961,7 +1017,7 @@ def shoulder_clip(fitting):
         qpos[at["elevation"]], qpos[at["elbow"]] = 0.3 + 1.2 * share, 0.2 + 1.5 * share
         data.qpos[:] = qpos
         mujoco.mj_kinematics(model, data)
-        turns.append([data.site_xmat[site].reshape(3, 3) for site in fitting.frame_sites])
+        turns.append([data.site_xmat[site].reshape(3, 3).copy() for site in fitting.frame_sites])
         points.append(data.site_xpos[fitting.mark_sites] + nudge.normal(0, SHOULDER_NUDGE, (len(fitting.marks), 3)))
         poses.append(qpos)
     return np.array(turns), np.array(points), np.array(poses)
@@ -988,6 +1044,83 @@ def girdle_clip(fitting):
     return np.array(turns), np.array(points)
 
 
+def gimbal_clips():
+    """The gimbal's clips by name, each its (plane, elevation, axial) poses: GIMBAL_POSES, GIMBAL_ACROSS,
+    GIMBAL_RANDOM's and the walk."""
+    import numpy as np
+    seeds, frames = GIMBAL_RANDOM
+    drawn = {f"random {seed}": [tuple(row) for row in np.random.default_rng(seed).uniform(
+        (-1.5, -0.78, -1.5707), (np.pi, 2.53, 1.5707), (frames, 3))] for seed in seeds}
+    walk = [(0.9 + 0.6 * np.sin(phase / 2), 0.45 * np.sin(phase), -0.3 + 0.5 * np.cos(phase / 2))
+            for phase in np.linspace(0, 4 * np.pi, 40)]
+    return {"poses": GIMBAL_POSES, "across": GIMBAL_ACROSS, **drawn, "walk": walk}
+
+
+def gimbal_clip(fitting, gimbal_poses):
+    """The gimbal's clip: (turns, points, qpos) of `gimbal_poses` (plane, elevation, axial), the thorax still, the
+    targets exact."""
+    import mujoco
+    import numpy as np
+    model, data = fitting.model, mujoco.MjData(fitting.model)
+    at = [int(model.jnt_qposadr[model.joint(name).id]) for name in ("plane", "elevation", "axial")]
+    turns, points, poses = [], [], []
+    for pose in gimbal_poses:
+        qpos = model.qpos0.copy()
+        qpos[:3], qpos[at] = (0.0, 0.0, 1.2), pose
+        data.qpos[:] = qpos
+        mujoco.mj_kinematics(model, data)
+        turns.append([data.site_xmat[site].reshape(3, 3).copy() for site in fitting.frame_sites])
+        points.append(data.site_xpos[fitting.mark_sites].copy())
+        poses.append(qpos)
+    return np.array(turns), np.array(points), np.array(poses)
+
+
+def gimbal_off_its_poses():
+    """On the shoulder gimbal (GIMBAL), a frame whose fit rests the gimbal on a range's end is fitted again from its
+    mirror and its slide (`_frames.Frames.reseeded`, `_frames.refitted`'s rounds) and the lower cost kept: on
+    every clip of `gimbal_clips` every path gives back every frame's targets (its cost
+    under GIMBAL_COST: the toy's mirror is the same turn), level 3 by mink (`Frames.fitted`) and on the card
+    (`_card._level3`), level 2's sampled frames by mink (`mink_paths`) and on the card (`card_paths`,
+    `_card._sampled`); the card's fit of a frame whose target is NaN raises (`_card._solve`'s `_repaired` rows,
+    never their clamped coordinates); problems as text."""
+    import numpy as np
+    from motor import fit
+    from motor.fit import Fitting
+    from motor.fit._card import _clip, _level3, _solve
+    problems = []
+    with tempfile.TemporaryDirectory() as folder:
+        path = pathlib.Path(folder) / "gimbal.xml"
+        path.write_text(GIMBAL)
+        marks = [(f"{body}{number}", body, np.array(point)) for body, points in GIMBAL_MARKS.items()
+                 for number, point in enumerate(points)]
+        fitting = Fitting(path, [(body, body, np.eye(3)) for body in GIMBAL_MARKS], marks)
+        frames = fit.Frames(fitting)
+        for clip_name, gimbal_poses in gimbal_clips().items():
+            turns, points, _ = gimbal_clip(fitting, gimbal_poses)
+            found = {"level 3 by mink": lambda: fit.Frames(fitting).fitted(turns, points),
+                     "level 2 by mink": lambda: fit.mink_paths([fitting], [turns], [points], [len(turns)])[0],
+                     "level 3 on the card": lambda: _level3.angles(_clip.for_fitting(fitting, path), fit.Frames(fitting),
+                                                                   turns, points, None)[0],
+                     "level 2 on the card": lambda: fit.card_paths([fitting], [turns], [points], [len(turns)])[0]}
+            for name, solve in found.items():
+                try:
+                    costs = np.array([frames.cost(qpos, turn, point) for qpos, turn, point in zip(solve(), turns,
+                                                                                                    points)])
+                except (fit.NotConverged, _solve.NotConverged) as error:
+                    problems.append(f"{clip_name}, {name}: {error}")
+                    continue
+                if costs.max() > GIMBAL_COST:
+                    problems.append(f"{clip_name}, {name}: {int((costs > GIMBAL_COST).sum())} frames off their targets, "
+                                    f"frame {int(costs.argmax())} at cost {float(costs.max()):.2e}")
+        points[-1, 0] = np.nan
+        try:
+            _level3.angles(_clip.for_fitting(fitting, path), fit.Frames(fitting), turns, points, None)
+            problems.append("the card gave back a fit of a NaN target")
+        except _solve.NotConverged:
+            pass
+    return problems
+
+
 def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
     """Level 3 on the card at a coupled shoulder girdle (SHOULDER): the residuals' and the skin's link frames are
     MuJoCo's own float64 (`_card._forward.Exact`, mj_kinematics on the compiled model) within FRAMES_EXACT at every
@@ -1001,7 +1134,10 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
     mink's `_frames.closed` puts a pose opened EARLY_OPEN rad at the clavicle back on it, its least change holding a
     coordinate on its range's end it pushes out and moving one it pulls inside (`_frames.held_change`, the card's
     hold); with no closing step mink and the card both raise on that opened start, and mink keeps no trial its
-    closure leaves open."""
+    closure leaves open; on a shoulder gimbal as Seth's every path of levels 2 and 3 gives back exact targets, a fit
+    held on a range's end fitted again from its mirror and its slide, and the card raises on a NaN target
+    (`gimbal_off_its_poses`). mink's reference is mink's own (`Frames.fitted`), never `fit.angles` (with
+    LEVEL3_CARD, the card)."""
     import mujoco
     import numpy as np
     import warp as wp
@@ -1045,14 +1181,16 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
         hinges = [np.concatenate([np.cross(data.xanchor[joint], data.xaxis[joint]), data.xaxis[joint]])
                   for joint in joints if joint >= 0]
         twisted = float(np.abs(twists[joints >= 0] - np.array(hinges)).max())
-        mink = fit.angles(fitting, turns, points)
+        mink = fit.Frames(fitting).fitted(turns, points)
         kept, read, drive, driven = _solve.Forward, [], _forward.Exact.drive, []
+        solving, launched = _solve.solved, []
         _solve.Forward = lambda *args, **kwargs: read.append(args) or kept(*args, **kwargs)
         _forward.Exact.drive = lambda self, optimizer: driven.append(optimizer) or drive(self, optimizer)
+        _solve.solved = lambda *args, **kwargs: launched.append(args) or solving(*args, **kwargs)
         try:
-            card, sweeps = _level3.angles(clip, turns, points, None, fit.Frames(fitting).start(turns[0], points[0]))
+            card, _ = _level3.angles(clip, fit.Frames(fitting), turns, points, None)
         finally:
-            _solve.Forward, _forward.Exact.drive = kept, drive
+            _solve.Forward, _forward.Exact.drive, _solve.solved = kept, drive, solving
         sites = list(fitting.frame_sites) + list(fitting.place_sites)
         apart = 1000 * float(np.linalg.norm(toy_sites(model, card)[:, sites] - toy_sites(model, mink)[:, sites],
                                             axis=-1).max())
@@ -1067,8 +1205,7 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
         turns, points = girdle_clip(fitting)
         model, held = fitting.model, [fitting.model.site(name).id for name in ("AC_clavicle", "AC_scapula")]
         girdle_mink = fit.Frames(fitting).fitted(turns, points)
-        girdle_card, _ = _level3.angles(_clip.for_fitting(fitting, path), turns, points, None,
-                                        fit.Frames(fitting).start(turns[0], points[0]))
+        girdle_card, _ = _level3.angles(_clip.for_fitting(fitting, path), fit.Frames(fitting), turns, points, None)
         placed = {"mink": toy_sites(model, girdle_mink), "card": toy_sites(model, girdle_card)}
         open_mm = {name: 1000 * float(np.linalg.norm(found[:, held[0]] - found[:, held[1]], axis=-1).max())
                    for name, found in placed.items()}
@@ -1132,15 +1269,16 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
     problems += [] if max(gaps) <= FRAMES_EXACT else [f"the card's frames {max(gaps):.2e} off MuJoCo's"]
     problems += [] if not read else [f"{len(read)} of level 3's solves read Newton's joint places"]
     problems += [] if twisted <= TWIST_EXACT else [f"the card's hinge twists {twisted:.2e} off MuJoCo's"]
-    solves = len(range(0, SHOULDER_FRAMES, _level3.STRIDE)) + sweeps  # the chain, then a sweep a solve (no skin)
-    problems += [] if len(driven) == solves else [f"{len(driven)} of level 3's {solves} solves on MuJoCo's twists"]
+    problems += [] if len(driven) == len(launched) else [
+        f"{len(driven)} of level 3's {len(launched)} solves on MuJoCo's twists"]
     problems += [] if degrees <= LEVEL3_DEG else [f"the card's angles {degrees:.5f} deg off mink's"]
     problems += [] if apart <= LEVEL3_MM else [f"the card's sites {apart:.5f} mm off mink's"]
     problems += [] if coupled <= 1e-6 else [f"the follower {coupled:.2e} rad off its leader's coupling"]
     problems += [f"{name}'s acromioclavicular joint {gap:.5f} mm open" for name, gap in open_mm.items()
                  if gap > LEVEL3_MM]
     problems += [] if girdle_degrees <= LEVEL3_DEG else [f"the card's girdle {girdle_degrees:.5f} deg off mink's"]
-    return problems + ([] if girdle_apart <= LEVEL3_MM else [f"the card's girdle sites {girdle_apart:.5f} mm off"])
+    problems += [] if girdle_apart <= LEVEL3_MM else [f"the card's girdle sites {girdle_apart:.5f} mm off"]
+    return problems + gimbal_off_its_poses()
 
 
 def decoy_box(model, qpos):

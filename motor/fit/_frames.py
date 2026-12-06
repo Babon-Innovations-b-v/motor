@@ -7,7 +7,8 @@ its goals (each goal's squared errors over its own count: `weights`), the model'
 pose put back on them after its step and the steps judged: `closed`), the leading joints kept in their ranges
 (`ConfigurationLimit`), the joints no target sees frozen (`DofFreezingTask`), and given the frames' posed skins the
 bones held inside them (`SkinTask`: each kept bone vertex's depth outside, `_skin_rows`, #70 2026-11-01). Each frame
-starts from the one before."""
+starts from the one before; a fit whose gimbal (`gimbals`) rests on a range's end also from that gimbal's mirror, the
+lower cost kept (`Frames.restarted`)."""
 import mink
 import mujoco
 import numpy as np
@@ -28,6 +29,24 @@ MARKER_GOAL = 2.1169
 # objective once at one pose, and a turned-back one asks again at the kept pose, ~3.3 closest-point launches a step
 # (pickup: 5,438 for 1,660 skin steps, 35 s of level 3's 50 on an L4); the kept pose and the trial are the two asked
 SEEN = 2
+# a gimbal (`gimbals`): three hinges one after another in a chain whose first and third axes are parallel within this
+# (degrees) with the middle at its zero, so there the first and third turn the bone about one axis (Seth's shoulder:
+# plane of elevation about y, elevation about -x, axial rotation about an axis 5.9 deg off y)
+PARALLEL = 10.0
+# a coordinate this near an end of its range rests on it (rad; the card's float32 poses stand up to 6e-8 off the
+# float64 ends they are clipped to): a frame's fit whose gimbal rests one there is fitted again from that gimbal's
+# mirror (`Frames.mirrored`, `Frames.restarted`)
+ENDED = 1e-6
+# a gimbal's outer coordinate's range spanning a half turn within this holds a mirror (Seth's axial rotation,
+# +-1.570795, is 5.3e-6 short of pi); MyoFullBody's near-parallel hinge triples (the neck's, the elbow with the forearm's
+# rotation and the wrist's deviation, the fingers') span 0.87 to 2.5 rad and hold none
+MIRROR_SLACK = 1e-3
+# ... and the mirror's fit is kept when it lowers the frame's cost by more than this share of it: two fits stopping in
+# one minimum differ by up to 4.5e-9, a range-held mirror's fall is 8e-3 or more (LabValidation subject2_squats1_Cam1
+# on the commercial body, level 3's first sweep, 2026-12-06: the wrists' and a knee's refits 1.7e-11 to 4.5e-9, the
+# right shoulder's 8.0e-3 to 5.6e-2), so a fit is never swapped for its own minimum stopped elsewhere
+RESTART_GAIN = 1e-6
+REFIT_ROUNDS = 4  # `refitted`'s rounds at most: each lowers the frame's cost, so they end where none does
 
 
 class NotConverged(RuntimeError):
@@ -184,6 +203,73 @@ def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=
                        f"{np.linalg.norm(velocity)})")
 
 
+def previous_joint(model, joint):
+    """The joint before `joint` in its chain: the one before it on its body, else the last one on the nearest body above
+    that has one; -1 at the chain's top."""
+    body = int(model.jnt_bodyid[joint])
+    if joint > model.body_jntadr[body]:
+        return joint - 1
+    body = int(model.body_parentid[body])
+    while body > 0 and model.body_jntnum[body] == 0:
+        body = int(model.body_parentid[body])
+    return int(model.body_jntadr[body] + model.body_jntnum[body] - 1) if body > 0 else -1
+
+
+def gimbals(fitting):
+    """Every gimbal of the fitting's model, read off its geometry (no joint named): three hinges one after another in
+    a chain, each leading (no coupling sets it, the fit frees it), whose first and third axes are parallel within
+    PARALLEL with the middle at its zero (`qpos0`; the angle between them is the same at any first and third) and
+    whose first and third ranges each span a half turn (within MIRROR_SLACK; unlimited, any turn). With
+    the middle near zero only the outer two's sum is seen, and a fit drifting along it can rest one on its range's end
+    and, as the middle leaves zero, keep the mirror there (the middle's sign turned, the outer two each about pi off):
+    a minimum the ranges make (Seth's shoulder, #16, 2026-12-06: an arm swung across the body fitted 6.8 deg off on 25
+    of 27 frames). Their (first, middle, third) coordinates and the sign of the first's axis on the third's."""
+    model = fitting.model
+    data = mujoco.MjData(model)  # at qpos0
+    mujoco.mj_kinematics(model, data)
+    held = set(fitting.followers) | {int(model.dof_jntid[dof]) for dof in fitting.frozen}
+    found = []
+    for third in range(model.njnt):
+        chain = [third]
+        while len(chain) < 3 and chain[-1] >= 0:
+            chain.append(previous_joint(model, chain[-1]))
+        if min(chain) < 0 or any(int(model.jnt_type[joint]) != int(mujoco.mjtJoint.mjJNT_HINGE) or joint in held
+                                 for joint in chain):
+            continue
+        along = float(data.xaxis[chain[0]] @ data.xaxis[chain[2]])
+        turning = all(not model.jnt_limited[joint] or np.diff(model.jnt_range[joint])[0] >= np.pi - MIRROR_SLACK
+                      for joint in (chain[0], chain[2]))
+        if abs(along) >= np.cos(np.radians(PARALLEL)) and turning:
+            found.append((*(int(model.jnt_qposadr[joint]) for joint in reversed(chain)), float(np.sign(along))))
+    return found
+
+
+def refitted(owners, found, turns, points, fits):
+    """Rows `found` [rows, nq] (fits without the skin; `owners` each row's mink `Frames`, `turns`, `points` each row's
+    targets) each fitted again from the seeds its gimbals' range ends give (`Frames.reseeded`), the lower cost kept
+    (`Frames.kept`, each seed in turn), and again from what was kept while a round lowered its cost, at most
+    REFIT_ROUNDS: a fit held on one end, mirrored, may land on another (a gimbal's both outer coordinates on their
+    ends) and slide off it only then. `fits(rows, seeds)` fits the rows (indices) from the seeds [seeds, nq] at once:
+    (poses [seeds, nq], stopped [seeds] bool); a seed's fit that did not stop is dropped, so a refit never fails a fit
+    that stopped (LabValidation subject2_squats1_Cam1 on the commercial body, 2026-12-06: level 2's sampled right arm
+    on Seth's mirror 13 of 30 frames, level 3's sweeps not settling; an arm swung across the body 6.8 deg off on 25 of
+    27 frames). Every row's result is a function of its own fit alone, so mink's frame by frame and the card's rows at
+    once give the same."""
+    found = np.array(found, dtype=float)
+    asked = list(range(len(found)))
+    for _ in range(REFIT_ROUNDS):
+        pairs = [(row, seed) for row in asked for seed in owners[row].reseeded(found[row])]
+        if not pairs:
+            break
+        poses, stopped = fits([row for row, _ in pairs], np.array([seed for _, seed in pairs]))
+        before = found.copy()
+        for (row, _), qpos, made in zip(pairs, np.asarray(poses, dtype=float), stopped):
+            if made:
+                found[row] = owners[row].kept(found[row][None], qpos[None], turns[row][None], points[row][None])[0]
+        asked = [row for row in dict.fromkeys(row for row, _ in pairs) if not np.array_equal(found[row], before[row])]
+    return found
+
+
 def weights(fitting):
     """Each turn task's cost and each marker's: OpenSim's IK normalises each goal by its own weight sum (Simbody's
     OrientationSensors and Markers goals), here two goals, the turns (every weight 1, as OpenSense's) and the markers
@@ -268,6 +354,7 @@ class Frames:
             self.constraints.append(mink.DofFreezingTask(model, dof_indices=fitting.frozen))
         self.configuration = mink.Configuration(model)
         self.skin = None
+        self.gimbals = gimbals(fitting)
 
     def _targets(self, turns, points):
         """The frame's targets set: each group site's world turn (MuJoCo's frame); each marker's place, its target
@@ -311,6 +398,91 @@ class Frames:
         qpos[:3] += np.mean(points, axis=0) - np.mean(data.site_xpos[self.fitting.place_sites], axis=0)
         return qpos
 
+    def cost(self, qpos, turns, points):
+        """The frame's weighted cost at `qpos` (its turns' and markers' weighted errors squared and summed): what its
+        fit lowers."""
+        self.configuration.update(qpos)
+        self._targets(turns, points)
+        return float(np.sum(weighted_errors(self.configuration, self.turns + self.marks) ** 2))
+
+    def mirrored(self, qpos):
+        """The mirrors of `qpos` [nq] (a frame's fit) [mirrors, nq], one for each gimbal (`gimbals`) resting a
+        coordinate on its range's end (within ENDED): its middle's sign turned about its zero, each outer one turned by
+        pi the way that leaves its range least (nearer its zero when both stay), each put in its range (a fit held on
+        an end lies across it from its mirror's basin)."""
+        limit = next(limit for limit in self.limits if isinstance(limit, mink.ConfigurationLimit))
+        lower, upper, zero = limit.lower, limit.upper, self.fitting.model.qpos0
+        qpos, found = np.asarray(qpos, dtype=float), []
+        for first, middle, third, _ in self.gimbals:
+            coords = [first, middle, third]
+            if not ((qpos[coords] <= lower[coords] + ENDED) | (qpos[coords] >= upper[coords] - ENDED)).any():
+                continue
+            seed = qpos.copy()
+            seed[middle] = 2.0 * zero[middle] - qpos[middle]
+            for coord in (first, third):
+                seed[coord] = min((qpos[coord] + np.pi, qpos[coord] - np.pi), key=lambda value: (
+                    max(lower[coord] - value, value - upper[coord], 0.0), abs(value - zero[coord])))
+            found.append(np.clip(seed, lower, upper))
+        return np.array(found).reshape(-1, len(qpos))
+
+    def slid(self, qpos):
+        """`qpos` [nq] (a frame's fit) slid along each gimbal's outer turn off the range's end an outer coordinate rests
+        on [slides, nq]: the first by t and the third by -t times their axes' sign, that sign turned when the middle
+        stands nearer a half turn than zero (the outer axes then opposed; the turn about them kept either way), t a
+        quarter turn into the ranges, or as far as they let it. Near either the cost along that slide, the middle
+        refitted, repeats every half turn (the pose and its mirror), so a fit held on an end lies within a quarter turn
+        of a minimum outside the ranges and a quarter turn on lies past the hill to the next one inside, when there is
+        one (a slide no mirror reaches: Seth's plane of elevation past pi either way)."""
+        limit = next(limit for limit in self.limits if isinstance(limit, mink.ConfigurationLimit))
+        lower, upper, zero = limit.lower, limit.upper, self.fitting.model.qpos0
+        qpos, found = np.asarray(qpos, dtype=float), []
+        for first, middle, third, along in self.gimbals:
+            sign = along if np.cos(qpos[middle] - zero[middle]) >= 0.0 else -along
+            ends = sorted([sign * (qpos[third] - upper[third]), sign * (qpos[third] - lower[third])])
+            low, high = max(lower[first] - qpos[first], ends[0]), min(upper[first] - qpos[first], ends[1])
+            if low > -ENDED and high > ENDED:
+                step = min(np.pi / 2, high)
+            elif high < ENDED and low < -ENDED:
+                step = max(-np.pi / 2, low)
+            else:
+                continue
+            seed = qpos.copy()
+            seed[first] += step
+            seed[third] -= sign * step
+            found.append(np.clip(seed, lower, upper))
+        return np.array(found).reshape(-1, len(qpos))
+
+    def reseeded(self, qpos):
+        """The seeds a fit `qpos` [nq] holding a gimbal on a range's end is fitted again from: its mirrors
+        (`mirrored`) and its slides (`slid`) [seeds, nq]."""
+        return np.concatenate([self.mirrored(qpos), self.slid(qpos)])
+
+    def kept(self, found, again, turns, points):
+        """Per row (`found`, `again` [rows, nq], each row's targets `turns`, `points`) `again`'s pose where its cost
+        (`cost`) is under `found`'s by more than RESTART_GAIN of it, else `found`'s."""
+        found, again = np.array(found, dtype=float), np.asarray(again, dtype=float)
+        for row in range(len(found)):
+            if (self.cost(again[row], turns[row], points[row])
+                    < (1.0 - RESTART_GAIN) * self.cost(found[row], turns[row], points[row])):
+                found[row] = again[row]
+        return found
+
+    def restarted(self, found, turns, points):
+        """`found` (the frame's fit without the skin, `turns`, `points` its targets) refitted off its gimbals' range
+        ends (`refitted`), frame by frame: a refit that does not converge, or whose start stays off the model's
+        equalities, is dropped."""
+        def fits(rows, seeds):
+            poses, stopped = [], []
+            for seed in seeds:
+                try:
+                    poses.append(self.frame(seed, turns, points))
+                    stopped.append(True)
+                except (NotConverged, ArithmeticError):
+                    poses.append(seed)
+                    stopped.append(False)
+            return np.array(poses), np.array(stopped)
+        return refitted([self], found[None], turns[None], points[None], fits)[0]
+
     def fitted(self, turns, points, start=None, skins=None):
         """Every frame's angles (frames x nq): `turns` frames x groups x 3 x 3 and `points` frames x markers x 3, both
         MuJoCo's frame, `skins` each frame's posed skin (`_skin.PosedSkins`, or None: no skin rows); each frame from
@@ -318,11 +490,12 @@ class Frames:
         skin pulls a bone to the nearest skin, whichever part's, so from the standing start it pulled env1's seated
         astronaut's forearms to his thighs' skin (arms 23 to 43 degrees off, 2026-11-01), and from the frame before
         it pulled a fast-swinging arm onto the hips' or chest's skin and held it there (running's wrist 94 to 168 mm
-        off SOMA's, kimodo's 309, 2026-11-04): every frame's, not the first's only."""
+        off SOMA's, kimodo's 309, 2026-11-04): every frame's, not the first's only. A fit without the skin whose
+        gimbal rests on a range's end is also fitted from its mirror, the lower cost kept (`restarted`)."""
         qpos = self.start(turns[0], points[0]) if start is None else start
         found = []
         for frame, (frame_turns, frame_points) in enumerate(zip(turns, points)):
-            qpos = self.frame(qpos, frame_turns, frame_points)
+            qpos = self.restarted(self.frame(qpos, frame_turns, frame_points), frame_turns, frame_points)
             if skins is not None:
                 qpos = self.frame(qpos, frame_turns, frame_points, skins[frame:frame + 1])
             found.append(qpos)

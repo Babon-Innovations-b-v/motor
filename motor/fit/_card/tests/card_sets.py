@@ -67,6 +67,23 @@ def chained_alone(clip, turns, targets, firsts, start):
     return np.array(found)
 
 
+class Started:
+    """A set's `Frames` as `path_across` asks it: its `start` the toy's (each ask recorded as (set, frame), the frame
+    found by its turn), no gimbal ever on a range's end (the refits are the fit test's `gimbal_off_its_poses`')."""
+
+    def __init__(self, number, start, turns, asked):
+        self.number, self.given, self.turns, self.asked = number, start, turns, asked
+
+    def start(self, turns, points):
+        import numpy as np
+        self.asked.append((self.number, int(np.flatnonzero((self.turns[:, None] == turns).all(axis=(1, 2, 3)))[0])))
+        return self.given
+
+    def reseeded(self, qpos):
+        import numpy as np
+        return np.zeros((0, len(qpos)))
+
+
 def the_sampled_path_across_sets_equals_each_set_chained():
     """`_sampled.path_across` over SETS sets (one launch a frame, a recording restarting at frame 5 from a cold
     start) against each clip chained alone, every set's start asked at each first; the targets apart per marker so a
@@ -82,7 +99,7 @@ def the_sampled_path_across_sets_equals_each_set_chained():
     clips, firsts, asked = toy_sets(), {0, 5}, []
     targets = [places + index * apart_per_marker(places.shape[-2]) for index in range(SETS)]
     together = path_across(Sets(clips), [turns[:, None]] * SETS, targets, firsts,
-                           lambda number, index: asked.append((number, index)) or start)
+                           [Started(number, start, turns, asked) for number in range(SETS)])
     problems = []
     if sorted(asked) != sorted((number, first) for number in range(SETS) for first in firsts):
         problems.append(f"path_across: starts asked at {sorted(asked)}, not every set at each recording's first")
