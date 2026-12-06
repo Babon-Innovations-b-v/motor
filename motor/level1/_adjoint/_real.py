@@ -87,11 +87,12 @@ def skin_parts(clip, rig, segments, worlds):
                     for frame in frames], skins) for name in sorted(set(labels))}
 
 
-def floor_parts(clip, rig, segments, worlds):
+def floor_parts(clip, rig, segments, worlds, rows):
     """`TapedMeasures`' floor on `per_frame_model`: the feet's colliders' surface points (`following.feet_colliders`,
     `contact.geom_surface` laid by each geom's place and turn in its body's frame) [(link, local point)] frame by frame
-    over every frame of `worlds`, the link shifted copy by copy, and each frame's floor (m: min(0, SOMA's lowest skin
-    point, `fit/_card/_measure.skin_lowest`)), as `following.under_floor` measures them."""
+    over every frame of `worlds`, the link shifted copy by copy, each frame's floor (m: min(0, SOMA's lowest skin
+    point, `fit/_card/_measure.skin_lowest`)) and each frame the solved `rows` hold at a leg joint's range end
+    (`following.limit_held`, left out), as `following.under_floor` measures them."""
     from scipy.spatial.transform import Rotation
     from motor import following
     from motor.contact import geom_surface
@@ -102,7 +103,8 @@ def floor_parts(clip, rig, segments, worlds):
         link = clip.body[mjm.body(int(mjm.geom_bodyid[geom])).name]
         parts += [(link, local) for local in geom_surface(mjm, geom) @ turn.T + mjm.geom_pos[geom]]
     floors = np.minimum(0.0, np.asarray(skin_lowest(rig, segments, worlds)) / 1000)
-    return [(link + frame * bodies, local) for frame in range(len(worlds)) for link, local in parts], floors
+    return ([(link + frame * bodies, local) for frame in range(len(worlds)) for link, local in parts], floors,
+            following.limit_held(mjm, rows))
 
 
 def turn_groups(clip, segments, worlds):

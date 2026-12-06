@@ -86,6 +86,13 @@ TIPS = {"LeftToeEnd": ("LeftToeBase", "toe_tip_l"), "RightToeEnd": ("RightToeBas
 RESEARCH_FRAME_BODY = {segment: frame for segment, (_, _, frame, _) in sided_map(RESEARCH_GROUPS).items()}
 COMMERCIAL_FRAME_BODY = {segment: frame for segment, (_, _, frame, _) in sided_map(COMMERCIAL_GROUPS).items()}
 FRAME_BODY = dict(RESEARCH_FRAME_BODY)  # the body a run laid (`myo.laid`)
+# the legs' own joints, each side (`_l`, `_r`; those the model has), never the knee's couplings' followers; a frame
+# holding one at its range end is left out of the floor row (`limit_held`; owner's rule, 2026-12-06: held limits are
+# success). On the commercial tuned point the frames under the floor held so carried 99.6 % of the term: a knee at
+# 120 deg on kneel 152, sit_stand 56, squat 54 frames, a hip or ankle at its end all of lunge's.
+LEG_JOINTS = ("hip_flexion", "hip_adduction", "hip_rotation", "knee_angle", "ankle_angle", "ankle_rotation",
+              "subtalar_angle", "mtp_angle")
+LIMIT_HELD = 1e-5  # rad: a joint this close to its range end is held there (the card's active set, `_real.HELD`)
 
 
 def body(model, name):
@@ -144,14 +151,33 @@ def feet_height(model, data, feet):
     return 1000 * float((surface(model, data, feet) @ TO_OWN.T)[:, 1].min())
 
 
-def under_floor(feet, skin):
+def limit_held(model, angles):
+    """Each frame of `angles` (qpos [frames, nq]; Newton's order alike, the legs' coordinates past the root's) whose
+    legs hold a LEG_JOINTS joint at its range end (within LIMIT_HELD): a frame the floor row leaves out (owner's rule,
+    held limits are success)."""
+    angles, held = np.asarray(angles, dtype=float), np.zeros(len(angles), dtype=bool)
+    for name in LEG_JOINTS:
+        for side in "lr":
+            joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"{name}_{side}")
+            if joint < 0 or not model.jnt_limited[joint]:
+                continue
+            values = angles[:, model.jnt_qposadr[joint]]
+            held |= np.min(np.abs(values[:, None] - model.jnt_range[joint][None]), axis=1) <= LIMIT_HELD
+    return held
+
+
+def under_floor(feet, skin, held):
     """The feet's depth under the floor over one clip (mm; level 1's floor row, `level1.case_residuals`; owner,
     2026-12-06): each frame's floor is min(0, SOMA's lowest skin point that frame, `skin` mm), so a frame where SOMA
     itself goes under 0 (kneel, sit_stand) asks no more than SOMA does; its depth max(0, floor - the feet's lowest
-    point `feet` mm), one-sided as the skin's; their root mean square over the frames, as the skin and turn rows (every
-    frame under reaches the row, not the deepest alone)."""
-    return root_mean_square(np.maximum(0.0, np.minimum(0.0, np.asarray(skin, dtype=float))
-                                       - np.asarray(feet, dtype=float)))
+    point `feet` mm), one-sided as the skin's; their root mean square over the frames not `held` (`limit_held`: a leg
+    joint at its range end, which no link, pad or shift reaches; 0 when every frame is), as the skin and turn rows
+    (every frame under reaches the row, not the deepest alone)."""
+    kept = ~np.asarray(held, dtype=bool)
+    if not kept.any():
+        return 0.0
+    return root_mean_square(np.maximum(0.0, np.minimum(0.0, np.asarray(skin, dtype=float)[kept])
+                                       - np.asarray(feet, dtype=float)[kept]))
 
 
 def measures(model, angles, rig, segments, worlds, scales):
@@ -241,7 +267,7 @@ def measures(model, angles, rig, segments, worlds, scales):
             "lowest collider mm": [float(np.median(lowest)), float(np.min(lowest))],
             "skin lowest mm": [float(np.median(skin_lowest)), float(np.min(skin_lowest))],
             "collider under skin mm": float(np.median(np.array(skin_lowest) - np.array(lowest))),
-            "feet under floor mm": under_floor(feet_lowest, skin_lowest),
+            "feet under floor mm": under_floor(feet_lowest, skin_lowest, limit_held(model, angles)),
             "bones outside skin %": {key: 100 * float(np.mean(value)) for key, value in outside.items()},
             "bones outside depth mm": {key: depth_mm(value) for key, value in deep.items()},
             "outside depth p95 mm": {key: float(np.percentile(value, 95)) if value else 0.0

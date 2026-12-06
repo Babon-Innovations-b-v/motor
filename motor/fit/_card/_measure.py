@@ -215,7 +215,8 @@ def measures(model, angles, rig, segments, worlds, scales, skins=None):
             "bones outside skin %": {key: 100 * float(np.mean(value)) for key, value in outside.items()},
             "bones outside depth mm": skin_depths(depths[skins.kept], data.bones) if unfolded_any else {},
             "bones outside all %": 100 * float(np.mean(sum(outside.values(), []))) if unfolded_any else None,
-            "feet under floor mm": cpu.under_floor(data.feet, skin_lowest(rig, segments, worlds)),
+            "feet under floor mm": cpu.under_floor(data.feet, skin_lowest(rig, segments, worlds),
+                                                   cpu.limit_held(model, angles)),
             "skin folded frames": {"frames": len(folded),
                                    "all": 100 * float(folded.mean()) if len(folded) else 0.0}}
 

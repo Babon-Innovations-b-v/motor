@@ -67,13 +67,13 @@ def applied(outer):
     return tuning.applied(np.asarray(outer, dtype=float), entries, starts, table, weights)
 
 
-def measures_on(clip, sites, out, one):
+def measures_on(clip, sites, out, one, rows):
     """`TapedMeasures` on `sites` with the base set's SOMA parts of the case `one` ({case: job}, laid in `out`; as
-    `_check_chained.py`)."""
+    `_check_chained.py`), the floor's held frames off the solved `rows`."""
     scales, segments, worlds, rig = _real.soma_of(str(out / "table.json"), str(out / "weights.json"), out, one, saved)
     return TapedMeasures(sites, _real.joint_parts(clip, scales, segments, worlds), TO_OWN,
                          _real.turn_groups(clip, segments, worlds), _real.skin_parts(clip, rig, segments, worlds),
-                         _real.floor_parts(clip, rig, segments, worlds))
+                         _real.floor_parts(clip, rig, segments, worlds, rows))
 
 
 def jacobian(problem, unknowns):
@@ -276,7 +276,7 @@ def case_block(case, found, body):
         raise ValueError("the fitting's group ends are not level 1's segment ends")
     columns = picked_columns(names, list(range(len(entries))), entries, table, weights,
                              ends=_real.ends_of(path, scales, segments), shifting=shifting)
-    measures = timed("measures set-up", lambda: measures_on(clip, sites, out, one))
+    measures = timed("measures set-up", lambda: measures_on(clip, sites, out, one, rows))
     pose = np.asarray(pose_of(_real.frame_couplings(clip, rows), rows), dtype=np.float64)
     inner = np.concatenate([pose, np.zeros(sites.constants.size)])
     turns = RootTurns(pose, len(_real.frame_couplings(clip, rows)[0]) // len(rows))

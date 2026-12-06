@@ -71,10 +71,10 @@ def ended(groups, middles):
 def layout(table, held, joints, ends=None, shifted=None, padded=()):
     """The unknowns: [(pool, kind, axes or None, segments)], kind "link" (axes: the body-frame components it moves;
     a held landmark none, but a held plantar pad in `padded` its VERTICAL one: owner, 2026-12-06, the pads' height
-    under the foot tuned against the floor term) or "trust", then each group end's centre ("centre": a left and right pair one, under the left's name, its three
-    body-frame axes; a middle end's two, off LATERAL), then each segment end's shift ("end": a left and right pair one,
-    under the left's name, the person's frame's three axes; a middle end's two, off `SIDEWAYS`; `_ends`), then each
-    global weight ("global", None, None). `table` {name: row} (the harness's rows: "segment", "solver"), `held` names
+    under the foot tuned against the floor term) or "trust", then each group end's centre ("centre": a left and right
+    pair one, under the left's name, its three body-frame axes; a middle end's two, off LATERAL), then each segment
+    end's shift ("end": a left and right pair one, under the left's name, the person's frame's three axes; a middle
+    end's two, off `SIDEWAYS`; `_ends`), then each global weight ("global", None, None). `table` {name: row} (the harness's rows: "segment", "solver"), `held` names
     whose links stay, `joints` the joint-defining names, `ends` `ended`'s, `shifted` `segment_ends`'."""
     pools = {}
     for name, row in table.items():
@@ -164,8 +164,9 @@ def reached(segments):
 
 def sparsity(entries, rows, cases):
     """The Jacobian's pattern (residuals x unknowns, 0/1): `rows` one case's labels, repeated for `cases` cases, then
-    the prior's rows (each link's and centre's own). A landmark or group end reaches the rows of the groups it reaches (`reached`) and their
-    regions, the floor row when one of them is GROUNDED; a global weight every row; a trust no prior row."""
+    the prior's rows (each link's and centre's own). A landmark or group end reaches the rows of the groups it
+    reaches (`reached`) and their regions, the floor row when one of them is GROUNDED; a global weight every row; a
+    trust no prior row."""
     links = [index for index, (_, kind, _, _) in enumerate(entries) if kind in MOVES]
     pattern = np.zeros((len(rows) * cases + len(links), len(entries)), dtype=np.int8)
     for column, (_, kind, _, segments) in enumerate(entries):

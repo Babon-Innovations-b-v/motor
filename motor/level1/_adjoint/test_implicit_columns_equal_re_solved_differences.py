@@ -37,12 +37,15 @@ Moved from SCORE's `tuning/_adjoint` (#23); its six real-body checks are `python
 `rms_row` dropping its 1 / count: the_outer_rows_equal_differences_of_the_root_mean_square red. Breaks (each applied
 once, seen red, reverted), 2026-12-06: `TapedMeasures.region_rows`' floor seed dropping its frame count, and seeding
 the deepest frame alone (the old one-row-a-clip floor): the_taped_measures_rows_equal_differences_of_the_case_residuals
-red."""
+red. Breaks (each applied once, seen red, reverted), 2026-12-06: the floor row counting the frame held at a leg joint's
+range end (`depths[~self.floor_kept] = 0.0` dropped, the frame count all frames), and its seed dividing by every frame
+rather than the kept ones: the same check red."""
 import json
 
 import numpy as np
 import pytest
 
+from motor import following
 from motor.level1 import _adjoint
 from motor.level1._adjoint import _runs as runs, _toys as toys
 from motor.level1._adjoint._toys import CONSTANTS, FRAMES, OUTER, POSE
@@ -242,8 +245,12 @@ def the_taped_measures_rows_equal_differences_of_the_case_residuals():
     assert np.abs(by_pose[skin:] - pose_expected[skin:]).max() < 1e-2 * np.abs(pose_expected[skin:]).max()
     assert np.abs(by_constants[:skin] - constant_jacobian).max() < 1e-4 * np.abs(constant_jacobian).max()
     # the floor row (owner, 2026-12-06): each frame's lowest foot point's depth under that frame's floor, their root
-    # mean square; its pose and level 2's rows central differences of it
+    # mean square over the frames not held at a leg joint's range end (the third, under its floor, left out) as
+    # `following.under_floor` measures it; its pose and level 2's rows central differences of it
     depth, floor_pose, floor_constants = found["floor row"]
+    heights, floors = 1000 * np.array(found["floor heights"]), 1000 * np.array(found["floors"])
+    assert heights[2] < floors[2] and np.isclose(depth, following.under_floor(heights, floors, found["floor held"]),
+                                                 rtol=1e-5), (depth, heights, floors)
     differenced = (np.array(found["floor nudged"][0::2]) - np.array(found["floor nudged"][1::2])) / (2 * found["step"])
     floor_taped = np.concatenate([floor_pose, floor_constants])
     assert depth > 1.0 and np.abs(floor_taped - differenced).max() < 1e-2 * np.abs(differenced).max(), (

@@ -192,8 +192,8 @@ class TapedMeasures:
     (frames, 4) x y z w, both folded into the link's frame and SOMA's)}; `skins` {region: (bone points per frame
     [[(link, local point in the link frame scaled)]], SOMA's posed skin per frame [(verts (n, 3), faces (m, 3))]), the
     same skin for every region}; `floor` (the feet's colliders' surface points [(link, local point in the link frame)]
-    frame by frame, the same count each frame; each frame's floor height, m: min(0, SOMA's lowest skin point)), the
-    floor row's (`_real.floor_parts`)."""
+    frame by frame, the same count each frame; each frame's floor height, m: min(0, SOMA's lowest skin point); each
+    frame held at a leg joint's range end, left out: `following.limit_held`), the floor row's (`_real.floor_parts`)."""
 
     def __init__(self, sites, joints, to_own, turns, skins=None, floor=None):
         device = sites.model.device
@@ -220,8 +220,8 @@ class TapedMeasures:
         self.turn_targets = wp.array(wanted, dtype=wp.vec4, device=device)
         self.degrees = wp.zeros(len(wanted), dtype=wp.float32, device=device, requires_grad=True)
         self.skins = _Skins(skins or {}, device, sites.model.body_count // self.frames)
-        points, floors = floor or ([], [])
-        self.floors = np.asarray(floors, dtype=np.float64)
+        points, floors, held = floor or ([], [], [])
+        self.floors, self.floor_kept = np.asarray(floors, dtype=np.float64), ~np.asarray(held, dtype=bool)
         self.floor_link = wp.array([link for link, _ in points], dtype=wp.int32, device=device)
         self.floor_local = wp.array(np.array([local for _, local in points], dtype=np.float32).reshape(-1, 3),
                                     dtype=wp.vec3, device=device)
@@ -354,8 +354,9 @@ class TapedMeasures:
         a turn's over its frames' degrees), not one a link frame entry (2026-11-01: a frame's ~600 passes each ran the
         whole tape back, most of a block's time). `passes` counts them. The turns are level 1's second term (owner,
         2026-11-03); with `floor`, ("floor", FLOOR_KEY): the feet's depth under each frame's floor (mm, root mean
-        square over the frames, `following.under_floor`) and its two rows, one pass seeded downwards on each frame's
-        lowest point's height (the lowest found off the tape: its envelope rule; owner, 2026-12-06)."""
+        square over the frames not held at a leg joint's range end, `following.under_floor`) and its two rows, one
+        pass seeded downwards on each such frame's lowest point's height (the lowest found off the tape: its envelope
+        rule; owner, 2026-12-06)."""
         tape = wp.Tape()
         with tape:
             self._evaluate(inner, outer)
@@ -400,12 +401,14 @@ class TapedMeasures:
             heights = self.floor_points.numpy().astype(np.float64)[:, 1].reshape(len(self.floors), -1)
             lowest = np.argmin(heights, axis=1)
             depths = 1000.0 * np.maximum(0.0, self.floors - heights[np.arange(len(lowest)), lowest])
-            root = float(np.sqrt(np.mean(np.square(depths))))
+            depths[~self.floor_kept] = 0.0  # a frame held at a leg joint's range end is left out of the row
+            kept = int(self.floor_kept.sum())
+            root = float(np.sqrt(np.sum(np.square(depths)) / kept)) if kept else 0.0
             if root == 0.0:
                 found[("floor", FLOOR_KEY)] = (0.0, np.zeros(pose_size), np.zeros(constant_size))
             else:
                 seed = np.zeros((*heights.shape, 3), dtype=np.float32)
-                seed[np.arange(len(lowest)), lowest, 1] = -1000.0 * depths / (len(depths) * root)
+                seed[np.arange(len(lowest)), lowest, 1] = -1000.0 * depths / (kept * root)
                 found[("floor", FLOOR_KEY)] = (root, *passed({self.floor_points: wp.array(
                     seed.reshape(-1, 3), dtype=wp.vec3, device=self.floor_points.device)}))
         return found

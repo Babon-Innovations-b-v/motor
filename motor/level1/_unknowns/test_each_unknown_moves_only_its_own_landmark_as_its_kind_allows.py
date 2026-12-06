@@ -129,8 +129,8 @@ def a_held_pad_moves_only_through_the_sole():
         assert np.allclose(rows[name]["link"], [0.01, -0.017 + 2 * level1.LINK_UNIT, 0.02])
 
 
-CASES = (a_joint_link_moves_only_across_its_bone, a_right_landmark_moves_mirrored, a_held_pad_moves_only_through_the_sole,
-         a_landmark_reaches_its_parents_and_childrens_rows,
+CASES = (a_joint_link_moves_only_across_its_bone, a_right_landmark_moves_mirrored,
+         a_held_pad_moves_only_through_the_sole, a_landmark_reaches_its_parents_and_childrens_rows,
          a_pair_of_group_ends_is_one_mirrored_unknown_a_middle_one_on_the_mid_plane_within_its_reach,
          a_segment_ends_shift_is_one_mirrored_unknown_a_middle_one_never_sideways)
 

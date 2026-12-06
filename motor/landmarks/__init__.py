@@ -22,12 +22,13 @@ from motor.landmarks._table import CENTRES, LANDMARKS
 TIP_SHARE = 0.02
 # The landmarks whose markers hold their link in the fit (no move of their own there; in level 1 none either, but
 # the pads' height, below): the plantar pads under the heel and the metatarsal heads (17 and 19 mm of SOMA's sole
-# under the bone on the template; freed, a fit can drop the foot's bones through the sole); and the skull's, whose SOMA skin rides Head alone (weight 1.000 at every
-# corner: no slide), so its link is the scalp's depth on the template (#70, 2026-11-04: freed, level 2 moved them 10 to
-# 22 mm forward and down on env1 and the skull sat that far back and low inside SOMA's head, head outside 10.9 / 25.5 %
-# standing / seated; held, 7.0 / 19.2 %). The face's nasion and menton too (2026-11-06): the skull is laid by all seven
-# (`calibration.LAID_GROUPS`), their links SOMA's skin off the laid bone points on the template. The pads' height
-# under the foot is level 1's (owner, 2026-12-06: `PADS`, their links' vertical part tuned against its floor term).
+# under the bone on the template; freed, a fit can drop the foot's bones through the sole); and the skull's, whose
+# SOMA skin rides Head alone (weight 1.000 at every corner: no slide), so its link is the scalp's depth on the
+# template (#70, 2026-11-04: freed, level 2 moved them 10 to 22 mm forward and down on env1 and the skull sat that far
+# back and low inside SOMA's head, head outside 10.9 / 25.5 % standing / seated; held, 7.0 / 19.2 %). The face's
+# nasion and menton too (2026-11-06): the skull is laid by all seven (`calibration.LAID_GROUPS`), their links SOMA's
+# skin off the laid bone points on the template. The pads' height under the foot is level 1's (owner, 2026-12-06:
+# `PADS`, their links' vertical part tuned against its floor term).
 PADS = tuple(f"{name}_{side}" for name in ("heel_plantar", "MT_plantar") for side in "lr")
 HELD = PADS + (
     "head_vertex", "forehead", "opisthocranion", "head_side_l", "head_side_r", "nasion", "menton")

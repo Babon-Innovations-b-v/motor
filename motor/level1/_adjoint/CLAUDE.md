@@ -28,16 +28,20 @@ the inner gradient g(z, theta) over z = (every frame's pose, then the body's con
   entry moves a skin (level 1 lays out no centres). Level 2 is solved once a body (`body_level2`, kept for
   `level2_at_base`; it was solved twice, 21 to 29 s a body).
 - **The floor row (owner, 2026-12-06)**: `TapedMeasures(floor=_real.floor_parts(...))` tapes the feet's colliders'
-  surface points (`contact.geom_surface` on each geom's body, every frame's copy) and each frame's floor
-  (min(0, SOMA's lowest skin point), `fit/_card/_measure.skin_lowest`), and `region_rows` gives ("floor", "foot"):
-  the root mean square over the frames of each frame's lowest point's depth under its floor in mm
-  (`following.under_floor`; 0 when no frame is under, zero rows) and its rows by one pass seeded
-  -1000 depth_f / (frames root) on each frame's lowest point's height (found off the tape, its envelope rule), sorted
-  first as `level1.labels` lays it. R_theta zero: a pad's link moves its fit marker only. The toy test holds its pose
-  and level 2 rows to central differences of its value (`_check_measures.py`'s `floored`: all three frames under,
-  one floor at -50 mm); breaks seen red, reverted (2026-12-06): the seed's `len(depths)` dropped, and the seed on the
-  deepest frame alone (the old one-row-a-clip rule). Not yet checked against re-solved differences on a real body
-  (the real-body checks, `_runs`, were not run for it).
+  surface points (`contact.geom_surface` on each geom's body, every frame's copy), each frame's floor
+  (min(0, SOMA's lowest skin point), `fit/_card/_measure.skin_lowest`) and each frame the solved rows hold at a leg
+  joint's range end (`following.limit_held`, read once off the solve: the inner optimum's active set, as `bound_held`),
+  and `region_rows` gives ("floor", "foot"): the root mean square over the frames not held of each frame's lowest
+  point's depth under its floor in mm (`following.under_floor`; 0 when no such frame is under, zero rows) and its rows
+  by one pass seeded -1000 depth_f / (kept frames root) on each kept frame's lowest point's height (found off the
+  tape, its envelope rule), sorted first as `level1.labels` lays it. R_theta zero: a pad's link moves its fit marker
+  only. The toy test holds its pose and level 2 rows to central differences of its value and its value to
+  `following.under_floor` of the taped heights (`_check_measures.py`'s `floored`: one floor at -50 mm, the third frame
+  under its floor and held); breaks seen red, reverted (2026-12-06): the seed's `len(depths)` dropped, the seed on the
+  deepest frame alone (the old one-row-a-clip rule), the held frame counted, and the seed over every frame rather than
+  the kept ones. Not yet checked against re-solved differences on a real body: the real-body checks (`_runs`) need
+  `MOTOR_ADJOINT_REAL`'s inputs (none for the commercial body on this PC) and `_check_chained`, the one against
+  re-solves (366 s on heavy_kimodo), tapes no floor row.
 - `rowed_jacobian` (2026-10-30) is `implicit_jacobian` with R_z and R_theta given (taped rows) in place of central
   differences of the residuals, the shared H^-1 dg/dtheta in `inner_motion`; on the toy, hand-written rows equal
   differences of the re-solved fit. `chained_jacobian` still differences its residuals (not yet switched to rows).

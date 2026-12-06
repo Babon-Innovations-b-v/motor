@@ -21,8 +21,8 @@ def labels(found):
 
 def case_residuals(found):
     """One case's raw rows in `labels`' order: its feet's depth under each frame's floor (mm, root mean square over
-    the frames, each frame's floor min(0, SOMA's lowest skin point): `following.under_floor`, owner 2026-12-06), each
-    region's bones' depth outside SOMA's skin (mm, root mean square: smooth where the share outside, the judged
+    the frames not held at a leg joint's range end, each frame's floor min(0, SOMA's lowest skin point):
+    `following.under_floor`, owner 2026-12-06), each region's bones' depth outside SOMA's skin (mm, root mean square: smooth where the share outside, the judged
     measure, is a step; #70, 2026-10-30) and each segment's turn error against its bone group (deg, root mean square
     over frames, on the table the stage builds its follows targets from: `following.judged_turn`). `weights` scales
     them into the objective."""
