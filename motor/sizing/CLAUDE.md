@@ -11,13 +11,33 @@ body by body; `path_lengths` reads each muscle's path for OpenSim's muscle scali
 
 - Measured 2026-10-28 on the template rig (both test walkers' person): every group's stretch within 0.1 mm of SOMA's
   after sizing, against 15 of 22 within 1 cm with the old sizing (limbs by joint distance, the rest by standing
-  height). The joints' widths are not sized: the hip joints stand 65 mm narrower than SOMA's, the shoulders 35 mm wider
-  (recorded in `assumed`'s bone shape); placing the joint centres is #70's solver's.
+  height). The shoulders' width is not sized: they stand 35 mm wider than SOMA's (recorded in `assumed`'s bone
+  shape); the hips' is (below, since 2026-12-06).
 - **The hip joints stand in the pelvis by its scale** (#98, 2026-11-10), as the pelvis' muscle attachments do: from
   2026-10-29 (9cca1f06, `hip_width`) the femurs were moved to SOMA's hip joints apart (about 220 mm on video bodies,
   136 at the pelvis' scale) while the pelvis' muscle points stayed at its scale; the hip muscles' arms fell
   25 to 38% and the gluteus medius, minimus and TFL saturated on 47 to 57% of a walk's frames. Never place the hips
-  apart from the pelvis' own attachments; the test's `hips_off` judges it.
+  apart from the pelvis' own attachments; the test's `hips_off` judges it (along the pelvis' axis across its hips).
+- **The pelvis is as wide across its hips as SOMA's skin ASIS ask** (`HIPS_WIDTH`, `Size.hips_across`; the owner,
+  2026-12-06: by the landmarks): every Hips body (the pelvis, the sacrum, so the sacroiliac joint does not gap, and
+  the `Full Body` frame) is scaled along its axis nearest the ASIS' line (MyoFullBody's pelvis z, its ASIS bone points
+  241.7 mm apart) so the ASIS bone points stand SOMA's skin ASIS apart less each side's link along that line (the
+  landmark table's soft tissue: 0.0001 mm across on both bodies' tables, the ASIS' 3.0 mm link runs front to back);
+  the other two axes keep the length scale; the hips and the pelvis' muscle points move out together. By the length
+  scale alone the mean body's hips stood 134.2 mm apart (the short body's 119.1), its ASIS bone points 209.9 inside
+  SOMA's skin ASIS 255.6, and every leg hung inside SOMA's. Now the mean body's pelvis is (0.869, 0.869, 1.058), its
+  hips 163.4 mm apart; the short's (0.771, 0.771, 1.047), 161.8 (SOMA's rig hip joints 225.3 and 222.3: about 31 mm
+  wide of them a side, as Harrington's rule on SOMA's skin ASIS, 183 mm, also stands inside them). From 2026-12-06 a
+  first build took SOMA's rig hip joints apart (pelvis 1.458 across): hips 2 to 4 mm off SOMA's, but the pelvis 5.2
+  to 5.4 % outside its skin (the ASIS bone points 48 mm out a side) and the mean bodies' region average worse.
+  Measured 2026-12-06 against 90e70ef (level 1's worker at each body's tuned point, the mean and short bodies'
+  arms_raise, rigwalk and squat; thighs read again, calibration's overlay), research mean / short, commercial mean /
+  short: thighs 4.95 / 7.89 / 4.73 / 7.53 -> 0.11 / 0.22 / 0.13 / 0.21 % outside, shins 8.82 / 13.31 / 8.37 / 12.84
+  -> 7.47 / 5.96 / 7.24 / 5.82, the pelvis 0 -> 0.41 / 0.02 / 0.37 / 0.02, the region average 6.72 / 9.62 / 5.91 /
+  8.27 -> 6.04 / 7.21 / 5.22 / 5.93; the hip joints 46 to 53 -> 31 to 32 mm off SOMA's rig hips, the knees 22 to 30
+  -> 12 to 14. The mean body's hip arms about hip_adduction_l at rest (cm): gluteus medius 5.00 / 4.24 / 3.09 ->
+  5.14 / 4.19 / 2.97, minimus 4.47 / 4.32 / 3.69 -> 4.67 / 4.47 / 3.71, TFL 4.94 -> 5.43, adductor longus -5.07 ->
+  -6.09 (the adductors 9 to 26 % longer; the rig-hip build's 40 to 80).
 - **A limb's bones are as wide as its girth asks** (#70, 2026-11-01, the coordinator's decision): a body's scale is
   three, one per axis of its frame; in `GIRTH_GROUPS` (upper arm, forearm, hand, thigh, shin, foot) the axis nearest
   the group's stretch (`long_axes`) takes the length's scale and the two across it that times the person's girth for
@@ -57,8 +77,9 @@ body by body; `path_lengths` reads each muscle's path for OpenSim's muscle scali
 - Size by the landmarks, never by SOMA's skeleton joints (#70, 2026-10-29): SOMA's joints stand off the anatomical
   centres (the ankle 16 mm below the malleoli's middle on both models, the elbow 11), so a joint-to-landmark ratio
   pulled the shins short. The hips are Harrington's from the ASIS and PSIS on both models (owner, 2026-10-29:
-  "Anatomical hip"); SOMA's hip joints, 19.4 mm wider a side, are only the measure. The masses' centres still stand
-  at SOMA's joints (`soma_point`): where a group's mass sits is not its length.
+  "Anatomical hip"); SOMA's hip joints, 19.4 mm wider a side, are only the measure. The hips' width is the ASIS'
+  too (`HIPS_WIDTH`, above; the owner, 2026-12-06), never SOMA's rig hip joints. The masses' centres still stand at
+  SOMA's joints (`soma_point`): where a group's mass sits is not its length.
 - **A tied group takes its host's scale** (`bone_groups.TIED`, #16): the commercial shoulder the chest's (the
   bone groups' overlay says why); its stretch is recorded, not solved.
 - Its test runs in MOTOR's own Python (Newton and MuJoCo, pinned in pyproject.toml).

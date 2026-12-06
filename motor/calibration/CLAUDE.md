@@ -38,7 +38,13 @@ each group's anatomical axes (`aligned`, `frame`, `REFERENCES`); `turn(group)` g
   SOMA's 225, so a thigh row read from SOMA's hip joint hung every leg about 45 mm inside SOMA's (level 1's whole
   case set: shins 23 to 35 %, feet 30 to 64 % outside). SOMA's thigh line now starts at MyoFullBody's hip on it (its
   half-width at the pelvis' stretch scale, along the hips' line): the rows 4.24 degrees out, the mean body's 15 clips
-  11.15 -> 7.69 % outside. A change to the pelvis or its hips needs the legs' rows read again.
+  11.15 -> 7.69 % outside. A change to the pelvis or its hips needs the legs' rows read again. Read again 2026-12-06
+  on both bodies (the template rig) with the pelvis as wide as SOMA's skin ASIS ask (`sizing.HIPS_WIDTH`;
+  `half_hips` takes the pelvis' per-axis scale from `Size.scales`): MyoFullBody's hip 70.9 mm from the hips' middle
+  on the template, SOMA's 100.0; the rows 0.415 degrees back, the same on both bodies. The mean and short bodies'
+  arms_raise, rigwalk and squat (level 1's worker at each body's tuned point): thighs 4.95 -> 0.11 % (research mean),
+  7.89 -> 0.22 (research short), 4.73 -> 0.13 (commercial mean), 7.53 -> 0.21 (commercial short); the turns within
+  0.02 degree of before (the sizing overlay has the rest).
 - **The toes' hinge's two groups share its line, the lumbar pair the whole lumbar's** (2026-11-04, #70): `HINGED`
   (foot and toes about the MT1 to MT5 heads, the same landmarks on both models) keep that reference exact and square
   the long axis to it (`hinged`); `LONG_LINES` gives Spine1 and Spine2 the line from L5/S1 to T12/L1 (SOMA's Spine1

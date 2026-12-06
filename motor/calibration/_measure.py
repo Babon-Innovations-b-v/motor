@@ -60,13 +60,13 @@ def myo_reference(name, model, data):
 
 
 def half_hips(model, data, rig):
-    """MyoFullBody's hip joints apart over two (m) at its pelvis' scale on `rig`: the pelvis sized as `sizing` sizes
-    it, by its stretch (the hips' middle to L5/S1) over SOMA's (the hips' middle to Spine1)."""
-    middle = myo_point(model, data, myo_parts("hipmid"))
-    scale = (np.linalg.norm(soma_point("Spine1", rig) - soma_point("hipmid", rig))
-             / np.linalg.norm(myo_point(model, data, myo_parts("L5_S1")) - middle))
+    """MyoFullBody's hip joints apart over two (m) on `rig`: the pelvis' scale per axis as `sizing` sizes it
+    (`Size.scales`: its length scale, across its hips its ASIS', `sizing.HIPS_WIDTH`) on the hips apart in its frame."""
+    from motor.sizing import Size
+    frame = groups()["Hips"][2]
     hips = myo_point(model, data, myo_parts("hip_l")) - myo_point(model, data, myo_parts("hip_r"))
-    return scale * np.linalg.norm(hips) / 2
+    local = data.xmat[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, frame)].reshape(3, 3).T @ (TO_OWN.T @ hips)
+    return float(np.linalg.norm(Size(rig).scales(model)[frame] * local)) / 2
 
 
 def measured(folder, rig_path, body=RESEARCH):

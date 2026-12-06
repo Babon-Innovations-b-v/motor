@@ -3,9 +3,10 @@
   sized with the one before it on its chain: `stretches`) scaled evenly so its stretch (its two end joints: SOMA's
   rig joints at its bind, MyoFullBody's child bodies' joint anchors at its default pose) is SOMA's
   (`soma_lengths`, `myo_lengths`); all scales solved together (`Size.scales`), as a group's end may sit on another
-  group's body; the hip joints stand in the pelvis by its scale, as its muscles' attachments do (#98: placed at
-  SOMA's hip joints apart, 213 to 227 mm against 136 at the pelvis' scale, they cut the hip muscles' arms 25 to
-  38% and saturated the abductors walking);
+  group's body; the hip joints stand in the pelvis by its scale, as its muscles' attachments do (#98: the femurs alone
+  placed at SOMA's hip joints apart cut the hip muscles' arms 25 to 38% and saturated the abductors walking), the
+  pelvis and sacrum scaled across their hips so the ASIS bone points stand SOMA's skin ASIS apart less their soft
+  tissue (HIPS_WIDTH, `Size.hips_across`; the owner, 2026-12-06);
 - each group's mass, centre of mass and inertia's trace from SOMA's segment volumes (`volumes`: Dempster's densities),
   laid on the group's bodies (frames under FRAME_KG left out) in the model's own proportions, the centre carried
   into the group's frame by the calibration table and the inertias scaled together to the trace (`weigh`); the
@@ -62,6 +63,14 @@ GIRTH_GROUPS = tuple(sided(("{Side}Arm", "{Side}ForeArm", "{Side}Hand", "{Side}L
 # skin's do, MyoFullBody's bone points of the landmark study, SOMA's skin points.
 FOOT_WIDTH = {f"{side}Foot": (f"heel_back_{letter}", f"MT1_head_{letter}", f"MT5_head_{letter}")
               for side, letter in (("Left", "l"), ("Right", "r"))}
+# The hips' width (the owner, 2026-12-06: by the landmarks): {group: its two ASIS landmarks}. Every body of the group
+# (the pelvis and the sacrum, so the sacroiliac joint does not gap) is scaled along its axis nearest the ASIS' line
+# (MyoFullBody's pelvis z, its ASIS bone points 241.7 mm apart along it) so those bone points stand as far apart as
+# SOMA's skin ASIS less each side's soft tissue along that line (the landmark table's links, not scaled;
+# `Size.hips_across`); its length scale (the hips' middle to L5/S1) stays along the other two axes, and the hips and
+# the pelvis' muscle points move out with it. By its length scale alone (#98, 2026-11-10 to 2026-12-06) the mean
+# body's hips stood 134 mm apart, SOMA's rig hip joints 225, and every leg hung inside SOMA's.
+HIPS_WIDTH = {"Hips": ("ASIS_l", "ASIS_r")}
 # SOMA's mean shape's girth for its length per limb group (`volumes.slenderness`; its coefficients zero, level 1's
 # `mean` body, 1.684 m; both sides' mean; `Size(rig).slender` on its rig, measured 2026-11-01). Its limbs are the
 # reference MyoFullBody's bones, sized evenly by length, are taken to fit (env1's forearm bones' best even shrink in
@@ -361,6 +370,8 @@ class Size:
         self.names = names
         self.feet = {group: forefoot_width(*on_skin(rig["points"], rig["faces"], marks).values())
                      for group, marks in FOOT_WIDTH.items() if group in names}
+        self.hips = {group: float(np.linalg.norm(np.subtract(*on_skin(rig["points"], rig["faces"], marks).values())))
+                     for group, marks in HIPS_WIDTH.items() if group in names}
         self.moved = {}  # each group's centre of mass moved by `weigh` (cm)
 
     def _pieces(self, group):
@@ -396,17 +407,35 @@ class Size:
             found[LANDMARKS[marks[1]][3]] = (int(np.argmax(np.abs(across))), soma / bone)
         return found
 
+    def hips_across(self, source):
+        """{body: (its axis nearest the ASIS' line, the hips' scale)} for every body of each HIPS_WIDTH group: the scale
+        that puts the two ASIS bone points (on their body, along its axis they stand apart on) as far apart as SOMA's
+        skin ASIS less each side's link along that axis; each body's axis read at the source's default pose."""
+        data = default_pose(source, Couplings(source))
+        found = {}
+        for group, soma in self.hips.items():
+            left, right = (LANDMARKS[mark] for mark in HIPS_WIDTH[group])
+            apart = np.subtract(left[4], right[4])
+            axis = int(np.argmax(np.abs(apart)))
+            tissue = np.sign(apart[axis]) * (left[5][axis] - right[5][axis])
+            line = data.xmat[_body_id(source, left[3])].reshape(3, 3)[:, axis]
+            for name in self.table[group][3]:
+                local = data.xmat[_body_id(source, name)].reshape(3, 3).T @ line
+                found[name] = (int(np.argmax(np.abs(local))), float((soma - tissue) / abs(apart[axis])))
+        return found
+
     def scales(self, source):
         """Each body's scale ([3]): the group scales whose stretches at the default pose are SOMA's lengths, one
         bounded least squares (scipy's `least_squares`, a scale within SCALE_RANGE) on the source model posed at them
-        (`posed_lengths`), as a group's end may sit on another group's body; the limbs' widths with them (`spreads`)
-        and the feet's (`fixed`); a tied group (`bone_groups.TIED`) takes its host's scale, its stretch not solved."""
+        (`posed_lengths`), as a group's end may sit on another group's body; the limbs' widths with them (`spreads`),
+        the feet's (`fixed`) and the hips' (`hips_across`); a tied group (`bone_groups.TIED`) takes its host's scale,
+        its stretch not solved."""
         from scipy.optimize import least_squares
         tied = {group: host for group, host in sided_map(bone_groups.TIED).items() if group in self.lengths}
         groups_found = [group for group in self.lengths if group not in tied]
         wanted = np.array([self.lengths[group] for group in groups_found])
         own = myo_lengths(source, body_scales(source, dict.fromkeys(self.lengths, 1.0), self.table), self.table)
-        spreads, fixed = self.spreads(source), self.fixed()
+        spreads, fixed = self.spreads(source), {**self.fixed(), **self.hips_across(source)}
 
         def group_scales(logs):
             found = dict(zip(groups_found, np.exp(logs)))
@@ -487,7 +516,7 @@ def assumed(model, scales, rig):
     return {**ASSUMED, "bone shape": {
         "value": "MyoFullBody's own bones, each bone group scaled by its stretch's length, a limb's width by the "
                  "person's girth for its length over SOMA's mean shape's, a foot's across its forefoot by SOMA's "
-                 "metatarsal heads apart",
+                 "metatarsal heads apart, the pelvis across its hips by SOMA's skin ASIS apart",
         "plausible": f"widths {min(widths.values())} to {max(widths.values())} times the sized ones (SOMA's joints "
                      f"apart over the sized body's: {widths})"}}
 

@@ -6,9 +6,9 @@ mass its box's volume at Dempster's density (all brought to the person's mass wi
 group's centre of mass on its stretch's middle and each one-body group's inertia its box's, each limb body as wide
 across its long axis as its length scale times its box's width over its length over SOMA's mean shape's, each foot
 across its forefoot as SOMA's metatarsal heads stand apart across it over the model's (0.06 over 0.08 m), and a box's
-inertia under an uneven scale the scaled box's (all worked out by hand from the boxes); the hip joints as far apart
-as the pelvis' scale puts the model's (0.15 m), not SOMA's hip joints (0.2 m), and a body with its femurs at SOMA's
-width judged off; a toy neck placed by its centre on a scaled toy torso, that centre where the torso's scale puts it; and a body on its inertia's triangle edge (MyoFullBody's lumbar2) kept off it through a float32 round trip. It runs in Newton's own Python (MuJoCo pinned there; MOTOR's own Python, the pins in pyproject.toml).
+inertia under an uneven scale the scaled box's (all worked out by hand from the boxes); the pelvis and its sacrum
+1.2 across the hips (SOMA's skin ASIS 0.26 m apart less 0.01 m of soft tissue a side, over the bone points' 0.2; its
+length's 0.75 along the other two axes), the hip joints 0.24 m apart where the pelvis' scale puts them, and a body with its femurs at the pelvis' length scale apart (0.15 m) judged off; a toy neck placed by its centre on a scaled toy torso, that centre where the torso's scale puts it; and a body on its inertia's triangle edge (MyoFullBody's lumbar2) kept off it through a float32 round trip. It runs in Newton's own Python (MuJoCo pinned there; MOTOR's own Python, the pins in pyproject.toml).
 
 Breaks (each applied once with the env linked into a sandbox home, seen red, reverted):
 - (2026-10-28) sized's `np.asarray(body.pos) * (scale if body.name in OWN_PLACED else above)` made
@@ -37,6 +37,12 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-11-10, #98) sized's femur places moved to SOMA's hip joints apart after sizing (9cca1f06's `hip_width`): the
   hips 0.2 m apart, not the pelvis' 0.15.
 - (2026-12-03, #16) scales' tied group given 1.0, not its host's scale: the tied shins 0.4 m, not 0.5.
+- (2026-12-06, #16: the pelvis' width across its hips) scales' `**self.hips_across(source)` dropped: "the
+  pelvis scaled [0.75, 0.75, 0.75], not 1.2 across its hips"; hips_off's `scales["pelvis"][across]` made
+  `scales["pelvis"][1]` (the length's): "the hips 0.2400 m apart, the pelvis' scale puts them 0.1500".
+- (2026-12-06, the owner: the hips' width by the landmarks, SOMA's skin ASIS) hips_across' soft tissue made `0.0`:
+  "the pelvis scaled [1.3, 0.75, 0.75], not [1.2, 0.75, 0.75]"; its bodies made the ASIS' body alone: "the sacrum
+  scaled [0.75, 0.75, 0.75], not [0.75, 1.2, 0.75]".
 
 Run: .venv/bin/python -m pytest motor/sizing/test_a_sized_group_is_somas_length_and_weight.py
 """
@@ -47,7 +53,7 @@ import pytest
 INSIDE = pathlib.Path(__file__).resolve().parents[1]
 KG = 60.0
 # The toy's bone groups, as bone_groups.GROUPS writes them (lumbar3 and toes in no group: their parent's scale).
-TABLE = {"Hips": (("hipmid", "Spine1"), ("hipmid", "L5_S1"), "pelvis", ("pelvis",)),
+TABLE = {"Hips": (("hipmid", "Spine1"), ("hipmid", "L5_S1"), "pelvis", ("pelvis", "sacrum")),
          "Spine1": (("Spine1", "Spine2"), ("L5_S1", "L3_L4"), "lumbar5", ("lumbar5",)),
          **{f"{side}{segment}": ((f"{side}{segment}", f"{side}{end}"), (f"{start}_{letter}", f"{finish}_{letter}"),
                                  f"{body}_{letter}", (f"{body}_{letter}",))
@@ -56,12 +62,17 @@ TABLE = {"Hips": (("hipmid", "Spine1"), ("hipmid", "L5_S1"), "pelvis", ("pelvis"
                                                       ("Shin", "Foot", "knee", "ankle", "tibia"),
                                                       ("Foot", "ToeBase", "ankle", "mtp", "talus"))}}
 # SOMA's joints (own frame: Y up, +x left; the right side mirrored), and so its stretches: Hips 0.15, Spine1 0.1, Leg
-# and Shin 0.45, Foot 0.15 m.
-JOINTS = {"Hips": (0, 1.0, 0), "Spine1": (0, 1.15, 0), "Spine2": (0, 1.25, 0), "LeftLeg": (0.1, 1.0, 0),
-          "LeftShin": (0.1, 0.55, 0), "LeftFoot": (0.1, 0.1, 0), "LeftToeBase": (0.1, 0.1, 0.15)}
+# and Shin 0.45, Foot 0.15 m; its hip joints 0.24 m apart.
+JOINTS = {"Hips": (0, 1.0, 0), "Spine1": (0, 1.15, 0), "Spine2": (0, 1.25, 0), "LeftLeg": (0.12, 1.0, 0),
+          "LeftShin": (0.12, 0.55, 0), "LeftFoot": (0.12, 0.1, 0), "LeftToeBase": (0.12, 0.1, 0.15)}
 LENGTHS = {"Hips": 0.15, "Spine1": 0.1, "Leg": 0.45, "Shin": 0.45, "Foot": 0.15}
 TOE_LIFT = 0.02  # the toe landmark over its joint on SOMA (own y) and its link over the bone point (MuJoCo z)
-HIPS_APART = 0.15  # the toy's hips (0.2 m apart) by the pelvis' scale, SOMA's Hips 0.15 over the toy's 0.2
+HIPS_APART = 0.24  # the toy's hips (0.2 m) by the pelvis' 1.2 across them (`ASIS_MARKS`)
+HIPS_ALONG = 0.75  # the pelvis' length scale, SOMA's Hips 0.15 over the toy's 0.2
+# The left ASIS (the right mirrored): SOMA's skin point (own frame), the pelvis' bone point and its link (MuJoCo's
+# frame). SOMA's skin ASIS 0.26 m apart, less 0.01 m of soft tissue a side along the line, over the bone points' 0.2:
+# the pelvis 1.2 across (the link's -0.003 m down not across, so not taken off).
+ASIS_MARKS = {"ASIS": ((0.13, 1.05, 0.05), (0.1, 0, 0.05), (0.01, 0, -0.003))}
 FOOT_SCALE = 1.5  # the toy's foot: 0.15 m on SOMA over 0.1 m on the model
 # Each landmark's MyoFullBody body and bone point (the toy's joints: MuJoCo's frame, the model's left +x).
 ON_BODY = {"j_hipmid": ("pelvis", (0, 0, -0.1)), "j_Spine1": ("lumbar5", (0, 0, 0)), "j_Spine2": ("lumbar3", (0, 0, 0)),
@@ -70,8 +81,8 @@ ON_BODY = {"j_hipmid": ("pelvis", (0, 0, -0.1)), "j_Spine1": ("lumbar5", (0, 0, 
 DENSITY = {"Hips": 1.01, "Spine1": 1.01, "Leg": 1.05, "Shin": 1.09, "Foot": 1.10}  # Winter 2009 Table 4.1
 # The foot's width landmarks (the left's; the right mirrored): SOMA's skin point (own frame) and the talus's bone point
 # (MuJoCo's frame, forward -y). Across the heel to the heads' middle SOMA's heads stand 0.06 m apart, the model's 0.08.
-FOOT_MARKS = {"heel_back": ((0.1, 0.1, -0.03), (0, 0.03, 0)), "MT1_head": ((0.07, 0.1, 0.13), (-0.04, -0.09, 0)),
-              "MT5_head": ((0.13, 0.1, 0.11), (0.04, -0.07, 0))}
+FOOT_MARKS = {"heel_back": ((0.12, 0.1, -0.03), (0, 0.03, 0)), "MT1_head": ((0.09, 0.1, 0.13), (-0.04, -0.09, 0)),
+              "MT5_head": ((0.15, 0.1, 0.11), (0.04, -0.07, 0))}
 FOOT_ACROSS = 0.75  # the foot's scale along the talus's x
 # Each group's box: 0.04 x 0.04 m across, along the middle 60% of its stretch, so its centre is the stretch's middle.
 SIDE, SHARE = 0.04, 0.6
@@ -130,6 +141,14 @@ def toy_rig():
             table[f"{name}_{letter}"] = (len(np.concatenate(faces)) - 1, (1.0, 0.0, 0.0), "Hips", f"talus_{letter}",
                                          (mirror * local[0], local[1], local[2]), (0, 0, 0), 1.0, True)
             count += 1
+    for name, (at, local, link) in ASIS_MARKS.items():
+        for letter, mirror in (("l", 1), ("r", -1)):
+            faces.append(np.array([[count, count, count]]))
+            points.append(np.array([[mirror * at[0], at[1], at[2]]]))
+            table[f"{name}_{letter}"] = (len(np.concatenate(faces)) - 1, (1.0, 0.0, 0.0), "Hips", "pelvis",
+                                         (mirror * local[0], local[1], local[2]),
+                                         (mirror * link[0], link[1], link[2]), 1.0, True)
+            count += 1
     return {"names": names, "bind": bind, "points": np.concatenate(points), "faces": np.concatenate(faces),
             "weights": np.zeros((count, len(names)))}, sizes, table
 
@@ -148,7 +167,7 @@ def toy_body():
                   f'<joint type="hinge" axis="1 0 0"/><geom type="sphere" size="0.02" mass="1"/>'
                   f'</body></body></body></body>')
     return f"""<mujoco model="toybody"><worldbody><body name="pelvis" pos="0 0 1"><freejoint name="root"/>
-      <geom type="sphere" size="0.05" mass="1"/>{sides}
+      <geom type="sphere" size="0.05" mass="1"/>{sides}<body name="sacrum" quat="0.7071068 0 0 0.7071068"/>
       <body name="lumbar5" pos="0 0 0.1"><joint type="hinge" axis="1 0 0"/><geom type="sphere" size="0.03" mass="1"/>
         <body name="lumbar3" pos="0 0 0.08"><joint type="hinge" axis="1 0 0"/>
           <geom type="sphere" size="0.03" mass="1"/></body></body></body></worldbody></mujoco>"""
@@ -327,33 +346,39 @@ def a_joint_placed_body_keeps_its_centre_where_its_parent_puts_it():
 
 
 def hips_off(model, source, scales):
-    """How far the sized `model`'s hip joints (the femurs' places) stand apart off the pelvis' scale times the
-    `source` model's ([] within 0.1 mm): the pelvis' muscles are attached by that scale, so must its hips be."""
+    """How far the sized `model`'s hip joints (the femurs' places) stand apart off the pelvis' scale across them (its
+    axis along the `source` model's hips' line: the toy's x, MyoFullBody's z) times the `source` model's ([] within
+    0.1 mm): the pelvis' muscles are attached by that scale, so must its hips be."""
     import mujoco
     import numpy as np
-    def apart(found):
+    def line(found):
         places = [found.body_pos[mujoco.mj_name2id(found, mujoco.mjtObj.mjOBJ_BODY, name)] for name in ("femur_l", "femur_r")]
-        return float(np.linalg.norm(places[0] - places[1]))
-    wanted = apart(source) * float(scales["pelvis"][0])
-    found = apart(model)
+        return places[0] - places[1]
+    across = int(np.argmax(np.abs(line(source))))
+    wanted = float(np.linalg.norm(line(source))) * float(scales["pelvis"][across])
+    found = float(np.linalg.norm(line(model)))
     return [] if abs(found - wanted) < 1e-4 else [f"the hips {found:.4f} m apart, the pelvis' scale puts them {wanted:.4f}"]
 
 
 def the_hips_stand_where_the_pelvis_scale_puts_them():
-    """The sized toy's hip joints HIPS_APART apart (the toy's 0.2 m by the pelvis' 0.75), judged so by `hips_off`; the
-    same body with its femurs at SOMA's hip joints apart (0.2 m, the rule 9cca1f06 brought) judged off."""
+    """The sized toy's pelvis 1.2 across its hips (the toy's x: its ASIS as far apart as SOMA's skin ASIS less their
+    soft tissue, `ASIS_MARKS`) and HIPS_ALONG along its other two axes, so its hip joints stand HIPS_APART apart,
+    judged in place by `hips_off`; its sacrum (turned a quarter about z) 1.2 along its own y, the same line; the same
+    body with its femurs at the pelvis' length scale apart (0.15 m, #98's rule before 2026-12-06) judged off."""
     import mujoco
     import numpy as np
     final, scales, _, _ = sized_toy()
     source = mujoco.MjModel.from_xml_string(toy_body())
     problems = hips_off(final, source, scales)
-    if abs(float(scales["pelvis"][0]) * 0.2 - HIPS_APART) > 1e-6:
-        problems.append(f"the pelvis scaled {np.round(scales['pelvis'], 4).tolist()}, not {HIPS_APART / 0.2}")
-    wide = mujoco.MjModel.from_xml_string(toy_body())
+    across = HIPS_APART / 0.2
+    for name, wanted in (("pelvis", [across, HIPS_ALONG, HIPS_ALONG]), ("sacrum", [HIPS_ALONG, across, HIPS_ALONG])):
+        if not np.allclose(scales[name], wanted, atol=1e-6):
+            problems.append(f"the {name} scaled {np.round(scales[name], 4).tolist()}, not {wanted}")
+    narrow = mujoco.MjModel.from_xml_string(toy_body())
     for name, mirror in (("femur_l", 1), ("femur_r", -1)):
-        wide.body_pos[mujoco.mj_name2id(wide, mujoco.mjtObj.mjOBJ_BODY, name)] = final.body_pos[
-            mujoco.mj_name2id(final, mujoco.mjtObj.mjOBJ_BODY, name)] * [0, 1, 1] + [mirror * 0.1, 0, 0]
-    return problems + ([] if hips_off(wide, source, scales) else ["femurs at SOMA's hip joints apart judged in place"])
+        narrow.body_pos[mujoco.mj_name2id(narrow, mujoco.mjtObj.mjOBJ_BODY, name)] = final.body_pos[
+            mujoco.mj_name2id(final, mujoco.mjtObj.mjOBJ_BODY, name)] * [0, 1, 1] + [mirror * 0.1 * HIPS_ALONG, 0, 0]
+    return problems + ([] if hips_off(narrow, source, scales) else ["femurs at the pelvis' length scale apart judged in place"])
 
 
 def a_tied_group_takes_its_hosts_scale():

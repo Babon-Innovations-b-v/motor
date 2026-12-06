@@ -55,7 +55,9 @@ LONG_LINES = {"Spine1": (("Spine1", "Chest"), ("L5_S1", "T12_L1")), "Spine2": ((
 # mean body's squat and walk the knees and ankles 38 to 40 mm off SOMA's, the shins 27 to 28 % and the feet 60 % outside
 # its skin (17 to 25 and 37 to 38 % before #98). Read from MyoFullBody's hip (32 mm in on the template) to SOMA's knee,
 # the knees and ankles stand 10 to 16 mm off, the shins 8 to 11 % and the feet 39 to 40 % outside, the turns within
-# 0.2 degree, the hips where #98 put them.
+# 0.2 degree, the hips where #98 put them. Since 2026-12-06 MyoFullBody's hip is where the sized pelvis puts it, its
+# width by SOMA's skin ASIS (`sizing.HIPS_WIDTH`; 163 mm apart on the mean body, SOMA's rig hip joints 225; on the
+# template 29 mm in a side).
 HELD_HIPS = ("LeftLeg", "RightLeg")
 # The feet's rows turned about their hinge line (their reference, which the toes share, so the hinge stays exact) until
 # SOMA's bind foot, which stands flat on its floor, is MyoFullBody's calcaneus standing flat on its floor at its default
@@ -71,7 +73,9 @@ LEVELLED = ("{Side}Foot",)
 # 2026-11-01 (`_measure.table_rows`): Head 6.6 degrees off its line, Shins 5.5 (on their line since 2026-11-06), ForeArms 0.1, Hips 0.2. The lumbar
 # pair, feet and toes printed again on 2026-11-04 (`HINGED`, `LONG_LINES`, the MT heads line): Spine1 13.5 and Spine2
 # 8.3 degrees off their rows before, the toes 13.5, the feet 2.2. The feet levelled on 2026-11-06 (`LEVELLED`): 3.0
-# degrees about their hinge. The thighs read again on 2026-12-04 from MyoFullBody's hip (`HELD_HIPS`): 4.24 degrees out.
+# degrees about their hinge. The thighs read again on 2026-12-04 from MyoFullBody's hip (`HELD_HIPS`): 4.24 degrees out;
+# again on 2026-12-06 with the pelvis as wide as SOMA's skin ASIS ask (`sizing.HIPS_WIDTH`): 0.415 degrees back, the
+# same rows on both bodies (COMMERCIAL_TABLE keeps the legs).
 RESEARCH_TABLE = {
     "Hips": (0.664729, 0.747084, 0.000268241, -0.000291347),
     "Spine1": (0.675027, 0.737792, 0.00121172, 0.000810537),
@@ -88,8 +92,8 @@ RESEARCH_TABLE = {
     "RightForeArm": (-0.0555178, 0.0686927, 0.728193, -0.679658),
     "LeftHand": (-0.0829827, -0.0998119, 0.680886, 0.720795),
     "RightHand": (-0.0999123, 0.0829961, 0.720768, -0.680899),
-    "LeftLeg": (-0.706273, 0.706871, -0.0237645, 0.0307712),
-    "RightLeg": (0.706873, 0.706271, 0.0307239, 0.0238117),
+    "LeftLeg": (-0.706397, 0.706935, -0.0211691, 0.0282521),
+    "RightLeg": (0.706937, 0.706395, 0.0282048, 0.0212163),
     "LeftShin": (-0.698192, 0.715865, -0.005736, -0.005594),
     "RightShin": (0.715866, 0.698193, -0.005569, 0.00571),
     "LeftFoot": (0.98282, -0.182204, -0.00590453, -0.0288245),
