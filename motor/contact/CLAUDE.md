@@ -6,8 +6,8 @@ segments its weights name, each segment riding its bone: the contact surface, a 
 pyramid under `SLIDE_MOST`, else sliding against the slip, each acting at the ground under it: the record's `touches`, each part's push and centre
 of pressure, `muscles.touches`), each point's push directions `closeness` long (1 on or into the ground, 0 at `GAP`),
 so a point's push fades in as it comes within `GAP` and the solve never hands a point crossing it its whole share at
-once (2026-11-05: a foot's centre of pressure moved 3 to 6 cm a frame standing, base pickup); `surface` (each collider's points in 26 directions, `geom_surface` one collider's in its own frame, level 1's taped floor row too) is
-the evaluation's measure only. MyoFullBody's colliders are not the contact (2026-11-01): a seated astronaut's stood 16
+once (2026-11-05: a foot's centre of pressure moved 3 to 6 cm a frame standing, base pickup); `surface` (each collider's points in 26 directions,
+`geom_surface` one collider's in its own frame, level 1's taped floor row too) is the evaluation's measure only. MyoFullBody's colliders are not the contact (2026-11-01): a seated astronaut's stood 16
 to 27 mm inside his skin, which sat 10 mm into his floor, so the floor carried 0 N of his 121 N weight.
 
 - #70: SOMA is the truth: nothing here moves the body. Ground contact is where the fit to SOMA puts the feet; the old

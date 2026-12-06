@@ -75,11 +75,16 @@ A trial point a body's level 3 does not stop on (an evaluation's None) is refuse
   shin hanging from the held knee, the foot 90 to 165 mm under SOMA's). The knee alone is not enough: with only the
   knee left out the term at tuned is 51.6 %, of it sit_stand 44.5 %, lunge 28.6, squat 24.8, rigwalk 0.07 (their
   frames under the floor with both knees inside their range hold a hip, ankle or subtalar at its end: lunge's 47 of
-  47). The floor row's exact rows have not been checked against re-solved differences on a real body (the `_adjoint`
-  real-body checks need `MOTOR_ADJOINT_REAL`'s inputs and tape no floor row yet). A run with this term needs a new
-  run folder (its unknowns and rows are new; the start point is unchanged, every new unknown 0,
-  so its seeds' angles stand); SCORE's `tools/cloud/level1/on_machine.py` reads `laid_out` and the workers' own
-  measures, so it needs no change.
+  47; lunge's floor row is so empty at the tuned point by this rule, every lunge frame under the floor holding a hip
+  or ankle at its end). Design risk: the held set depends on the tuning point, so on the differences path level 1
+  could lower the term by driving a frame onto a range end and out of the row (the exact and adjoint rows fix the held
+  set at the solve's active set, so they see no such step); at the tuned point rigwalk keeps its rows (0.25 mm, 0.91
+  at pads3). To check after the first level 1 run with this term: how many under-floor frames each clip leaves out at
+  its best point against its start. The floor row's exact rows have not been checked against re-solved differences
+  on a real body (the `_adjoint` real-body checks need `MOTOR_ADJOINT_REAL`'s inputs and tape no floor row yet). A run
+  with this term needs a new run folder (its unknowns and rows are new; the start point is unchanged, every new
+  unknown 0, so its seeds' angles stand); SCORE's `tools/cloud/level1/on_machine.py` reads `laid_out` and the
+  workers' own measures, so it needs no change.
 
 - **A run tunes one model body** (#16, 2026-12-03): its cases' job.json name it (`"body"`, the research body when
   none; `_evaluation.model_body`, two refused), and `python -m motor.level1` lays it (`myo.laid`) before its unknowns

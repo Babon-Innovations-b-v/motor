@@ -74,8 +74,9 @@ def layout(table, held, joints, ends=None, shifted=None, padded=()):
     under the foot tuned against the floor term) or "trust", then each group end's centre ("centre": a left and right
     pair one, under the left's name, its three body-frame axes; a middle end's two, off LATERAL), then each segment
     end's shift ("end": a left and right pair one, under the left's name, the person's frame's three axes; a middle
-    end's two, off `SIDEWAYS`; `_ends`), then each global weight ("global", None, None). `table` {name: row} (the harness's rows: "segment", "solver"), `held` names
-    whose links stay, `joints` the joint-defining names, `ends` `ended`'s, `shifted` `segment_ends`'."""
+    end's two, off `SIDEWAYS`; `_ends`), then each global weight ("global", None, None). `table` {name: row} (the
+    harness's rows: "segment", "solver"), `held` names whose links stay, `joints` the joint-defining names, `ends`
+    `ended`'s, `shifted` `segment_ends`'."""
     pools = {}
     for name, row in table.items():
         if row["solver"]:

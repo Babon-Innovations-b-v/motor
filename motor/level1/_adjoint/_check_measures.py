@@ -72,6 +72,8 @@ for column in range(len(point)):
         floor_nudged.append(floored.region_rows(moved, np.zeros(9))[("floor", "foot")][0])
 print("JSON" + json.dumps({"taped": taped, "nudged": nudged, "step": step, "passes": passes,
                            "constant_taped": constant_taped, "constant_nudged": constant_nudged,
-                           "joined same": joined_same, "joined_poses": joined_poses, "regions": region_rows, "region passes": region_passes, "joined passes": joined_passes, "separate passes": separate_passes,
+                           "joined same": joined_same, "joined_poses": joined_poses, "regions": region_rows,
+                           "region passes": region_passes, "joined passes": joined_passes,
+                           "separate passes": separate_passes,
                            "floor row": floor_row, "floor nudged": floor_nudged,
                            "floor heights": floor_heights, "floors": floors, "floor held": floor_held}))

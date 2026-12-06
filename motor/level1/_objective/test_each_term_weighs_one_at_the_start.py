@@ -1,7 +1,8 @@
 """level1._objective: the objective is the owner's terms (2026-11-03; the floor 2026-12-06), the feet under the floor,
 the bones outside the skin and the segments' turns, each weighing 1 at level 1's start over every case holding it, so
 they weigh alike; the floor row is the measures' own (`following.under_floor`, one-sided under each frame's floor:
-its test); the joints' error is reported only, never a row. Pure numpy: any Python with numpy runs it, in under a second.
+its test); the joints' error is reported only, never a row. Pure numpy: any Python with numpy runs it, in under a
+second.
 
 Breaks (each applied once, seen red, reverted), in SCORE's `tuning` before the move (#23):
 - (2026-11-03) weights' `* means[kind]` dropped: a term is not over its own start value, the turns outweigh the skin.
