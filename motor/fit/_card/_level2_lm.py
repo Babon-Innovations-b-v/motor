@@ -189,11 +189,17 @@ class Set:
 
     def tried(self, step):
         """The step clipped into the bounds and its frames put on the connects (`_constants.Problem.closed`, none
-        without), kept when the cost falls (lambda by Nielsen's rule from the gain ratio), else lambda raised; the
-        Arrow made again at a new point."""
+        without), kept when the cost falls (lambda by Nielsen's rule from the gain ratio), else lambda raised (so too
+        when its closure leaves a gap over `_constants.OPEN_MOST`); the Arrow made again at a new point."""
+        from motor.fit._constants import OPEN_MOST
         self.rounds += 1
         whole = self.whole.copy()
         whole[self.keep] = np.clip(self.point() + step, self.low, self.high)
+        closure = self.problem.closure(whole)
+        if closure is not None and closure.left > OPEN_MOST:
+            self.lam *= self.nu
+            self.nu *= 2.0
+            return
         whole = self.problem.closed(whole)
         moved = whole[self.keep]
         residuals = self.problem.residuals(whole)

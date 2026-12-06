@@ -154,8 +154,19 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   stops at a free gradient of 0.30 and raises (level_2_ends_settled red). _frames.held_change's held set never
   updated (a plain least change): the coordinate on its lower end moved out by -0.5
   (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red). `_level2_lm.Set.tried`'s and `polished`'s
-  `closed` dropped stays green on the girdle; on the commercial mean body's squat level 2 without them (before they
-  were made) ran 200 rounds unsettled (gradient 3.1e-3) and the polish raised.
+  `closed` dropped stayed green on the girdle until it was opened (next); on the commercial mean body's squat level 2
+  without them (before they were made) ran 200 rounds unsettled (gradient 3.1e-3) and the polish raised.
+- (2026-12-06) on the girdle opened EARLY_OPEN rad at the clavicle (level_2_ends_settled red each):
+  `_level2_lm.Set.__init__`'s `problem.closed(begin.copy())` made `begin.copy()`: the card LM's start 44.8 mm open,
+  no step kept; `Set.tried`'s `whole = self.problem.closed(whole)` dropped: its kept steps 37.8 mm open;
+  `polished`'s `problem.closed(unknowns.copy())` made `unknowns.copy()`: given no free unknown it gives back its
+  start 44.8 mm open; its in-loop `problem.closed(...)` dropped: moving only the constants it ends 36.3 mm open;
+  `Problem.closed`'s `if closure.left > OPEN_MOST` made `if False`: with no Newton step the point is given back
+  open; `Set.tried`'s refusal made `if False`: the LM raises on a trial left 3.35 mm open instead of refusing it.
+- (2026-12-06) with no closing step (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red each):
+  `_frames.judged_solve`'s start raise made `if False`: mink gives back the start left open; its trial's cost
+  `if left <= OPEN_MOST else np.inf` dropped: mink keeps a trial left open; `_card._solve.solved`'s `if left >
+  OPEN_MOST` made `if False`: the card gives back its start left open.
 
 Run: .venv/bin/python motor/fit/test_the_solver_gives_back_the_pose_and_constants_that_made_its_targets.py
 """
@@ -972,7 +983,8 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
     pose after each of its first EARLY_STEPS steps too (each trial pose put back on the connect, `_solve.Closure`), and
     mink's `_frames.closed` puts a pose opened EARLY_OPEN rad at the clavicle back on it, its least change holding a
     coordinate on its range's end it pushes out and moving one it pulls inside (`_frames.held_change`, the card's
-    hold)."""
+    hold); with no closing step mink and the card both raise on that opened start, and mink keeps no trial its
+    closure leaves open."""
     import mujoco
     import numpy as np
     import warp as wp
@@ -1063,10 +1075,42 @@ def level_3_on_the_card_reads_minks_own_model_at_the_shoulder():
         _frames.closed(frames.configuration, frames.limits, frames.constraints)
         open_mm["mink (put back, `_frames.closed`)"] = 1000 * float(np.linalg.norm(np.subtract(
             *toy_sites(model, frames.configuration.q[None])[0, held])))
+        put_back, raised, passes = frames.configuration.q.copy(), [], (_frames.CLOSE_PASSES, _solve.CLOSE_PASSES)
+        closing, calls = _frames.closed, []
+
+        def left_open(configuration, limits, constraints):
+            """`_frames.closed` on the start, then every trial pose reported a metre open."""
+            calls.append(configuration)
+            return closing(configuration, limits, constraints) if len(calls) == 1 else 1.0
+
+        _frames.CLOSE_PASSES = _solve.CLOSE_PASSES = 0  # no Newton step: every closure leaves the joint open
+        try:
+            for name, solve in (("mink", lambda: fit.Frames(fitting).frame(start, turns[-1], points[-1])),
+                                ("the card", lambda: _solve.solved(
+                                    girdle.optimizer_for(turns[-1:], points[-1:])(0, 1), girdle.reduction,
+                                    girdle.projection, wp.array(newton_order(start[None]).astype(np.float32),
+                                                                dtype=wp.float32, device=girdle.model.device),
+                                    wp.array(start[None].astype(np.float32), dtype=wp.float32,
+                                             device=girdle.model.device), 1, marked=True, exact=girdle.exact()))):
+                try:
+                    solve()
+                except ArithmeticError:
+                    raised.append(name)
+            _frames.closed = left_open
+            refused = fit.Frames(fitting).frame(put_back, turns[-1], points[-1])
+        except _frames.NotConverged:
+            refused = None
+        finally:
+            _frames.CLOSE_PASSES, _solve.CLOSE_PASSES = passes
+            _frames.closed = closing
+        problems = [f"{name} gave back a start its closure left open" for name in ("mink", "the card")
+                    if name not in raised]
+        problems += [] if refused is not None and np.array_equal(refused, put_back) else [
+            "mink kept a trial its closure left open"]
     across, ends, none = np.array([[1.0, 1.0]]), np.array([True, False]), np.zeros(2, dtype=bool)  # x + y = -1
     pushed, kept_at = _frames.held_change(across, np.ones(1), ends, none)  # x on its lower end
     inward, _ = _frames.held_change(across, np.ones(1), none, ends)  # x on its upper end
-    problems = [] if np.allclose(pushed, [0.0, -1.0]) and kept_at[0] else [f"a bound pushed out moved by {pushed}"]
+    problems += [] if np.allclose(pushed, [0.0, -1.0]) and kept_at[0] else [f"a bound pushed out moved by {pushed}"]
     problems += [] if np.allclose(inward, [-0.5, -0.5]) else [f"a bound left inward held: {inward}"]
     problems += [] if max(gaps) <= FRAMES_EXACT else [f"the card's frames {max(gaps):.2e} off MuJoCo's"]
     problems += [] if not read else [f"{len(read)} of level 3's solves read Newton's joint places"]
@@ -1315,7 +1359,10 @@ def level_2_ends_settled():
     GIRDLE_BLADE) level 2 holds the AC connect exactly (`_constants.Problem.closure`, owner 2026-12-06): scipy's trf
     on the exact Jacobian and the card's LM both end with the joint closed within LEVEL2_CLOSED_MM on every frame,
     within LEVEL2_APART_MM and LEVEL2_APART_DEG of each other, settled under SETTLED_GRADIENT; the residuals' exact
-    Jacobian on the connect is central differences' within LEVEL2_EXACT off the bounds."""
+    Jacobian on the connect is central differences' within LEVEL2_EXACT off the bounds. From the girdle opened
+    EARLY_OPEN rad at the clavicle every point level 2 keeps is on the connect within LEVEL2_CLOSED_MM: the card LM's
+    start and each step it keeps (at least one), the polish's answer given no free unknown and moving only the
+    constants; with no closing step a trial left open is refused and a point left open raises."""
     from motor import fit
     import numpy as np
     from motor.fit._card._level2 import jacobian
@@ -1341,8 +1388,10 @@ def level_2_on_the_girdle_holds_its_connect(folder):
     """`level_2_ends_settled`'s girdle (GIRDLE_BLADE): the problems found."""
     import numpy as np
     from motor import fit
+    from motor.fit import _constants
     from motor.fit._card._level2 import jacobian
-    from motor.fit._constants import Problem, off_bounds, staged, told
+    from motor.fit._card._level2_lm import Set, steps
+    from motor.fit._constants import Problem, off_bounds, polished, prepared, staged, told
     path = pathlib.Path(folder) / "girdle.xml"
     path.write_text(GIRDLE)
     marks = [(f"{body}{number}", body, np.array(point)) for body, points in GIRDLE_MARKS.items()
@@ -1369,6 +1418,45 @@ def level_2_on_the_girdle_holds_its_connect(folder):
     inside = off_bounds(unknowns, told(problem, jacobian(problem, unknowns)), problem.bounds())
     gradient = float(np.abs((jacobian(problem, unknowns).T @ problem.residuals(unknowns))[inside]).max())
     problems += [] if gradient < SETTLED_GRADIENT else [f"the girdle's level 2 stopped at a gradient of {gradient:.2e}"]
+    wide, begin, keep, bounds = prepared(fitting, start, turns, points, fitting.neutral(), free, True)
+    opened = begin.copy()  # every frame's clavicle EARLY_OPEN rad up: the AC joint open
+    opened[len(wide.slots) + 6 + wide.leading.index(fitting.model.joint("elev").id)::wide.width] += EARLY_OPEN
+    opened = np.clip(opened, *bounds)
+
+    def open_mm(point):
+        """The AC joint's largest gap (mm) over the frames at `point`, by MuJoCo's own kinematics."""
+        fitting.apply(wide.constants(point))
+        placed = toy_sites(fitting.model, wide.poses(point))
+        return 1000 * float(np.linalg.norm(placed[:, held[0]] - placed[:, held[1]], axis=-1).max())
+
+    lm = Set(wide, opened, keep, bounds)
+    opens, kept = {"the card LM's start": open_mm(lm.whole), "its kept steps": 0.0}, 0
+    lm.linearised()
+    while not lm.settled():
+        before = lm.whole
+        lm.tried(steps([lm.arrow], [lm.lam])[0])
+        if lm.whole is not before:
+            kept, opens["its kept steps"] = kept + 1, max(opens["its kept steps"], open_mm(lm.whole))
+    opens["the polish given no free unknown"] = open_mm(polished(wide, opened, np.array([], dtype=int), bounds))
+    opens["the polish moving only the constants"] = open_mm(polished(wide, opened, keep[keep < len(wide.slots)],
+                                                                     bounds))
+    problems += [f"{name} leaves the opened girdle's AC joint {gap:.2e} mm open" for name, gap in opens.items()
+                 if gap > LEVEL2_CLOSED_MM]
+    problems += [] if kept else ["the card LM kept no step from the opened girdle"]
+    lm = Set(wide, opened, keep, bounds)
+    lm.linearised()
+    before, lam, passes, asked = lm.whole, lm.lam, _constants.CLOSE_PASSES, "the LM's trial"
+    _constants.CLOSE_PASSES, wide.problem.kept = 0, {}  # no Newton step: every closure leaves the joint open
+    try:
+        lm.tried(steps([lm.arrow], [lm.lam])[0])
+        problems += [] if lm.whole is before and lm.lam > lam else ["level 2's LM kept a trial its closure left open"]
+        asked = "closed"
+        wide.closed(opened)
+        problems += ["level 2 gave back a point its closure left open"]
+    except ArithmeticError as error:
+        problems += [] if asked == "closed" else [f"level 2's LM raised on a trial left open, not refused: {error}"]
+    finally:
+        _constants.CLOSE_PASSES = passes
     problem = Problem(fitting, start, turns, points, fitting.neutral(), free)
     point = problem.start()
     point[len(problem.slots):] += np.random.default_rng(4).normal(0.0, 0.02, point.size - len(problem.slots))

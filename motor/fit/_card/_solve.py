@@ -24,7 +24,7 @@ the stop rule's cost and change read on kept poses only (#70, 2026-11-01: the sk
 point jumps, and the plain steps cycled for good on a sampled frame and ran away on another). Given connects (Seth's
 acromioclavicular joint, `_objective.ConnectPerProblem`), the start and every trial pose are put back on them
 (`Closure`) and every step is judged, as mink's frames (`../_frames.closed`): a pose off the closed girdle loop is
-never kept."""
+never kept; a returned pose left over OPEN_MOST open raises."""
 import numpy as np
 import warp as wp
 
@@ -54,6 +54,8 @@ LAM_FIRST = 1e-3  # the step control's first added damping, then LAM_RAISE times
 LAM_RAISE = 10.0
 LAM_MOST = 1e8  # a row turned back past this damping has no step that lowers its cost: it stops there
 CLOSE_PASSES = 4  # Newton steps on the connects' gaps alone after each step (`Closure`)
+OPEN_MOST = 1e-5  # metres: a connect's gap a returned pose may leave, over it `solved` raises (the fit test's
+# LEVEL3_MM; float32 poses: the girdle toy's 8.4e-10, the commercial mean squat's level 3 1.5e-8 at most, 2026-12-06)
 
 
 class NotConverged(RuntimeError):
@@ -229,6 +231,13 @@ class Closure:
             project(projection, qpos, seeds, sets_of, own_bounds)
             wp.launch(_to_newton, dim=(rows, coords), inputs=[qpos], outputs=[current], device=device)
 
+    def left(self, current):
+        """The largest connect gap (metres, float64 link frames) over the rows of `current` (Newton's layout)."""
+        frames(self.forward, current, self.body_q)
+        for index, connect in enumerate(self.connects):
+            wide_residuals(connect, self.body_q, 3 * index, self.optimizer.problem_idx, self.wide)
+        return float(np.abs(self.wide.numpy()).max())
+
 
 def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STEPS, set_places=None, row_set=None,
            skin=None, hold=None, bounds=None, marked=False, exact=None, judged_from=None):
@@ -348,6 +357,10 @@ def solved(optimizer, reduction, projection, joint_q, seeds, most_steps=MOST_STE
         raise NotConverged(f"{int(going.sum())} rows did not stop in {most_steps} steps")
     if going.any():
         steps.assign(np.where(going != 0, -1, steps.numpy()).astype(np.int32))
+    left = 0.0 if closure is None else closure.left(kept_q)
+    if left > OPEN_MOST:
+        raise ArithmeticError(f"a row's pose left a connect {1000 * left:.2e} mm open after {CLOSE_PASSES} closing "
+                              "steps")
     wp.launch(_to_mujoco, dim=(rows, coords), inputs=[kept_q if judging else current], outputs=[qpos],
               device=device)
     return qpos, steps

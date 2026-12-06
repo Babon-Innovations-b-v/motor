@@ -42,7 +42,11 @@ before that.
   closure's tangent ([0 I] less the held least change's of [G_c G_q], exact on the connects; `_level2.closed_jacobian`),
   its gap rows after each frame's place rows; `_level2_lm.Set` and `polished` put every kept point back on the
   connects (`Problem.closed`), and `finished` gives the closed angles; scipy's trf (host or wide) reads the same
-  residuals. Without a connect every path is as before, bit for bit (research mean squat: level 2's dump, angles and
+  residuals. No closure ends open unseen (failures propagate): a point level 2 keeps or gives back with a gap over
+  `_constants.OPEN_MOST` (1e-9 m) raises and an LM trial so left is refused (kept points measured under 1e-12 m, the
+  commercial squat's trials up to 3.3e-9 m); mink's start so left raises and its trial is refused
+  (`_frames.OPEN_MOST`); the card's returned poses over `_solve.OPEN_MOST` (1e-5 m, float32; squat 1.5e-8) raise.
+  Without a connect every path is as before, bit for bit (research mean squat: level 2's dump, angles and
   measures identical, 2026-12-06). Toy (test file, the girdle with its shoulder blade one group): scipy's trf and the
   card's LM 6e-9 mm and 2e-10 deg apart, the joint 3e-12 mm open, the Jacobian central differences' within 2e-10 of
   its largest entry off the bounds. Measured 2026-12-06 on the commercial mean body at level 1's tuned table

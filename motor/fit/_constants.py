@@ -28,6 +28,9 @@ FLOOR = 1e-8  # the free gradient a stalled polish may stand at (14 of 70 tuning
 BOUND_HELD = 1e-5  # an unknown this near its bound is held there by the polish
 CLOSED = 1e-12  # metres: a connect's gap this small ends the closure's Newton steps (`Problem.closure`; quadratic, so
 # a step's 1e-8 is ~1e-16 after one more)
+OPEN_MOST = 1e-9  # metres: a connect's gap a kept point's closure may leave (`Problem.closed` raises over it, a trial
+# over it is refused); the fit test's LEVEL2_CLOSED_MM. Measured 2026-12-06: every kept point's closure under 1e-12 (the
+# girdle toy and the commercial mean squat), the squat's LM trials up to 3.3e-9 (each refused by its cost)
 MARK_MOST = 0.03  # metres a marker may move on its body off its landmark's link
 INSIDE = 1e-9  # a start this far inside its bounds (least_squares wants a start within them)
 TOLD = 1e-8  # an inside joint's column this far, relative, from the others' span is one the data cannot tell (tall,
@@ -253,7 +256,7 @@ class Problem:
         coordinates meeting their linearisation (`_frames.held_change`: a coordinate on its bound it pushes out held),
         clipped into the bounds; every frame's poses and mappings a pass in one array pass. A `Closure`; the last one
         kept, and as the closure of its own closed point too (the same point, its gaps and their Jacobian there); None
-        without connects."""
+        without connects. Its `left`: the largest gap at the values (the passes spent, or a bound held it)."""
         if not self.connects:
             return None
         self.fitting.apply(self.constants(unknowns))
@@ -282,20 +285,24 @@ class Problem:
                     values[frame] = np.clip(values[frame] + change, low, high)
             if not moving:
                 break
-        found.values = values
+        found.values, found.left = values, float(np.abs(ending.gaps).max())
         for frame in range(frames):
             gap_turns = np.where(held_at[frame][None, :], 0.0, ending.across[frame, :, held:])
             found.tangents[frame, :, held:] = np.eye(width)
             found.tangents[frame] -= np.linalg.lstsq(gap_turns, ending.across[frame], rcond=None)[0]
-        ending.values, ending.tangents = found.values, found.tangents
+        ending.values, ending.tangents, ending.left = found.values, found.tangents, found.left
         self.kept = {key: found, point.tobytes() + self.fitting.model.body_pos.tobytes(): ending}
         return found
 
     def closed(self, unknowns):
-        """The whole unknowns with every frame's coordinates put on the connects (`closure`); as given without."""
+        """The whole unknowns with every frame's coordinates put on the connects (`closure`); as given without.
+        Raises when the closure leaves a gap over OPEN_MOST: a point kept or given back is on the connects."""
         closure = self.closure(unknowns)
         if closure is None:
             return unknowns
+        if closure.left > OPEN_MOST:
+            raise ArithmeticError(f"level 2's closure left a connect {1000 * closure.left:.2e} mm open after "
+                                  f"{CLOSE_PASSES} Newton steps")
         found = np.array(unknowns, dtype=float)
         found[len(self.slots):] = closure.values.ravel()
         return found
@@ -306,12 +313,14 @@ class Closure:
     x 3 a connect) and their Jacobian `across` (frames x gaps x (constants + width)) at the coordinates as given; the
     `tangents` (frames x width x (constants + width)), the closed coordinates' derivative in the constants and the
     frame's coordinates at the closed point: [0 I] less the least change's (its held coordinates' columns zero) of
-    [G_c G_q], exact on the connects (a step's linearisation there meets them to first order)."""
+    [G_c G_q], exact on the connects (a step's linearisation there meets them to first order); `left`, the largest
+    gap at `values`."""
 
     def __init__(self, frames, width, held, gaps):
         self.values = np.zeros((frames, width))
         self.gaps, self.across = np.zeros((frames, gaps)), np.zeros((frames, gaps, held + width))
         self.tangents = np.zeros((frames, width, held + width))
+        self.left = 0.0
 
 
 def held_connects(fitting):

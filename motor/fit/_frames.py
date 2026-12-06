@@ -75,6 +75,8 @@ def solved(configuration, tasks, limits, constraints, refresh=None, judged_from=
 
 LAM_FIRST, LAM_RAISE, LAM_MOST = 1e-3, 10.0, 1e8  # the judged steps' added damping (`fit._card._solve`'s)
 CLOSE_PASSES = 4  # Newton steps on the equalities alone after each step (`closed`; the card's `_solve.CLOSE_PASSES`)
+OPEN_MOST = 1e-9  # metres or radians: an equality's error a kept pose may hold (`judged_solve`: a start over it raises,
+# a trial over it is refused); level 2's `_constants.OPEN_MOST`. The fit test's girdle closed to 2.2e-16 (2026-12-06)
 HOLD_PASSES, BOUND_SLACK = 3, 1e-9  # `held_change`'s solves after the first, a bound's reach (the card's `_step`'s)
 
 
@@ -110,7 +112,8 @@ def closed(configuration, limits, constraints):
     projection; mink's `ConfigurationLimit`'s). mink's step meets only the linearisation, and along the closed girdle
     loop its curvature left mean's arms_raise in a 2-cycle of 0.4 rad steps, the joint 8 mm open at both ends
     (2026-12-06); a plain least change (no range) pushed a knee on its range's end past it to meet its followers'
-    couplings, and mink's next step pulled it back: squat's frames 35 and 110 did not converge (2026-12-06)."""
+    couplings, and mink's next step pulled it back: squat's frames 35 and 110 did not converge (2026-12-06). The
+    largest equality error it leaves."""
     equality = next(constraint for constraint in constraints if isinstance(constraint, mink.EqualityConstraintTask))
     frozen = [index for constraint in constraints if isinstance(constraint, mink.DofFreezingTask)
               for index in constraint.dof_indices]
@@ -127,6 +130,7 @@ def closed(configuration, limits, constraints):
         at_high[dofs] = configuration.q[coords] >= limit.upper[coords] - BOUND_SLACK
         configuration.integrate_inplace(held_change(jacobian, error, at_low, at_high)[0], 1.0)
         configuration.update(np.clip(configuration.q, limit.lower, limit.upper))
+    return float(np.abs(equality.compute_error(configuration)).max())
 
 
 def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=LAM_FIRST, decaying=False,
@@ -139,18 +143,22 @@ def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=
     taken at no more than `first`, it lowered the cost by under `gain` of it (a target no pose reaches leaves the cost
     large, and Gauss-Newton's steps along what the reached targets see only weakly go on for good); a turned-back fit
     ends on a step under STEP_DONE or past LAM_MOST (no step lowers its cost). The card's (`fit._card._solve`) the same
-    rule. Given a connect (`connected`), the start and every step's pose are put back on the equalities (`closed`)."""
+    rule. Given a connect (`connected`), the start and every step's pose are put back on the equalities (`closed`):
+    a start left over OPEN_MOST raises, a trial so left is turned back."""
     seen = tasks + [constraint for constraint in constraints if isinstance(constraint, mink.EqualityConstraintTask)]
     closing = connected(configuration.model, constraints)
+    left = 0.0
     if closing:  # the start on the connects too: an open start's cost no closed pose may undercut
-        closed(configuration, limits, constraints)
+        left = closed(configuration, limits, constraints)
+    if left > OPEN_MOST:
+        raise ArithmeticError(f"a frame's start left its equalities {left:.2e} open after {CLOSE_PASSES} closing steps")
     kept, lam, cost = configuration.q.copy(), 0.0, np.inf
     before = weighted_errors(configuration, seen)
     for _ in range(MOST_STEPS):
         if refresh is not None:
             refresh()
         errors = weighted_errors(configuration, seen)
-        trial = float(np.sum(weighted_errors(configuration, tasks) ** 2))
+        trial = float(np.sum(weighted_errors(configuration, tasks) ** 2)) if left <= OPEN_MOST else np.inf
         if trial < cost:
             moved = np.linalg.norm(errors - before) if np.isfinite(cost) else np.inf
             flat = gain is not None and lam <= first and cost - trial < gain * trial
@@ -171,7 +179,7 @@ def judged_solve(configuration, tasks, limits, constraints, refresh=None, first=
             return kept
         configuration.integrate_inplace(velocity, 1.0)
         if closing:
-            closed(configuration, limits, constraints)
+            left = closed(configuration, limits, constraints)
     raise NotConverged(f"a frame's fit did not converge in {MOST_STEPS} steps (its last step "
                        f"{np.linalg.norm(velocity)})")
 
