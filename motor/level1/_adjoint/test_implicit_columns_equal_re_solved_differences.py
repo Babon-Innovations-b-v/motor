@@ -49,8 +49,8 @@ columns (`implicit_jacobian`, and `_check_columns`' adjoint route: `adjoint_solv
 free) to 1e-4 of the largest entry (1.05e-5 measured), and along each outer unknown with the coordinates' implicit
 derivative the gaps do not open (under 1e-6 a unit, 1.4e-11 measured; c alone opens them at 1); the plain gradient
 there is 0.38, the free one under 1e-8, and the unconstrained columns with the tolerance waived sit 0.40 off. Breaks (each applied once, seen red, reverted), in
-`_bodies.py`: `level3_body` holding no connect (the plain gradient, `Held` of 0 gaps) and its multipliers zeroed
-(`held_multipliers` times 0) red at the stationarity assert (0.38); the gaps left out of the gradient (zeros) red,
+`_bodies.py`: `level3_body` holding no connect (the plain gradient, `Held` of 0 gaps) red (the toy's reshape
+refuses its rows); its multipliers zeroed (`held_multipliers` times 0) red at the stationarity assert (0.38); the gaps left out of the gradient (zeros) red,
 a singular KKT block; `products`' outer gradient without the multipliers red (0.48 against 1.45). In `_taped.py`
 (`_check_taped`'s connect case: the Lagrangian's taped gradient over the pose and level 2's moves against central
 differences, 6.1e-5; its gaps the points eval_fk places): `_connect_cost` without its multiplier term red (0.94),

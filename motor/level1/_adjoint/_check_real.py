@@ -19,9 +19,9 @@ import newton
 import numpy as np
 
 from motor.level1._adjoint import _real
-from motor.level1._adjoint._bodies import Pinned, RootTurns, pose_of
+from motor.level1._adjoint._bodies import Pinned, RootTurns, level3_body, pose_of
 from motor.level1._adjoint._taped import _Couplings
-from motor.level1._adjoint import Body, refused
+from motor.level1._adjoint import refused
 from motor.level1._evaluation import _card_batch
 from motor.model import TO_OWN
 from motor.fit._card import _seeds
@@ -81,12 +81,11 @@ held = _real.bound_held(clip, couplings, rows)
 
 
 pinned = Pinned(turns.reduced(), held)
-body = Body("heavy_kimodo", lambda inner, outer: sites.residuals(turns.full(pinned.whole(inner)), outer),
-            lambda inner, outer: pinned.gradient(inner, turns.pulled(pinned.whole(inner), sites.gradient(
-                turns.full(pinned.whole(inner)), outer))),
-            turns.reduced(), len(rows), turns.per_copy - 1)
-most = float(np.max(np.abs(body.gradient(body.inner, offsets))))
-taped = {"most": most, "refused": refused([body], offsets, TOLERANCE), "held": int(held.sum()), "frames": body.frames,
+# level 3 as the adjoint differentiates it: with a connect held, the gradient it leaves free and its gaps
+body = level3_body("heavy_kimodo", sites, turns, pinned, lambda theta: offsets + theta, len(offsets), len(rows))
+moves = np.zeros(len(offsets))  # the outer point: the solve's own offsets
+most = float(np.max(np.abs(body.gradient(body.inner, moves))))
+taped = {"most": most, "refused": refused([body], moves, TOLERANCE), "held": int(held.sum()), "frames": body.frames,
          "pose size": body.pose_size, "inner": int(body.inner.size), "seconds": time.time() - began}
 trusted_sites, trusted = _real.taped_sites(clip, copied, rows, targets, fitting=fitting)
 at_solve = turns.full(turns.reduced())
@@ -162,8 +161,9 @@ measures = {"joints": len(joints), "most": float(np.max(np.abs(mine - wanted))),
 began = time.time()
 from motor.level1._adjoint import case_rows
 values, derivative = case_rows(taped_joints.measured(turns.full(turns.reduced()), offsets)[2], frames=len(rows))
-charted = pinned.rows(turns.pulled_rows(turns.reduced(), derivative))
+charted = body.held.rows(pinned.rows(turns.pulled_rows(turns.reduced(), derivative)))
+held_columns = body.held.joined(held, np.zeros(body.frames * body.held.gaps)).astype(bool)  # the multipliers' never
 pulled = {"full": list(derivative.shape), "charted": list(charted.shape), "finite": bool(np.isfinite(charted).all()),
-          "held columns most": float(np.max(np.abs(charted[:, held]))), "seconds": time.time() - began}
+          "held columns most": float(np.max(np.abs(charted[:, held_columns]))), "seconds": time.time() - began}
 print(json.dumps({"cases": found, "rows": int(rows.shape[0]), "seconds": seconds, "fk": fk, "taped": taped,
                   "measures": measures, "pulled": pulled}))

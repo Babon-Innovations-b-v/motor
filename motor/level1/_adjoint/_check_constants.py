@@ -97,26 +97,33 @@ def _offset_laid(few):
     return moved
 
 
-def constants_gradient(inner):
-    """The constants' gradient at the chart point `inner`, the moves 0."""
-    return sites.gradient(np.concatenate([turns.full(pinned.whole(inner)), np.zeros(sites.constants.size)]),
-                          offsets)[len(pose):][picked]
+def constants_gradient(chart, multipliers):
+    """The constants' gradient (the Lagrangian's, the connects' `multipliers`) at the chart point `chart`, the moves
+    0."""
+    return sites.gradient(np.concatenate([turns.full(pinned.whole(chart)), np.zeros(sites.constants.size)]),
+                          offsets, multipliers)[len(pose):][picked]
 
 
+# level 3's inner is each frame's chart pose then its connects' multipliers (`_bodies.Held`): its rows split the same way
+chart, multipliers = level3.held.split(level3.inner)
+no_gaps = np.zeros(level3.held.frames * level3.held.gaps)
+chart_rows = level3.held.joined(np.ones(chart.size), no_gaps).astype(bool)
+pinned_rows = level3.held.joined(pinned.held, no_gaps).astype(bool)
 cross = mixed(lambda inner, few: level3.gradient(inner, _laid(few)), level3.inner, np.zeros(PICKED), MIXED_STEP)
-entries = np.argsort(-np.max(np.abs(np.where(pinned.held[:, None], 0.0, cross)), axis=1))[:PICKED]
+charted = cross[chart_rows]
+entries = np.argsort(-np.max(np.abs(np.where(pinned.held[:, None], 0.0, charted)), axis=1))[:PICKED]
 transposed = []
 for entry in entries:
-    up, down = level3.inner.copy(), level3.inner.copy()
+    up, down = chart.copy(), chart.copy()
     up[entry] += MIXED_STEP
     down[entry] -= MIXED_STEP
-    transposed.append((constants_gradient(up) - constants_gradient(down)) / (2 * MIXED_STEP))
+    transposed.append((constants_gradient(up, multipliers) - constants_gradient(down, multipliers)) / (2 * MIXED_STEP))
 by_theta = mixed(lambda inner, few: level3.gradient(inner, _offset_laid(few)), level3.inner,
                  np.zeros(len(marks)), MIXED_STEP)
 theta_gap = float(np.max(np.abs(by_theta - cross[:, marks])) / np.max(np.abs(cross[:, marks])))
-symmetry = float(np.max(np.abs(np.array(transposed) - cross[entries])) / np.max(np.abs(cross[entries])))
-print(json.dumps({"cross shape": list(cross.shape), "cross largest": float(np.max(np.abs(cross[entries]))),
-                  "cross symmetry": symmetry, "theta marks": len(marks), "theta gap": theta_gap, "cross held most": float(np.max(np.abs(cross[pinned.held]))),
+symmetry = float(np.max(np.abs(np.array(transposed) - charted[entries])) / np.max(np.abs(charted[entries])))
+print(json.dumps({"cross shape": list(cross.shape), "cross largest": float(np.max(np.abs(charted[entries]))),
+                  "cross symmetry": symmetry, "theta marks": len(marks), "theta gap": theta_gap, "cross held most": float(np.max(np.abs(cross[pinned_rows]))),
                   "pose most": float(np.max(np.abs(found[:len(pose)] - without))),
                   "pose largest": float(np.max(np.abs(without))), "constants": int(sites.constants.size),
                   "free marks": int(constants[0].shape[1]), "inside joints": int(constants[1].shape[1]),
