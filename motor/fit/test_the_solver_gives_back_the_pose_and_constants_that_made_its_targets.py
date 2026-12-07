@@ -176,8 +176,11 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   `if left <= OPEN_MOST else np.inf` dropped: mink keeps a trial left open; `_card._solve.solved`'s `if left >
   OPEN_MOST` made `if False`: the card gives back its start left open.
 - (2026-12-06) _constants.polished's step not `shortened` (plain Gauss-Newton, as it was): the overshooting toy
-  (OVERSHOT) stands at a free gradient of 4.71e-6 after POLISH_ROUNDS and the polish raises (level_2_ends_settled
-  red); so g01's commercial squat on the processors raised at 1.59e-9.
+  (OVERSHOT, `Bent`) stands at a free gradient of 4.71e-6 after POLISH_ROUNDS and the polish raises
+  (level_2_ends_settled red); so g01's commercial squat on the processors raised at 1.59e-9.
+- (2026-12-07) _constants.lined only cutting (a length over 1 given as None; Newton's step then untrusted too): the
+  falling-short toy (FELL_SHORT, `Bent`) stands at a free gradient of 5.65e-6 after POLISH_ROUNDS and the polish
+  raises (level_2_ends_settled red); so g03's commercial seed step on the card raised at 1.11e-9.
 - (2026-12-06) the refits (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red each, `gimbal_off_its_poses`):
   `_frames.Frames.reseeded`'s mirrors dropped: random 1's 10 frames off, cost up to 1.72, all four paths; its slides
   dropped: random 1's frame 23 (cost 2.1e-2), all four; `_frames.REFIT_ROUNDS` 1: random 1's frame 25 (1.6e-2), mink's
@@ -265,8 +268,10 @@ FAR_OPEN = {"prot": 1.0, "abd": -1.0, "upward": 1.0, "wing": 1.0}
 # Jacobian is checked again (2026-12-06: 0.144 off differences when the closure released them, 1.2e-10 pinned)
 BOUND_OPEN = {"prot": -1.0, "elev": -1.0, "abd": -1.0, "upward": -1.0, "wing": -1.0}
 SETTLED_GRADIENT = 1e-10  # the free gradient level 2 ends at, absolute (2026-10-30: scipy's trf/lsmr alone left 2.5e-7)
-OVERSHOT = (5.5, 1.25)  # residuals x - 5.5, x^2 + 1.25: low at x = 1, the cost's curvature 9.5, Gauss-Newton's 5
-OVERSHOT_START = 1.1
+# one-unknown toys (`Bent`), residuals x - a, bend x^2 + b, (a, bend, b), started at BENT_START: low at x = 1
+OVERSHOT = (5.5, 1.0, 1.25)  # the cost's curvature 9.5, Gauss-Newton's 5: its step overshoots
+FELL_SHORT = (-3.5, -1.0, 3.25)  # the cost's curvature 0.5, Gauss-Newton's 5: its step falls short (0.9 a round)
+BENT_START = 1.1
 # level 2 on the girdle (`level_2_ends_settled`), its shoulder blade's bodies one group (GIRDLE_BLADE: its inside joints
 # unknowns, their moves opening the connect): the AC joint closed on every solved frame within LEVEL2_CLOSED_MM, scipy's
 # trf and the card's LM within LEVEL2_APART_MM (constants) and LEVEL2_APART_DEG (angles), the residuals' exact Jacobian
@@ -1516,7 +1521,7 @@ def level_2_ends_settled():
     within LEVEL2_APART_MM and LEVEL2_APART_DEG of each other, settled under SETTLED_GRADIENT; the residuals' exact
     Jacobian on the connect is central differences' within LEVEL2_EXACT off the bounds, at a closed point and at one
     with coordinates on their bounds (BOUND_OPEN); the polish settles where Gauss-Newton's step overshoots the cost's
-    low (`Overshot`). From the girdle opened EARLY_OPEN rad at the clavicle every point
+    low and where it falls short of it (`Bent`). From the girdle opened EARLY_OPEN rad at the clavicle every point
     level 2 keeps is on the connect within LEVEL2_CLOSED_MM: the card LM's start and each step it keeps (at least
     one), the polish's answer given no free unknown and moving only the constants, and the closure of the girdle
     opened far (FAR_OPEN); with no closing step a trial left open is refused and a point left open raises."""
@@ -1541,37 +1546,51 @@ def level_2_ends_settled():
         return problems + level_2_on_the_girdle_holds_its_connect(folder) + level_2_settles_past_an_overshoot()
 
 
-class Overshot:
-    """A one-unknown problem whose Gauss-Newton step overshoots its low (OVERSHOT: the cost's curvature there 1.9
-    times Gauss-Newton's, each plain step 0.9 of the last, turned back), as `polished` reads a problem."""
+class Bent:
+    """A one-unknown problem, residuals x - a and bend x^2 + b (`shape` (a, bend, b)), as `polished` reads a problem:
+    OVERSHOT's Gauss-Newton step overshoots its low (the cost's curvature there 1.9 times Gauss-Newton's, each plain
+    step 0.9 of the last, turned back), FELL_SHORT's falls short of it (0.1 times, each plain step 0.9 of the last)."""
+
+    def __init__(self, shape):
+        self.shape = shape
 
     def residuals(self, unknowns):
         """The two residuals at `unknowns`."""
         import numpy as np
-        return np.array([unknowns[0] - OVERSHOT[0], unknowns[0] ** 2 + OVERSHOT[1]])
+        offset, bend, rest = self.shape
+        return np.array([unknowns[0] - offset, bend * unknowns[0] ** 2 + rest])
 
     def exact(self, unknowns):
         """Their Jacobian (sparse)."""
         from scipy.sparse import csr_matrix
-        return csr_matrix([[1.0], [2 * unknowns[0]]])
+        return csr_matrix([[1.0], [2 * self.shape[1] * unknowns[0]]])
 
     def closed(self, unknowns):
         """No connects: `unknowns` as given."""
         return unknowns
 
+    def closure(self, unknowns):
+        """No connects: none."""
+        return None
+
 
 def level_2_settles_past_an_overshoot():
-    """`polished` from OVERSHOT_START settles under SETTLED_GRADIENT within POLISH_ROUNDS (5 rounds; plain
-    Gauss-Newton steps took 120, 2026-12-06): the problems found."""
+    """`polished` from BENT_START settles under SETTLED_GRADIENT within POLISH_ROUNDS where Gauss-Newton's step
+    overshoots (OVERSHOT: 5 rounds; plain Gauss-Newton steps took 120, 2026-12-06) and where it falls short
+    (FELL_SHORT): the problems found."""
     import numpy as np
     from motor.fit._constants import polished
-    problem, bounds = Overshot(), (np.array([-np.inf]), np.array([np.inf]))
-    try:
-        found = polished(problem, np.array([OVERSHOT_START]), np.array([0]), bounds)
-    except ArithmeticError as error:
-        return [f"the overshooting toy's polish raised: {error}"]
-    gradient = float(np.abs(problem.exact(found).T @ problem.residuals(found)).max())
-    return [] if gradient < SETTLED_GRADIENT else [f"the overshooting toy's polish stopped at {gradient:.2e}"]
+    problems, bounds = [], (np.array([-np.inf]), np.array([np.inf]))
+    for name, shape in (("overshooting", OVERSHOT), ("falling short", FELL_SHORT)):
+        problem = Bent(shape)
+        try:
+            found = polished(problem, np.array([BENT_START]), np.array([0]), bounds)
+        except ArithmeticError as error:
+            problems.append(f"the {name} toy's polish raised: {error}")
+            continue
+        gradient = float(np.abs(problem.exact(found).T @ problem.residuals(found)).max())
+        problems += [] if gradient < SETTLED_GRADIENT else [f"the {name} toy's polish stopped at {gradient:.2e}"]
+    return problems
 
 
 def level_2_on_the_girdle_holds_its_connect(folder):
