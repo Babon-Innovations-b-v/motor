@@ -1,12 +1,14 @@
 """myo: the person's file written from a small body laid out as MyoFullBody's wheel has it (a floor, a body with two
-joints, a muscle whose class gives its parameters, names with '-'), sized to a toy SOMA (each thigh and shin a box),
+joints, a muscle whose class gives its parameters, names with '-', a thorax whose clavicles carry its arms), made the
+commercial body (#29: its arms Seth's and Lee's), sized to a toy SOMA (each thigh and shin a box),
 compiles in MuJoCo and builds in Newton with the
 same joints, one joint a body, no '-' in a name, no floor, the person's mass, and every muscle's gain and bias in
-Newton's model the published model's (#60's import fixes); with the fit's constants given, an inside joint's
-body sits moved by its found move, and one sizing (`sized_body`) writes each file as a sizing of its own would; the neck and head carry MyoHead's two joints, the torso the thoracic three, and the
-girdle's coupling to the arm's elevation is gone, its joint on its own range, and its phantom follows it at -1
-(`myo._movable`); a finger body laid at its joints' rest turns (`myo._rested`) stands at zero where it stood at those
-turns and reaches every pose as before, its ranges moved by them; each foot turns on its shin about the shin's long
+Newton's model the commercial compile's (#60's import fixes); with the fit's constants given, an inside joint's
+body sits moved by its found move, and one sizing (`sized_body`) writes each file as a sizing of its own would; a job
+naming a body other than the commercial one is refused (`myo.named`); the neck and head carry MyoHead's two joints,
+the torso the thoracic three, and a MoBL-ARMS girdle's coupling to the arm's elevation is gone, its joint on its own
+range, and its phantom follows it at -1 (`myo._movable`, on a girdle of its own: `commercial` deletes MoBL-ARMS's);
+a finger body laid at its joints' rest turns (`myo._rested`) stands at zero where it stood at those turns and reaches every pose as before, its ranges moved by them; each foot turns on its shin about the shin's long
 axis at the ankle, before the ankle's flexion, toes in for a positive turn on both sides, on `FEET`' ranges, and at
 no twist stands as it did; each finger's MCP flexion bends back to `KNUCKLES`' extension, its flexion and every other
 joint's range kept, the commercial body's (Lee's) too; each knee's shin turn (knee_angle_rotation3) leads on its published range, no longer set by the
@@ -26,7 +28,8 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   gainprm loses its class's range and Newton refuses it ("lmin<1<lmax required in muscle").
 - person_file's `spec.delete(geom)` made `pass`: the floor stays.
 - (2026-10-29) inside_moved's `body.pos = body.pos + joints[filed]` made `pass`: the talus stays where it was.
-- (2026-10-31) _fresh's `movable(spec)` made `pass`: no neck or thoracic joint, the girdle still coupled.
+- (2026-10-31) _fresh's `movable(spec)` made `pass`: no neck or thoracic joint, the girdle still coupled (since #29
+  the girdle is checked on a spec of its own, `_girdle` called on it).
 - (2026-10-31) _girdle's `elif stem in PHANTOMS:` made `elif False:`: the phantom stays tied to shoulder_elv.
 - (2026-11-01) rested's `_carried(joint, moves[index + 1:])` made `pass`: the first of two joints turns about its old
   axis, the tip lands 0.4 to 3.3 mm off.
@@ -49,13 +52,15 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   longer.
 - (2026-11-06) Sized.spec's `self.sized.copy()` made `self.sized`: the first file's spec is written on again, the
   lunate's record differs.
-- (2026-12-03) myo.TABLES without bone_groups' entry, or COMMERCIAL_GROUPS' Hand without Lee's phalanges: the groups check red.
+- (2026-12-03) myo.TABLES without bone_groups' entry, or COMMERCIAL_GROUPS' Hand without Lee's phalanges: the groups
+  check red (one GROUPS since #29: its Hand without Lee's phalanges turns it red).
 - (2026-12-03) myo.TABLES without the landmark set's entry, or without the measure's centres': the tables check red.
-- (2026-12-03) written's record without `"body"`, or _known's refusal dropped: the written file check red.
+- (2026-12-03) written's record without `"body"`, or _known's refusal dropped: the written file check red (since #29
+  `named`'s refusal of a body other than the commercial one).
 - (2026-12-05) _fresh's `_knuckles(commercial(spec))` made `commercial(spec)`: Lee's knuckles span 1.5708 rad, no
   extension (the commercial knuckles check red).
 - (2026-12-05) myo.TABLES without the measure's frame bodies' entry: "LeftHand judged on lunate_l, its group's frame
-  body thirdmc_l" (the tables check red).
+  body thirdmc_l" (the tables check red; since #29 one FRAME_BODY, from GROUPS).
 
 Run: .venv/bin/python -m pytest motor/myo/test_the_persons_file_builds_in_newton_as_mujoco_compiles_it.py
 """
@@ -69,7 +74,7 @@ import pytest
 INSIDE = pathlib.Path(__file__).resolve().parents[1]
 # Each side's chain: (body, its place in its parent's frame, its parent); x is mirrored for the right side.
 CHAIN = (("femur", "0.1 0 -0.1", "pelvis"), ("tibia", "0 0 -0.4", "femur"), ("talus", "0 0 -0.4", "tibia"),
-         ("toes", "0 0.1 -0.05", "talus"), ("humerus", "0.2 0 0.4", "torso"), ("ulna", "0 0 -0.3", "humerus"),
+         ("toes", "0 0.1 -0.05", "talus"), ("humerus", "0.1 0 0.1", "clavicle"), ("ulna", "0 0 -0.3", "humerus"),
          ("lunate", "0 0 -0.25", "ulna"))
 KG = 50.0
 # The toy's bone groups: each side's thigh and shin (bone_groups.GROUPS' shape); the rest take their parent's scale.
@@ -115,9 +120,10 @@ def toy_rig():
 
 def toy_body():
     """The toy body's MJCF as MyoFullBody's wheel has it: a floor, every body a sphere of 1 kg (a moving body needs a
-    mass), the spine with two joints and carrying a mesh up to 1.6 m, the torso on it (the neck, head and a girdle
-    joint and its phantom coupled to an arm lift on it), each toes body a mesh down to 0 m, one muscle
-    of a class with partial parameters from the pelvis to the left tibia, names with '-'."""
+    mass), the spine with two joints and carrying a mesh up to 1.6 m, the torso on it (the neck, head and the thorax,
+    its empty cervical_spine holding each clavicle and its arm, as `motor.commercial` takes them off), each toes body
+    a mesh down to 0 m, one muscle of a class with partial parameters from the pelvis to the left tibia, names with
+    '-'."""
     sides = []
     for side, mirror in (("l", 1.0), ("r", -1.0)):
         for body, place, parent in CHAIN:
@@ -125,7 +131,7 @@ def toy_body():
             mesh = '<geom type="mesh" mesh="sole" mass="0.1"/>' if body == "toes" else ""
             mesh += '<site name="rect-fem-insertion" pos="0 0.05 -0.1"/>' if (body, side) == ("tibia", "l") else ""
             sides.append((f"{body}_{side}", f"{mirror * x:g} {y:g} {z:g}",
-                          parent if parent in ("pelvis", "torso") else f"{parent}_{side}", mesh))
+                          parent if parent == "pelvis" else f"{parent}_{side}", mesh))
 
     def children(parent):
         return "".join(f'<body name="{name}" pos="{place}"><joint type="hinge" axis="1 0 0"/>'
@@ -156,31 +162,23 @@ def toy_body():
         <geom type="mesh" mesh="head" mass="0.1"/>
         <body name="torso">
         <geom type="sphere" size="0.05" mass="1"/>
-        {children("torso")}
         <body name="neck" pos="0 0 0.3">
           <geom type="sphere" size="0.03" mass="1"/>
           <body name="head" pos="0 0 0.1"><geom type="sphere" size="0.08" mass="1"/></body>
         </body>
-        <body name="clavicle_l" pos="0.1 0 0.3">
-          <joint name="sternoclavicular_r2_l" type="hinge" axis="0 0 1"/>
-          <geom type="sphere" size="0.02" mass="1"/>
-          <body name="clavphant_l" pos="0.05 0 0">
-          <joint name="unrotscap_r2_l" type="hinge" axis="0 0 1"/>
-          <geom type="sphere" size="0.02" mass="1"/>
-          <body name="blade_l">
-            <joint name="shoulder_elv_l" type="hinge" axis="1 0 0"/>
-            <geom type="sphere" size="0.02" mass="1"/>
-          </body>
+        <body name="thorax">
+          <geom type="sphere" size="0.04" mass="1"/>
+          <body name="cervical_spine" pos="0 0 0.3">
+            <body name="clavicle_l" pos="0.1 0 0"><joint type="hinge" axis="0 0 1"/>
+              <geom type="sphere" size="0.02" mass="1"/>{children("clavicle_l")}</body>
+            <body name="clavicle_r" pos="-0.1 0 0"><joint type="hinge" axis="0 0 1"/>
+              <geom type="sphere" size="0.02" mass="1"/>{children("clavicle_r")}</body>
           </body>
         </body>
         </body>
       </body>
     </body>
   </worldbody>
-  <equality>
-    <joint joint1="sternoclavicular_r2_l" joint2="shoulder_elv_l" polycoef="0 -0.242 0 0 0"/>
-    <joint joint1="unrotscap_r2_l" joint2="shoulder_elv_l" polycoef="0 0.242 0 0 0"/>
-  </equality>
   <tendon>
     <spatial name="rect_fem">
       <site site="rect-fem-origin"/>
@@ -222,18 +220,23 @@ def written(folder, constants=None):
 
 def the_written_file_builds_as_it_compiles():
     """MuJoCo's compile and Newton's build of the written file have the same joints; every body one joint at most; no
-    name with '-'; nothing in the world body (the floor gone); the record's mass the person's and its body the research
-    one (the default, #16), a body that is none of `myo.BODIES` refused."""
+    name with '-'; nothing in the world body (the floor gone); the record's mass the person's and its body the
+    commercial one (#29); a job's "body" other than the commercial one refused (`myo.named`), none or "commercial"
+    passed."""
     import numpy as np
     from motor import myo
-    try:
-        myo.sized_body("/nowhere", None, KG, "mobl")
-        problems = ["a body none of myo.BODIES was sized"]
-    except ValueError as error:  # refused as no body of BODIES, not for its missing folder
-        problems = [] if "not one of" in str(error) else [f"refused for another reason: {error}"]
+    problems = []
+    for body in ("research", "mobl"):
+        try:
+            myo.named(body)
+            problems.append(f"a job's body {body!r} passed")
+        except ValueError:
+            pass
+    for body in (None, myo.COMMERCIAL):
+        myo.named(body)
     with tempfile.TemporaryDirectory() as folder:
         text, record, compiled, built = written(folder)
-    problems += [] if record["body"] == myo.RESEARCH else [f"record body {record['body']}"]
+    problems += [] if record["body"] == myo.COMMERCIAL else [f"record body {record['body']}"]
     problems += [] if (compiled.nq, compiled.nv) == (built.nq, built.nv) else [
         f"MuJoCo nq {compiled.nq} nv {compiled.nv}, Newton nq {built.nq} nv {built.nv}"]
     joints = np.bincount(compiled.jnt_bodyid, minlength=compiled.nbody)
@@ -292,13 +295,13 @@ def one_sizing_writes_each_file_as_its_own_would():
 
 
 def every_muscle_keeps_its_published_parameters_in_newton():
-    """The muscle's gain and bias parameters in Newton's model are the published model's compile (to 1e-6)."""
-    import mujoco
+    """Every muscle's gain and bias parameters in Newton's model are the commercial compile's of the published model
+    (`myo._source_model`, to 1e-6)."""
     from motor import myo
     import numpy as np
     with tempfile.TemporaryDirectory() as folder:
         _, _, _, built = written(folder)
-        source = mujoco.MjModel.from_xml_path(str(pathlib.Path(folder) / myo.SOURCE))
+        source = myo._source_model(folder)
     problems = []
     for field in ("gainprm", "biasprm"):
         theirs, ours = getattr(source, "actuator_" + field)[:, :9], getattr(built, "actuator_" + field)[:, :9]
@@ -307,27 +310,43 @@ def every_muscle_keeps_its_published_parameters_in_newton():
     return problems
 
 
+GIRDLE_TOY = """<mujoco><compiler angle="radian"/><worldbody><body name="clavicle_l">
+  <joint name="sternoclavicular_r2_l" type="hinge" axis="0 0 1"/><geom type="sphere" size="0.02" mass="1"/>
+  <body name="clavphant_l" pos="0.05 0 0"><joint name="unrotscap_r2_l" type="hinge" axis="0 0 1"/>
+    <geom type="sphere" size="0.02" mass="1"/>
+    <body name="blade_l"><joint name="shoulder_elv_l" type="hinge" axis="1 0 0"/>
+      <geom type="sphere" size="0.02" mass="1"/></body></body></body></worldbody>
+  <equality><joint joint1="sternoclavicular_r2_l" joint2="shoulder_elv_l" polycoef="0 -0.242 0 0 0"/>
+    <joint joint1="unrotscap_r2_l" joint2="shoulder_elv_l" polycoef="0 0.242 0 0 0"/></equality></mujoco>"""
+
+
 def the_neck_thorax_and_girdle_move():
-    """The written file's neck, head and torso carry `myo._movable`'s joints with their ranges, and the girdle's
-    joint leads on GIRDLE's range, its phantom the one coupling left, at -1 on it."""
+    """The written file's neck, head and torso carry `myo._movable`'s joints with their ranges; a MoBL-ARMS girdle
+    (`GIRDLE_TOY`, `_girdle` on it: the commercial body's file has none) has its joint lead on GIRDLE's range, its
+    phantom the one coupling left, at -1 on it."""
+    import mujoco
     import numpy as np
-    from motor.myo._movable import CERVICAL, GIRDLE, NECK, THORACIC
+    from motor.myo._movable import CERVICAL, GIRDLE, NECK, THORACIC, _girdle
     with tempfile.TemporaryDirectory() as folder:
         compiled = written(folder)[2]
     wanted = {joint["name"]: joint["range"] for joint in NECK.values()}
     wanted.update({name: span for name, _, span in THORACIC[3]})
     wanted.update({name: span for name, _, span in CERVICAL[2]})
-    wanted["sternoclavicular_r2_l"] = GIRDLE["sternoclavicular_r2"]
     names = [compiled.joint(joint).name for joint in range(compiled.njnt)]
     problems = [f"{name}: missing" for name in wanted if name not in names]
     problems += [f"{name}: range {compiled.joint(name).range} against {span}" for name, span in wanted.items()
                  if name in names and not np.allclose(compiled.joint(name).range, span)]
-    tied = [(compiled.joint(int(compiled.eq_obj1id[at])).name, compiled.joint(int(compiled.eq_obj2id[at])).name,
-             compiled.eq_data[at, :5].tolist()) for at in range(compiled.neq)]
     turn = compiled.joint(NECK["neck"]["name"]).id
     problems += [f"{name}: at {compiled.jnt_pos[compiled.joint(name).id]}, its turn at {compiled.jnt_pos[turn]}"
                  for name, _, _ in CERVICAL[2] if name in names
                  and not np.allclose(compiled.jnt_pos[compiled.joint(name).id], compiled.jnt_pos[turn])]
+    spec = mujoco.MjSpec.from_string(GIRDLE_TOY)
+    _girdle(spec)
+    girdle = spec.compile()
+    if not np.allclose(girdle.joint("sternoclavicular_r2_l").range, GIRDLE["sternoclavicular_r2"]):
+        problems.append(f"sternoclavicular_r2_l: range {girdle.joint('sternoclavicular_r2_l').range}")
+    tied = [(girdle.joint(int(girdle.eq_obj1id[at])).name, girdle.joint(int(girdle.eq_obj2id[at])).name,
+             girdle.eq_data[at, :5].tolist()) for at in range(girdle.neq)]
     return problems + ([] if tied == [("unrotscap_r2_l", "sternoclavicular_r2_l", [0.0, -1.0, 0.0, 0.0, 0.0])] else
                        [f"couplings {tied}"])
 
@@ -571,26 +590,21 @@ def lumbar_wrap_problems():
     return problems
 
 
-def each_bodys_tables_name_its_own_bodies():
-    """With the commercial body laid (`myo.laid`), every body its bone groups, landmarks and centres (the landmark
-    set's and the measure's) name is a body of its compile and every arm and hand body of over 1 g is in a group (the
-    massless ones take their parent's scale), each group judged on its own frame body (`following.FRAME_BODY`); the
-    research body laid again gives back its own tables (#16)."""
+def the_tables_name_the_bodies_of_the_body():
+    """Every body the bone groups, landmarks and centres (the landmark set's and the measure's) name is a body of the
+    commercial body's compile and every arm and hand body of over 1 g is in a group (the massless ones take their
+    parent's scale), each group judged on its own frame body (`following.FRAME_BODY`; #16, #29)."""
     import mujoco
-    from motor import bone_groups, following, myo
+    from motor import bone_groups, following
     from motor.landmarks import _table
     model = _commercial_model()
     bodies = {mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, index): index for index in range(model.nbody)}
-    try:
-        myo.laid(myo.COMMERCIAL)
-        grouped = {body for _, _, _, members in bone_groups.groups().values() for body in members}
-        named = ({row[3] for row in _table.LANDMARKS.values()}
-                 | {body for table in (_table.CENTRES, following.CENTRES) for body, _ in table.values()})
-        judged = [f"{segment} judged on {following.FRAME_BODY.get(segment)}, its group's frame body {frame}"
-                  for segment, (_, _, frame, _) in bone_groups.groups().items()
-                  if following.FRAME_BODY.get(segment) != frame]
-    finally:
-        myo.laid(myo.RESEARCH)
+    grouped = {body for _, _, _, members in bone_groups.groups().values() for body in members}
+    named = ({row[3] for row in _table.LANDMARKS.values()}
+             | {body for table in (_table.CENTRES, following.CENTRES) for body, _ in table.values()})
+    judged = [f"{segment} judged on {following.FRAME_BODY.get(segment)}, its group's frame body {frame}"
+              for segment, (_, _, frame, _) in bone_groups.groups().items()
+              if following.FRAME_BODY.get(segment) != frame]
     problems = judged + [f"grouped, not a body: {body}" for body in sorted(grouped - set(bodies))]
     problems += [f"a landmark or centre on no body: {body}" for body in sorted(named - set(bodies))]
     thorax = bodies["thorax"]
@@ -598,16 +612,14 @@ def each_bodys_tables_name_its_own_bodies():
             and name.startswith("thorax_")}
     below = {name for name, index in bodies.items() if _below(model, index, {bodies[arm] for arm in arms})}
     heavy = {name for name in below if model.body_mass[bodies[name]] > 0.001}
-    problems += [f"an arm body of over 1 g in no group: {body}" for body in sorted(heavy - grouped)]
-    laid_back = all(table == by_body[myo.RESEARCH] for table, by_body in myo.TABLES)
-    return problems + ([] if laid_back else ["the research tables not laid back"])
+    return problems + [f"an arm body of over 1 g in no group: {body}" for body in sorted(heavy - grouped)]
 
 
 @functools.cache
 def _commercial_model():
     """The commercial body's spec compiled (`myo._fresh`), once for the checks that read it."""
     from motor import myo, run
-    return myo._fresh(f"{run.VENDORED}/{myo.SOURCE}", myo.COMMERCIAL).compile()
+    return myo._fresh(f"{run.VENDORED}/{myo.SOURCE}").compile()
 
 
 def the_commercial_knuckles_bend_back():
@@ -637,7 +649,7 @@ CASES = (the_upper_lumbar_leads_and_ranges_are_human,
          a_rested_finger_reaches_every_pose_as_before,
          the_neck_thorax_and_girdle_move, the_constants_move_the_file, the_written_file_builds_as_it_compiles,
          every_muscle_keeps_its_published_parameters_in_newton, one_sizing_writes_each_file_as_its_own_would,
-         each_bodys_tables_name_its_own_bodies, the_commercial_knuckles_bend_back)
+         the_tables_name_the_bodies_of_the_body, the_commercial_knuckles_bend_back)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)

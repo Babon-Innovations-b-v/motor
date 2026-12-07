@@ -12,7 +12,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from motor import calibration
-from motor.bone_groups import COMMERCIAL_GROUPS, FEET, RESEARCH_GROUPS, groups, sided_map
+from motor.bone_groups import FEET, GROUPS, groups, sided_map
 from motor.contact import surface
 from motor.fit._frozen import frozen_turn
 from motor.fit._skin import (EVERY, HAND, bone_meshes, bone_points, depth_mm, envelope, marks, region, skin as skinned,
@@ -22,25 +22,10 @@ from motor.model import TO_OWN
 
 
 # frozen from origin/main 5a46a96e landmarks._table.CENTRES and bone_groups: SOMA joint -> MyoFullBody centre parts;
-# level 1's worker moves each group end's by the evaluation's offset (`_case.load_centres`), as the fit's own
-RESEARCH_CENTRES = {
-    "hip_l": ("femur_l", (0, 0, 0)), "knee_l": ("tibia_l", (0, 0, 0)), "ankle_l": ("talus_l", (0, 0, 0)),
-    "mtp_l": ("toes_l", (0, 0, 0)), "sternoclavicular_l": ("clavicle_l", (0, 0, 0)),
-    "glenohumeral_l": ("humerus_l", (0, 0, 0)), "elbow_l": ("ulna_l", (0, 0, 0)), "wrist_l": ("lunate_l", (0, 0, 0)),
-    "hip_r": ("femur_r", (0, 0, 0)), "knee_r": ("tibia_r", (0, 0, 0)), "ankle_r": ("talus_r", (0, 0, 0)),
-    "mtp_r": ("toes_r", (0, 0, 0)), "sternoclavicular_r": ("clavicle_r", (0, 0, 0)),
-    "glenohumeral_r": ("humerus_r", (0, 0, 0)), "elbow_r": ("ulna_r", (0, 0, 0)), "wrist_r": ("lunate_r", (0, 0, 0)),
-    "L5_S1": ("lumbar5", (0, 0, 0)), "L3_L4": ("lumbar3", (0, 0, 0)),
-    "C7_T1": ("torso", (-0.03192, 0.39675, 0.00031)), "C0_C1": ("head", (-0.00763, 0.00738, 0.00005)),
-    "T12_L1": ("torso", (-0.01368, 0.11893, 0.00045)),
-    "finger_tip_l": ("3distph_l", (0.00112, -0.01854, -0.00137)),
-    "finger_tip_r": ("3distph_r", (0.00112, -0.01854, 0.00137)),
-    "toe_tip_l": ("toes_l", (0.07692, -0.003, 0.0155)), "toe_tip_r": ("toes_r", (0.07692, -0.003, -0.0155)),
-    "head_vertex": ("head", (-0.00767, 0.15057, 0)),
-}
-# The commercial body's (#16), started from the research body's by tools/commercial_landmarks (the finger tip on Lee's
-# distph3); level 1 moves its own.
-COMMERCIAL_CENTRES = {
+# level 1's worker moves each group end's by the evaluation's offset (`_case.load_centres`), as the fit's own. The
+# arms' centres carried once from MoBL-ARMS's (#16, #29: by tools/commercial_landmarks, deleted at #29; the finger tip
+# on Lee's distph3).
+CENTRES = {
     "hip_l": ("femur_l", (0, 0, 0)),
     "knee_l": ("tibia_l", (0, 0, 0)),
     "ankle_l": ("talus_l", (0, 0, 0)),
@@ -68,7 +53,6 @@ COMMERCIAL_CENTRES = {
     "toe_tip_r": ("toes_r", (0.07692, -0.003, -0.0155)),
     "head_vertex": ("head", (-0.00767, 0.15057, 0)),
 }
-CENTRES = dict(RESEARCH_CENTRES)  # the body a run laid (`myo.laid`): the research body's unless it laid another
 MIDDLE = {"mid_cervical": ("C7_T1", "C0_C1")}
 JOINTS = {"Spine1": "L5_S1", "Spine2": "L3_L4", "Chest": "T12_L1", "Neck1": "C7_T1", "Neck2": "mid_cervical",
           "Head": "C0_C1"}
@@ -80,12 +64,10 @@ for side, letter in (("Left", "l"), ("Right", "r")):
 # tips: SOMA end joint carried rigidly by its segment, MyoFullBody point
 TIPS = {"LeftToeEnd": ("LeftToeBase", "toe_tip_l"), "RightToeEnd": ("RightToeBase", "toe_tip_r"),
         "HeadEnd": ("Head", "head_vertex")}
-# The body each group's turn is judged on: its bone group's frame body, each body's own (#16, 2026-12-05: written out
-# by hand, the commercial hand's still read the lunate after its frame moved to the third metacarpal, so level 1 judged
-# the hand by a bone the fit does not turn to SOMA's: 4 to 15 degrees off where the fit held it within 0.1).
-RESEARCH_FRAME_BODY = {segment: frame for segment, (_, _, frame, _) in sided_map(RESEARCH_GROUPS).items()}
-COMMERCIAL_FRAME_BODY = {segment: frame for segment, (_, _, frame, _) in sided_map(COMMERCIAL_GROUPS).items()}
-FRAME_BODY = dict(RESEARCH_FRAME_BODY)  # the body a run laid (`myo.laid`)
+# The body each group's turn is judged on: its bone group's frame body (#16, 2026-12-05: written out by hand, the
+# commercial hand's still read the lunate after its frame moved to the third metacarpal, so level 1 judged the hand by
+# a bone the fit does not turn to SOMA's: 4 to 15 degrees off where the fit held it within 0.1).
+FRAME_BODY = {segment: frame for segment, (_, _, frame, _) in sided_map(GROUPS).items()}
 # the legs' own joints, each side (`_l`, `_r`; those the model has), never the knee's couplings' followers; a frame
 # holding one at its range end is left out of the floor row (`limit_held`; owner's rule, 2026-12-06: held limits are
 # success). On the commercial tuned point the frames under the floor held so carried 99.6 % of the term: a knee at

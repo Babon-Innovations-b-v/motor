@@ -75,8 +75,12 @@ LEVELLED = ("{Side}Foot",)
 # 8.3 degrees off their rows before, the toes 13.5, the feet 2.2. The feet levelled on 2026-11-06 (`LEVELLED`): 3.0
 # degrees about their hinge. The thighs read again on 2026-12-04 from MyoFullBody's hip (`HELD_HIPS`): 4.24 degrees out;
 # again on 2026-12-06 with the pelvis as wide as SOMA's skin ASIS ask (`sizing.HIPS_WIDTH`): 0.415 degrees back, the
-# same rows on both bodies (COMMERCIAL_TABLE keeps the legs).
-RESEARCH_TABLE = {
+# same rows on the commercial body. Every read above was on MyoFullBody as published (MoBL-ARMS's arms, gone at #29).
+# The commercial body's (#16, 2026-12-03; MOTOR's one body since #29): the rest alignment read again on it
+# (`_measure.py <folder> <rig>`, SOMA's template rig). Off the shoulders its rows read as the published body's own read
+# does, within 0.17 degrees of the rows tuned on it, so it keeps those; its shoulders (Seth's clavicle and scapula) read
+# 28.9 degrees from MoBL-ARMS's, their first read, not tuned since.
+TABLE = {
     "Hips": (0.664729, 0.747084, 0.000268241, -0.000291347),
     "Spine1": (0.675027, 0.737792, 0.00121172, 0.000810537),
     "Spine2": (0.652946, 0.757403, 0.00123513, 0.000774402),
@@ -84,8 +88,8 @@ RESEARCH_TABLE = {
     "Neck1": (0.770799, 0.637077, -0.000728835, -0.00110972),
     "Neck2": (0.770799, 0.637077, -0.000728836, -0.00110972),
     "Head": (0.6876, 0.72609, 0.000171, -0.000396),
-    "LeftShoulder": (-0.446904, -0.498353, 0.576873, 0.468122),
-    "RightShoulder": (0.498428, -0.446843, -0.46818, 0.576809),
+    "LeftShoulder": (-0.338096, -0.569964, 0.692155, 0.285927),
+    "RightShoulder": (0.570161, -0.338015, -0.286023, 0.691992),
     "LeftArm": (-0.00349838, 0.0330295, 0.698869, 0.714478),
     "RightArm": (0.0330002, 0.00346837, 0.714478, -0.698871),
     "LeftForeArm": (-0.0687563, -0.0554584, 0.679663, 0.728186),
@@ -124,27 +128,31 @@ RESEARCH_TABLE = {
 # (mink, this PC's processor): the thumb to ring fingertips 19.4 to 28.9 mm off SOMA's -> 6.5 to 13.4,
 # the little's 10.8 to 13.1 -> 2.5 to 3.5, the wrists 16.8 to 19.5 mm off
 # SOMA's Hand joint -> 4.0 to 4.4, the hand 1.76 / 1.66 / 0.94 % outside -> 1.10 / 1.08 / 1.03.
-RESEARCH_FINGERS = {
-    "cmc_abduction": -0.39,
-    "cmc_flexion": 0.4976,
-    "ip_flexion": -0.0759,
-    "mcp2_abduction": 0.0428,
-    "mcp2_flexion": -0.4287,
-    "mcp3_abduction": -0.0606,
-    "mcp3_flexion": -0.2007,
-    "mcp4_abduction": -0.0175,
-    "mcp4_flexion": -0.1252,
-    "mcp5_abduction": -0.1793,
-    "mcp5_flexion": -0.1193,
-    "md2_flexion": 0.1374,
-    "md3_flexion": 0.1268,
-    "md4_flexion": 0.1785,
-    "md5_flexion": 0.0286,
-    "mp_flexion": -0.2805,
-    "pm2_flexion": 0.5017,
-    "pm3_flexion": 0.3977,
-    "pm4_flexion": 0.3817,
-    "pm5_flexion": 0.3606,
+# Every read above was of MoBL-ARMS's hand (MyoFullBody as published, gone at #29). Lee's fingers (the commercial
+# body's) read on it on 2026-12-03, up to 0.49 rad from MoBL-ARMS's; read again on 2026-12-05 with Lee's knuckles
+# bending back as MyoFullBody's do (`myo._fresh`): before, each knuckle stood at its published 0 and the index stood
+# wholly outside SOMA's template hand at rest.
+FINGERS = {
+    "cmc_abduction": -0.3737,
+    "cmc_flexion": 0.3019,
+    "ip_flexion": -0.2381,
+    "mcp2_abduction": 0.0788,
+    "mcp2_flexion": -0.4243,
+    "mcp3_abduction": -0.0479,
+    "mcp3_flexion": -0.2142,
+    "mcp4_abduction": -0.0138,
+    "mcp4_flexion": -0.1596,
+    "mcp5_abduction": -0.1603,
+    "mcp5_flexion": -0.083,
+    "md2_flexion": 0.2042,
+    "md3_flexion": 0.1964,
+    "md4_flexion": 0.396,
+    "md5_flexion": 0.1607,
+    "mp_flexion": -0.0012,
+    "pm2_flexion": 0.4532,
+    "pm3_flexion": 0.4044,
+    "pm4_flexion": 0.3279,
+    "pm5_flexion": 0.2548,
 }
 
 
@@ -190,16 +198,22 @@ LAID_GROUPS = ("Head",)
 # of that day it is 6.6 mm, which keeps 1.1 % more of the hand's bones inside at the cost of 3 mm of every fingertip's
 # reach, so the wrist stays at SOMA's Hand joint (the rule centre stands 4.5 mm off it on the template). Static like the
 # table: never per person.
-RESEARCH_END_SHIFTS = {"L5_S1": (0.0, 6e-06, 1e-05), "T12_L1": (0.0, 0.00403, -0.007995), "C7_T1": (0.0, -0.00197, 0.006004),
-              "mid_cervical": (0.0, 0.000142, 6e-05), "C0_C1": (0.0, 0.000417, 0.000517),
-              "sternoclavicular_l": (1.2e-05, -3e-05, 0.00013), "sternoclavicular_r": (-1.2e-05, -3e-05, 0.00013),
-              "glenohumeral_l": (-7.2e-05, 3.7e-05, 1e-06), "glenohumeral_r": (7.2e-05, 3.7e-05, 1e-06),
-              "elbow_l": (-7.3e-05, 2.2e-05, 0.002024), "elbow_r": (7.3e-05, 2.2e-05, 0.002024),
-              "wrist_l": (0.0, 0.0, 0.0), "wrist_r": (0.0, 0.0, 0.0),
-              "hip_l": (7.6e-05, 0.000168, -0.000406), "hip_r": (-7.6e-05, 0.000168, -0.000406),
-              "knee_l": (-0.002, 0.004, -0.006), "knee_r": (0.002, 0.004, -0.006),
-              "ankle_l": (0.0, -0.006, 0.002), "ankle_r": (0.0, -0.006, 0.002),
-              "mtp_l": (-0.006, 0.002, -0.012), "mtp_r": (0.006, 0.002, -0.012)}
+# Every shift above was tuned on MyoFullBody as published (MoBL-ARMS's arms, gone at #29). Since #16 every end's
+# shift is the commercial body's own level 1's (run motor-commercial-20261205b on 2c5d912, its best point after 3 of 4
+# batches, stopped at the spend's limit: score 0.883 -> 0.570; each end within 0.3 mm of its start, END_READS), the
+# wrists unshifted.
+END_SHIFTS = {"L5_S1": (0, 1.5e-05, -1.3e-05), "L3_L4": (0, 4e-06, -6e-06),
+              "T12_L1": (0, 0.004007, -0.008022), "C7_T1": (0, -0.001993, 0.005976),
+              "mid_cervical": (0, 3e-06, -1.5e-05), "C0_C1": (0, 8e-06, 0.000982),
+              "sternoclavicular_l": (-1.6e-05, -3e-06, 0.002006),
+              "sternoclavicular_r": (1.6e-05, -3e-06, 0.002006),
+              "glenohumeral_l": (-0.000216, 4.8e-05, 0.000282),
+              "glenohumeral_r": (0.000216, 4.8e-05, 0.000282), "elbow_l": (-0.000224, -7.8e-05, 0.002233),
+              "elbow_r": (0.000224, -7.8e-05, 0.002233), "wrist_l": (0, 0, 0), "wrist_r": (0, 0, 0),
+              "hip_l": (5.5e-05, 0.000131, -0.000237), "hip_r": (-5.5e-05, 0.000131, -0.000237),
+              "knee_l": (-0.001842, 0.004048, -0.006305), "knee_r": (0.001842, 0.004048, -0.006305),
+              "ankle_l": (0.000254, -0.005928, 0.001705), "ankle_r": (-0.000254, -0.005928, 0.001705),
+              "mtp_l": (-0.006061, 0.001575, -0.011978), "mtp_r": (0.006061, 0.001575, -0.011978)}
 # The leg's three ends (knee, ankle, mtp) are their reads with the shins on their line (2026-11-06, #70, the left's
 # read mirrored; END_READS), not level 1's l1n values, which were tuned on the skin-read shin row: knee (4, 5, -24.5)
 # mm, ankle (-1, -6, 1.5), mtp (-21, 4.8, -18). With them the calcaneus sat 11 to 15 mm off its place on the talus
@@ -211,73 +225,20 @@ RESEARCH_END_SHIFTS = {"L5_S1": (0.0, 6e-06, 1e-05), "T12_L1": (0.0, 0.00403, -0
 # template rig, MyoFullBody sized to it at its default pose; #70, 2026-11-02 and 11-03): level 1's starts for its
 # segment end unknowns (`tuning._ends.mirrored_starts`, a pair's mean mirrored, a middle's sideways part dropped:
 # T12_L1 read 10 mm sideways), never read by the stage. Neck2 starts no bones of its own (mid_cervical: none read).
-RESEARCH_END_READS = {"L5_S1": (0.0, 0.0, 0.0), "L3_L4": (0.0, 0.0, 0.0), "T12_L1": (0.01, 0.004, -0.008),
+# The arm's ends read on the commercial body (#16, both sides alike; MoBL-ARMS's arm read again the same way: its
+# sternoclavicular, shoulder and elbow ends as before, its wrists 4 mm where they read 6.6): the wrist (0, 12, -6) mm
+# (Lee's hand, Y up), not shifted (END_SHIFTS hold the hand at SOMA's Hand joint, the wrists zero).
+END_READS = {"L5_S1": (0.0, 0.0, 0.0), "L3_L4": (0.0, 0.0, 0.0), "T12_L1": (0.01, 0.004, -0.008),
              "C7_T1": (0.0, -0.002, 0.006), "C0_C1": (0.0, 0.0, 0.001),
-             "sternoclavicular_l": (0.0, 0.0, 0.0), "sternoclavicular_r": (0.0, 0.0, 0.0),
+             "sternoclavicular_l": (0.0, 0.0, 0.002), "sternoclavicular_r": (0.0, 0.0, 0.002),
              "glenohumeral_l": (0.0, 0.0, 0.0), "glenohumeral_r": (0.0, 0.0, 0.0),
              "elbow_l": (0.0, 0.0, 0.002), "elbow_r": (0.0, 0.0, 0.002),
-             "wrist_l": (-0.002, 0.006, -0.002), "wrist_r": (0.002, 0.006, -0.002),
+             "wrist_l": (0.0, 0.012, -0.006), "wrist_r": (0.0, 0.012, -0.006),
              "hip_l": (0.0, 0.0, 0.0), "hip_r": (0.0, 0.0, 0.0),
              "knee_l": (-0.002, 0.004, -0.006), "knee_r": (0.002, 0.004, -0.006),
              "ankle_l": (0.0, -0.006, 0.002), "ankle_r": (0.0, -0.006, 0.002),
              "mtp_l": (-0.006, 0.002, -0.012), "mtp_r": (0.006, 0.002, -0.012)}
 
-# The commercial body's (#16, 2026-12-03): the rest alignment read again on it (`_measure.py <folder> <rig>
-# commercial`, SOMA's template rig). Off the shoulders its rows read as the research body's own read does, within 0.17
-# degrees of the research body's tuned rows, so it keeps those; its shoulders (Seth's clavicle and scapula) read 28.9
-# degrees from MoBL's, its fingers (Lee's) up to 0.49 rad from MoBL's. The fingers read again on 2026-12-05 with
-# Lee's knuckles bending back as MyoFullBody's do (`myo._fresh`): before, each knuckle stood at its published 0 and
-# the index stood wholly outside SOMA's template hand at rest. Its END_SHIFTS start at its END_READS for the arm's
-# ends (level 1's to tune), the research body's elsewhere.
-COMMERCIAL_TABLE = dict(RESEARCH_TABLE, **{"LeftShoulder": (-0.338096, -0.569964, 0.692155, 0.285927), "RightShoulder": (0.570161, -0.338015, -0.286023, 0.691992)})
-COMMERCIAL_FINGERS = {
-    "cmc_abduction": -0.3737,
-    "cmc_flexion": 0.3019,
-    "ip_flexion": -0.2381,
-    "mcp2_abduction": 0.0788,
-    "mcp2_flexion": -0.4243,
-    "mcp3_abduction": -0.0479,
-    "mcp3_flexion": -0.2142,
-    "mcp4_abduction": -0.0138,
-    "mcp4_flexion": -0.1596,
-    "mcp5_abduction": -0.1603,
-    "mcp5_flexion": -0.083,
-    "md2_flexion": 0.2042,
-    "md3_flexion": 0.1964,
-    "md4_flexion": 0.396,
-    "md5_flexion": 0.1607,
-    "mp_flexion": -0.0012,
-    "pm2_flexion": 0.4532,
-    "pm3_flexion": 0.4044,
-    "pm4_flexion": 0.3279,
-    "pm5_flexion": 0.2548,
-}
-# Its arm's ends read on it (`_measure.end_shift_measured`, both sides alike; the research body's read again the same
-# way: its sternoclavicular, shoulder and elbow ends as its END_READS, its wrists 4 mm where they read 6.6): the wrist
-# (0, 12, -6) mm (Lee's hand, Y up), not shifted, as the research body's are not (END_SHIFTS hold the hand at SOMA's
-# Hand joint, the wrists zero).
-_ARM_READS = {"sternoclavicular": (0.0, 0.0, 0.002), "glenohumeral": (0.0, 0.0, 0.0), "elbow": (0.0, 0.0, 0.002),
-              "wrist": (0.0, 0.012, -0.006)}
-COMMERCIAL_END_READS = dict(RESEARCH_END_READS, **{f"{end}_{side}": read for end, read in _ARM_READS.items()
-                                                    for side in "lr"})
-# Every end's shift its level 1's (#16, run motor-commercial-20261205b on 2c5d912, its best point after 3 of 4
-# batches, stopped at the spend's limit: score 0.883 -> 0.570; each end within 0.3 mm of its start, END_READS), the
-# wrists unshifted as the research body's.
-COMMERCIAL_END_SHIFTS = {"L5_S1": (0, 1.5e-05, -1.3e-05), "L3_L4": (0, 4e-06, -6e-06),
-                         "T12_L1": (0, 0.004007, -0.008022), "C7_T1": (0, -0.001993, 0.005976),
-                         "mid_cervical": (0, 3e-06, -1.5e-05), "C0_C1": (0, 8e-06, 0.000982),
-                         "sternoclavicular_l": (-1.6e-05, -3e-06, 0.002006),
-                         "sternoclavicular_r": (1.6e-05, -3e-06, 0.002006),
-                         "glenohumeral_l": (-0.000216, 4.8e-05, 0.000282),
-                         "glenohumeral_r": (0.000216, 4.8e-05, 0.000282), "elbow_l": (-0.000224, -7.8e-05, 0.002233),
-                         "elbow_r": (0.000224, -7.8e-05, 0.002233), "wrist_l": (0, 0, 0), "wrist_r": (0, 0, 0),
-                         "hip_l": (5.5e-05, 0.000131, -0.000237), "hip_r": (-5.5e-05, 0.000131, -0.000237),
-                         "knee_l": (-0.001842, 0.004048, -0.006305), "knee_r": (0.001842, 0.004048, -0.006305),
-                         "ankle_l": (0.000254, -0.005928, 0.001705), "ankle_r": (-0.000254, -0.005928, 0.001705),
-                         "mtp_l": (-0.006061, 0.001575, -0.011978), "mtp_r": (0.006061, 0.001575, -0.011978)}
-# The body a run laid (`myo.laid`): the research body's unless it laid another.
-TABLE, FINGERS = dict(RESEARCH_TABLE), dict(RESEARCH_FINGERS)
-END_SHIFTS, END_READS = dict(RESEARCH_END_SHIFTS), dict(RESEARCH_END_READS)
 
 MIRROR = np.diag([-1.0, -1.0, 1.0])  # a right body is its left one mirrored in z: R_right = R_left @ MIRROR
 

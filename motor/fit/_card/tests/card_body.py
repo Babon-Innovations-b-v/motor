@@ -1,4 +1,5 @@
-"""The measure check's toy body: the MyoFullBody body names the measures read (the toes, head, lunates, finger tips,
+"""The measure check's toy body: the MyoFullBody body names the measures read (the toes, head, lunates, the hands' frame
+bodies (third metacarpals), finger tips,
 the limbs' lengths),
 each on a hinge with a small cube bone mesh set partly out of its skin box, one sphere collider; a five-segment SOMA
 rig whose skin is a box per segment weighted wholly to it, its tips (toe ends, head end) beside; 16 frames of turns.
@@ -7,8 +8,8 @@ import mujoco
 import numpy as np
 
 BODIES = {"toes_l": (0.1, 0.0, 0.0), "toes_r": (-0.1, 0.0, 0.0), "head": (0.0, 0.0, 1.6),
-          "lunate_l": (0.4, 0.0, 1.0), "lunate_r": (-0.4, 0.0, 1.0), "3distph_l": (0.5, 0.0, 0.9),
-          "3distph_r": (-0.5, 0.0, 0.9)}
+          "lunate_l": (0.4, 0.0, 1.0), "lunate_r": (-0.4, 0.0, 1.0), "distph3_l": (0.5, 0.0, 0.9),
+          "distph3_r": (-0.5, 0.0, 0.9), "thirdmc_l": (0.45, 0.0, 0.95), "thirdmc_r": (-0.45, 0.0, 0.95)}
 LIMBS = {"LeftLeg": "femur_l", "LeftShin": "tibia_l", "LeftFoot": "talus_l", "LeftArm": "humerus_l",
          "LeftForeArm": "ulna_l"}  # read by the measure's lengths only: no skin, no turn target
 LIMBS.update({key.replace("Left", "Right"): body[:-1] + "r" for key, body in list(LIMBS.items())})

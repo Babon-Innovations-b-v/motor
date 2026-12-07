@@ -2,8 +2,8 @@
 `landmarks/_table.py`), a global weight's line (`weight_rewritten`, MARKER_GOAL in `fit/_frames.py`, END_WEIGHT in
 `fit/__init__.py`) and the group ends' centres moved by their offsets (`centres_rewritten`, `landmarks/_table.py`'s
 CENTRES and the measure's copy in `following/__init__.py`, as `evaluation._case.load_centres` moves both); the trusts
-written relative (`relative`: the largest 1). Each body has its own tables in those files (#16: `RESEARCH_LANDMARKS`,
-`COMMERCIAL_LANDMARKS`, ...): a writer writes within the one it is named."""
+written relative (`relative`: the largest 1). A writer writes within its own table of the file (`LANDMARKS` or
+`CENTRES`), never over a row of the same name elsewhere."""
 
 import re
 
@@ -17,10 +17,10 @@ def _block(source, table):
     return found.span()
 
 
-def rewritten(source, rows, table="RESEARCH_LANDMARKS"):
+def rewritten(source, rows):
     """The landmark table's source with each named row's link and trust replaced ({name: (link, trust)}) in its table
-    `table` (the body's landmark set)."""
-    start, end = _block(source, table)
+    `LANDMARKS` (the landmark set)."""
+    start, end = _block(source, "LANDMARKS")
     head, source, tail = source[:start], source[start:end], source[end:]
     for name, (link, trust) in rows.items():
         pattern = re.compile(r'("%s": \([^\n]*\n\s+\([^)]*\), )\([^)]*\), [0-9.]+(, (?:True|False)\),)' % re.escape(name))
@@ -40,10 +40,10 @@ def weight_rewritten(source, name, value):
     return found
 
 
-def centres_rewritten(source, offsets, table="RESEARCH_CENTRES"):
-    """A source's centre rows (`"name": ("body", (x, y, z))`) in its table `table` (the body's centres) each moved by
-    its offset ({name: [3]} m, its body's frame); raises when a named centre is not one row of that table."""
-    start, end = _block(source, table)
+def centres_rewritten(source, offsets):
+    """A source's centre rows (`"name": ("body", (x, y, z))`) in its table `CENTRES` each moved by its offset
+    ({name: [3]} m, its body's frame); raises when a named centre is not one row of that table."""
+    start, end = _block(source, "CENTRES")
     head, source, tail = source[:start], source[start:end], source[end:]
     for name, offset in offsets.items():
         pattern = re.compile(r'("%s": \("[^"]+", )\(([^)]*)\)' % re.escape(name))

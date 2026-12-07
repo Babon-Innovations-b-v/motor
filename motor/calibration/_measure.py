@@ -1,6 +1,6 @@
 """Measures the static calibration table again and prints it as `TABLE` (Newton's own Python: MuJoCo and Newton):
 
-    <env>/bin/python motor/calibration/_measure.py <model folder> <SOMA template rig.npz> [research|commercial]
+    <env>/bin/python motor/calibration/_measure.py <model folder> <SOMA template rig.npz>
 
 <model folder>: the MyoFullBody folder (vendor/myofullbody); <rig.npz>: people-clips-make's template rig. Each
 bone group's stretch on SOMA's bind (`landmarks.soma_point`) and on MyoFullBody at its default pose
@@ -23,7 +23,7 @@ from motor import calibration  # noqa: E402
 from motor.calibration import REFERENCES, aligned  # noqa: E402
 from motor.landmarks import LANDMARKS, myo_parts, on_skin, soma_point  # noqa: E402
 from motor.model import TO_OWN, Couplings, default_pose  # noqa: E402
-from motor.myo import RESEARCH, _source_model  # noqa: E402
+from motor.myo import _source_model  # noqa: E402
 
 OWN = {"own x": np.array([1.0, 0.0, 0.0]), "own y": np.array([0.0, 1.0, 0.0])}
 
@@ -69,9 +69,9 @@ def half_hips(model, data, rig):
     return float(np.linalg.norm(Size(rig).scales(model)[frame] * local)) / 2
 
 
-def measured(folder, rig_path, body=RESEARCH):
-    """{group: R_cal quaternion (x, y, z, w)} of `body` (`myo.BODIES`; its tables laid by the caller)."""
-    model = _source_model(folder, body)
+def measured(folder, rig_path):
+    """{group: R_cal quaternion (x, y, z, w)} of the commercial body (`myo._source_model`)."""
+    model = _source_model(folder)
     data = default_pose(model, Couplings(model))
     rig = dict(np.load(rig_path))
     names = [str(joint) for joint in rig["names"]]
@@ -104,7 +104,7 @@ def measured(folder, rig_path, body=RESEARCH):
 DEEP = 0.010  # metres: deeper than any finger's flesh holds its bone, so every finger bone vertex pulls (centred)
 
 
-def fingers_measured(folder, rig_path, kg=70.0, body=RESEARCH):
+def fingers_measured(folder, rig_path, kg=70.0):
     """{joint stem: rest turn}: MyoFullBody sized to SOMA's template (its file at FINGERS as they stand), each hand laid
     on the template's bind by `calibration.turn` at its Hand joint, where the fit holds it (the wrist's end unshifted,
     END_SHIFTS), never moved (#70, 2026-11-06: moved as one body to where its palm stood least outside, the fingers were
@@ -123,7 +123,7 @@ def fingers_measured(folder, rig_path, kg=70.0, body=RESEARCH):
     from motor.sizing import Size
     rig = dict(np.load(rig_path))
     path = pathlib.Path(tempfile.mkdtemp()) / "template.xml"
-    myo.person_file(folder, Size(rig), kg, path, body=body)
+    myo.person_file(folder, Size(rig), kg, path)
     model = mujoco.MjModel.from_xml_path(str(path))
     hands = [_hand(model, rig, side) for side in ("Left", "Right")]
     stems = sorted({stem for hand in hands for stem in hand["stems"]})
@@ -152,7 +152,7 @@ def fingers_measured(folder, rig_path, kg=70.0, body=RESEARCH):
             for stem, turn in zip(stems, solved.x[:len(stems)])}
 
 
-def inside_measured(folder, rig_path, groups_of, kg=70.0, body=RESEARCH):
+def inside_measured(folder, rig_path, groups_of, kg=70.0):
     """{group: (R_cal quaternion (x, y, z, w), its turn off TABLE's in degrees, the share of its bone vertices outside
     SOMA's skin at TABLE's and at the found turn, the shift in mm)} for `groups_of` (TABLE's names; a left group brings
     its right one): MyoFullBody sized to SOMA's template at its default pose, each group's bone vertices
@@ -169,7 +169,7 @@ def inside_measured(folder, rig_path, groups_of, kg=70.0, body=RESEARCH):
     from motor.sizing import Size
     rig = dict(np.load(rig_path))
     path = pathlib.Path(tempfile.mkdtemp()) / "template.xml"
-    _, scales = myo.person_file(folder, Size(rig), kg, path, body=body)
+    _, scales = myo.person_file(folder, Size(rig), kg, path)
     model = mujoco.MjModel.from_xml_path(str(path))
     data = default_pose(model, Couplings(model))
     mesh = warp.Mesh(points=warp.array(rig["points"].astype(np.float32), dtype=warp.vec3, device="cpu"),
@@ -188,7 +188,7 @@ SHIFT_REACH = 0.024  # m: the head's shift read within this on each axis
 SHIFT_STEP = 0.002  # m
 
 
-def end_shift_measured(folder, rig_path, group="Head", kg=70.0, body=RESEARCH):
+def end_shift_measured(folder, rig_path, group="Head", kg=70.0):
     """The shift (m, the person's frame, Y up) of `group`'s bone vertices off SOMA's start joint at their least share
     outside SOMA's skin (`_skin.envelope`: the head's pockets closed): MyoFullBody sized to SOMA's template at its
     default pose, the bones laid as `inside_measured` lays them at TABLE's turn, every shift on a SHIFT_STEP grid within
@@ -201,7 +201,7 @@ def end_shift_measured(folder, rig_path, group="Head", kg=70.0, body=RESEARCH):
     from motor.sizing import Size
     rig = dict(np.load(rig_path))
     path = pathlib.Path(tempfile.mkdtemp()) / "template.xml"
-    _, scales = myo.person_file(folder, Size(rig), kg, path, body=body)
+    _, scales = myo.person_file(folder, Size(rig), kg, path)
     model = mujoco.MjModel.from_xml_path(str(path))
     data = default_pose(model, Couplings(model))
     mesh = warp.Mesh(points=warp.array(rig["points"].astype(np.float32), dtype=warp.vec3, device="cpu"),
@@ -326,7 +326,7 @@ def _depth_inside(mesh, points):
 FACE_TISSUE = {"nasion": ((1.0, 0.0, 0.0), 0.0065), "menton": ((0.0, -1.0, 0.0), 0.0075)}
 
 
-def laid_measured(folder, rig_path, kg=70.0, body=RESEARCH):
+def laid_measured(folder, rig_path, kg=70.0):
     """The head laid on SOMA's template by its landmarks (`calibration.LAID_GROUPS`): MyoFullBody sized to it at its
     default pose, the skull's turn about its body's z (TABLE's row turned, the sideways axis kept) and its C0_C1's
     shift in the middle plane solved by least squares so each head landmark's marker (its bone point scaled, then its
@@ -342,7 +342,7 @@ def laid_measured(folder, rig_path, kg=70.0, body=RESEARCH):
     from motor.sizing import Size
     rig = dict(np.load(rig_path))
     path = pathlib.Path(tempfile.mkdtemp()) / "template.xml"
-    _, scales = myo.person_file(folder, Size(rig), kg, path, body=body)
+    _, scales = myo.person_file(folder, Size(rig), kg, path)
     model = mujoco.MjModel.from_xml_path(str(path))
     data = default_pose(model, Couplings(model))
     (start, _), (myo_start, _), frame_body, _ = groups()["Head"]
@@ -369,21 +369,19 @@ def laid_measured(folder, rig_path, kg=70.0, body=RESEARCH):
             {name: turn.T @ (skin[name] - placed(solved, name, np.zeros(3))) for name in marks})
 
 
-def table_rows(folder, rig_path, body=RESEARCH):
-    """{group: R_cal quaternion} of `body`: the landmark lines' rows, INSIDE_GROUPS' read in the skin, LAID_GROUPS'
+def table_rows(folder, rig_path):
+    """{group: R_cal quaternion}: the landmark lines' rows, INSIDE_GROUPS' read in the skin, LAID_GROUPS'
     (the head) laid on its landmarks (`laid_measured`)."""
-    inside = inside_measured(folder, rig_path, calibration.INSIDE_GROUPS, body=body)
-    inside.update({group: (laid_measured(folder, rig_path, body=body)[0],) for group in calibration.LAID_GROUPS})
+    inside = inside_measured(folder, rig_path, calibration.INSIDE_GROUPS)
+    inside.update({group: (laid_measured(folder, rig_path)[0],) for group in calibration.LAID_GROUPS})
     return {group: inside[group][0] if group in inside else quaternion
-            for group, quaternion in measured(folder, rig_path, body).items()}
+            for group, quaternion in measured(folder, rig_path).items()}
 
 
 if __name__ == "__main__":
-    from motor import myo
-    folder, rig_path, chosen = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else RESEARCH
-    myo.laid(chosen)
-    for group, quaternion in table_rows(folder, rig_path, chosen).items():
+    folder, rig_path = sys.argv[1], sys.argv[2]
+    for group, quaternion in table_rows(folder, rig_path).items():
         print(f'    "{group}": ({", ".join(f"{value:.6g}" for value in quaternion)}),')
-    for stem, turn in fingers_measured(folder, rig_path, body=chosen).items():
+    for stem, turn in fingers_measured(folder, rig_path).items():
         print(f'    "{stem}": {turn},')
-    print(f'    "C0_C1": {laid_measured(folder, rig_path, body=chosen)[1]},')
+    print(f'    "C0_C1": {laid_measured(folder, rig_path)[1]},')

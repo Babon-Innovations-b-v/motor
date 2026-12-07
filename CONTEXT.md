@@ -26,13 +26,14 @@ Glossary only; how things work lives in [`docs/bible.md`](docs/bible.md). Format
 
 ## The model
 
-- **MyoFullBody** — the one musculoskeletal model MOTOR solves on: bones, joints and 416 muscles, sized to each person.
-  _Avoid_: the skeleton, OpenSim model.
-- **research body** — MyoFullBody as published: its arms and hands are MoBL-ARMS's, licensed for non-commercial use
-  only. _Avoid_: the default model, the full model.
+- **MyoFullBody** — the one musculoskeletal model MOTOR solves on: bones, joints and muscles, sized to each person;
+  as MOTOR solves it, the commercial body (#29). _Avoid_: the skeleton, OpenSim model.
 - **commercial body** — MyoFullBody with its MoBL-ARMS arms and hands replaced by Seth 2019's shoulder and arm, with
-  Holzbaur 2005's elbow muscles, on each side (#13): every part's licence allows commercial use. _Avoid_: the
-  licensed body, Seth body.
+  Holzbaur 2005's elbow muscles and Lee 2015's hand, on each side (#13): every part's licence allows commercial use.
+  MOTOR's only body since #29. _Avoid_: the licensed body, Seth body.
+- **research body** — the former body (until #29): MyoFullBody as published, its arms and hands MoBL-ARMS's, licensed
+  for non-commercial use only; no run solves it now. Measures labelled "research body" were taken on it. _Avoid_: the
+  default model, the full model.
 - **sim body** — one person's MyoFullBody, sized and fitted inside their physical-AI body. _Avoid_: twin, digital
   human.
 - **bone group** — the bones of MyoFullBody that together cover the same stretch of body as one SOMA segment, from the

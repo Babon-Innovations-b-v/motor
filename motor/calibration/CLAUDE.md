@@ -22,16 +22,16 @@ each group's anatomical axes (`aligned`, `frame`, `REFERENCES`); `turn(group)` g
   (owner, 2026-10-28). It is the geometry every retargeting tool uses, not fitted to reference data.
 - `_measure.py` measures it again in Newton's own Python and prints `TABLE`; run it after a model or template change
   and paste the rows. Measured 2026-10-28: the same as the tables study's within 0.002 (quaternion parts).
-- **Each body its tables** (#16, 2026-12-03): `RESEARCH_*` and `COMMERCIAL_*` for TABLE, FINGERS, END_SHIFTS and
-  END_READS, the live ones laid by `myo.laid`. The commercial body's are read on it by `_measure.py <folder> <rig>
-  commercial` (SOMA's template rig, both paths absolute); level 1 tunes them as it tunes the research body's. Read
-  2026-12-03: off the shoulders every row the research body's own read (itself within 0.17 degrees of its tuned
-  table, the head's 0.9), so the commercial table keeps the research body's tuned rows there; its shoulders 28.9
-  degrees off MoBL's, its fingers (Lee's) up to 0.49 rad. The test checks each body's table and fingers. The
+- **The commercial body's tables** (#16 2026-12-03, one body since #29; from #16 to #29 the research body, MoBL-ARMS's
+  arms, had its own, laid per run): TABLE, FINGERS, END_SHIFTS and END_READS are read on it by `_measure.py <folder>
+  <rig>` (SOMA's template rig, both paths absolute); level 1 tunes them. Read 2026-12-03: off the shoulders every row
+  the research body's own read (itself within 0.17 degrees of its tuned table, the head's 0.9), so the table keeps
+  the research body's tuned rows there; its shoulders 28.9 degrees off MoBL's, its fingers (Lee's) up to 0.49 rad.
+  The
   commercial fingers read again 2026-12-05 with Lee's knuckles bending back (`myo._fresh`): read at Lee's published 0,
   every knuckle stood at its range's end and the index stood wholly outside the template's hand at rest (middle
-  finger 35 %); now every finger bone inside but the little fingertip's 24 % (the research body's 45 %). The hand is
-  laid by its wrist centre (`_measure._laid`), not its frame body: the commercial frame is the third metacarpal.
+  finger 35 %); now every finger bone inside but the little fingertip's 24 % (the former research body's 45 %). The
+  hand is laid by its wrist centre (`_measure._laid`), not its frame body: the commercial frame is the third metacarpal.
 - A right group's turn is its left one's times diag(-1, -1, 1); a middle group turns no body sideways (the test).
 - **The thighs are read from MyoFullBody's hip** (`HELD_HIPS`, `held_hip`, `_measure.half_hips`; 2026-12-04, #16):
   the hips stand in the pelvis by its scale since #98 (the muscles' arms), 136 mm apart on the mean body against

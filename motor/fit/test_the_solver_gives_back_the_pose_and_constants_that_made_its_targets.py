@@ -620,8 +620,8 @@ WRIST = """<mujoco><worldbody><body name="radius_r"><geom type="sphere" size="0.
 
 def hand_held():
     """A hand group's held bodies (`held_fingers`) are all but its frame body and the bodies on its way up: framed on
-    the third metacarpal, the lunate and capitate (the wrist's) move; framed on the lunate, as the research body's,
-    every body past it is held; another group's bodies are never held."""
+    the third metacarpal, the lunate and capitate (the wrist's) move; framed on the lunate, its wrist bone (the
+    former research body's frame), every body past it is held; another group's bodies are never held."""
     import mujoco
     from motor.fit import held_fingers
     model = mujoco.MjModel.from_xml_string(WRIST)

@@ -1,9 +1,12 @@
 """Main's calibration table, frozen (origin/main 227b29b2's `calibration.TABLE`, R_cal per bone group as a quaternion
 x, y, z, w): the stage's record judges each group's turn on it beside the tree's own table, so a change of the table
-cannot make the solver's turns look better than they are (#70, the audit's item 2). Never edited to follow the tree."""
+cannot make the solver's turns look better than they are (#70, the audit's item 2). Never edited to follow the tree.
+Its shoulders are the commercial body's first read (#16; MOTOR's one body since #29: Seth's clavicle and scapula,
+never tuned), in place of main 227b29b2's MoBL-ARMS shoulders, so a shoulder's frozen turn before #29 is not
+comparable with one after."""
 from scipy.spatial.transform import Rotation
 
-RESEARCH_TABLE = {
+TABLE = {
     "Hips": (0.663583, 0.748103, 0.000268687, -0.000290935),
     "Spine1": (0.756786, 0.653663, 0.000257497, -0.00029812),
     "Spine2": (0.596189, 0.802841, 0.00165502, 0.00162641),
@@ -11,8 +14,8 @@ RESEARCH_TABLE = {
     "Neck1": (0.770799, 0.637077, -0.000728835, -0.00110972),
     "Neck2": (0.770799, 0.637077, -0.000728836, -0.00110972),
     "Head": (0.7035, 0.710695, 0.000156141, -0.000405753),
-    "LeftShoulder": (-0.446904, -0.498353, 0.576873, 0.468122),
-    "RightShoulder": (0.498428, -0.446843, -0.46818, 0.576809),
+    "LeftShoulder": (-0.338096, -0.569964, 0.692155, 0.285927),
+    "RightShoulder": (0.570161, -0.338015, -0.286023, 0.691992),
     "LeftArm": (-0.00317606, 0.0327142, 0.698884, 0.714479),
     "RightArm": (0.0327143, 0.00317603, 0.714479, -0.698884),
     "LeftForeArm": (-0.0787067, -0.0462542, 0.679867, 0.727631),
@@ -28,9 +31,6 @@ RESEARCH_TABLE = {
     "LeftToeBase": (0.994273, -0.030612, 0.0988721, -0.0266242),
     "RightToeBase": (0.0306151, 0.994272, 0.026656, 0.0988718),
 }
-# The commercial body's frozen copy (#16): its own table as first read (`calibration.COMMERCIAL_TABLE`), never tuned.
-COMMERCIAL_TABLE = dict(RESEARCH_TABLE, **{"LeftShoulder": (-0.338096, -0.569964, 0.692155, 0.285927), "RightShoulder": (0.570161, -0.338015, -0.286023, 0.691992)})
-TABLE = dict(RESEARCH_TABLE)  # the body a run laid (`myo.laid`)
 
 
 def frozen_turn(group):

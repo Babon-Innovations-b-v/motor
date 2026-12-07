@@ -26,7 +26,7 @@ from motor.level1._adjoint._bodies import Pinned, RootTurns, level3_body, pose_o
 from motor.level1._adjoint._measures import TapedMeasures
 from motor.level1._adjoint._taped import turned_offsets
 from motor.bone_groups import groups
-from motor.level1._evaluation import _card_batch, body_of, model_body
+from motor.level1._evaluation import _card_batch, body_of
 from motor.level1.__main__ import laid_out
 from motor.model import TO_OWN
 from motor.fit import sampled_targets
@@ -47,8 +47,9 @@ PRODUCTS = 3e-2  # level 3 products' step (float32 noise, #78): mean_backward's 
 TOLERANCE = float(__import__("os").environ.get("MOTOR_ADJOINT_TOLERANCE", "1e-5"))  # as `_check_real.py`
 seeds_root, folder, root = (pathlib.Path(arg) for arg in sys.argv[1:4])
 cases = dict(given.split("=", 1) for given in sys.argv[4:] if not given.startswith("--"))
+for job in cases.values():  # a case made for the research body refused (#29)
+    myo.named(json.loads(pathlib.Path(job).read_text()).get("body"))
 table, weights = (json.loads((folder / name).read_text()) for name in ("table.json", "weights.json"))
-myo.laid(model_body(cases))  # the cases' body's groups, landmarks and end reads, before any is read (#16)
 entries = laid_out(table)  # level 1's own: its segment ends too
 starts = {name: row["link"] for name, row in table.items()}
 saved, seconds, began = _card_batch.Saved(), {}, time.time()

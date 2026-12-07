@@ -40,7 +40,7 @@ steps of `STEP` (2 mm of a link or centre, 0.1 of a log weight) over the pattern
 A nudged set the card's level 3 did not stop on comes back None (`_evaluation.UNCONVERGED`) and `_differences.jacobian` steps its group once the other way within the bounds, its columns that side's one-sided difference (raises when that side fails too or passes a bound; 2026-11-01, l1e's s00014 on a squat frame's bounds).
 A trial point a body's level 3 does not stop on (an evaluation's None) is refused: `whole` gives scipy infinite residuals, so trf shrinks its trust region and steps again, never accepting it, and no checkpoint line is written (2026-11-01, l1e's tall_heavy at its fourth trial); a check side that does not stop writes a None score to check.jsonl (never used to choose); the start itself must evaluate.
 `_paired` reports each step as per-case paired changes on the fixed case set against the noise floor (same point scored twice).
-`relative` writes the trusts over the largest (the fit reads them only relative to one another, so the scale level 1 leaves them at changes nothing; the command's result_table.json); `rewritten` (in `_rewriting.py`, re-exported; moved out 2026-10-30 to keep `__init__.py` under 300 lines) writes a result into `landmarks/_table.py` (within the named body's table, #16: `RESEARCH_LANDMARKS` unless told; `centres_rewritten` the same, `RESEARCH_CENTRES`), `weight_rewritten` its global weights into their modules (MARKER_GOAL in `fit/_frames.py`, END_WEIGHT in `fit/__init__.py`).
+`relative` writes the trusts over the largest (the fit reads them only relative to one another, so the scale level 1 leaves them at changes nothing; the command's result_table.json); `rewritten` (in `_rewriting.py`, re-exported; moved out 2026-10-30 to keep `__init__.py` under 300 lines) writes a result into `landmarks/_table.py` (within its `LANDMARKS` table, #16; `centres_rewritten` the same, within `CENTRES`), `weight_rewritten` its global weights into their modules (MARKER_GOAL in `fit/_frames.py`, END_WEIGHT in `fit/__init__.py`).
 
 - **The pads' height and the floor term (owner, 2026-12-06)**: the plantar pads (`landmarks.PADS`) stay held in the
   fit, but level 1 tunes each pad pair's link along the foot's own y (`layout(padded=)`, `VERTICAL`; a link unknown:
@@ -86,10 +86,10 @@ A trial point a body's level 3 does not stop on (an evaluation's None) is refuse
   unknown 0, so its seeds' angles stand); SCORE's `tools/cloud/level1/on_machine.py` reads `laid_out` and the
   workers' own measures, so it needs no change.
 
-- **A run tunes one model body** (#16, 2026-12-03): its cases' job.json name it (`"body"`, the research body when
-  none; `_evaluation.model_body`, two refused), and `python -m motor.level1` lays it (`myo.laid`) before its unknowns
-  are laid out, as each worker does: the bone groups, the landmark set and the end reads level 1 starts from are that
-  body's. The run's table.json is that body's landmark table. So the command runs in MOTOR's own Python (MuJoCo too).
+- **A run tunes the commercial body** (#29, 2026-12-07; from #16 to #29 a run tuned the one body its cases named):
+  `python -m motor.level1` refuses a case whose job.json names a `"body"` other than `"commercial"` (`myo.named`), so
+  a run folder made for the research body fails before any unknown is laid out. The run's table.json is the
+  commercial body's landmark table. The command runs in MOTOR's own Python (MuJoCo too).
 - Judged only as the whole solver after level 1, against main, on the check bodies; never by the landmark distances
   the solver pulls on.
 - The bone's long axis is the body's own y (`LONG_AXIS`, OpenSim's convention for MyoFullBody's long bones).

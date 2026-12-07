@@ -115,12 +115,12 @@ SIZED = {}  # {(person, kg, model, calibration table): (Size, the sized file's t
 
 
 def sized_key(job, person):
-    """What a body's sizing and its file without constants depend on: the person, its mass, the model, which body
-    (`myo.BODIES`) and the calibration table (read again from the centres, so a centre set sizes anew; links, trusts
+    """What a body's sizing and its file without constants depend on: the person, its mass, the model and the
+    calibration table (read again from the centres, so a centre set sizes anew; links, trusts
     and weights do not)."""
     table = tuple(sorted((group, tuple(np.asarray(quaternion).tolist()))
                          for group, quaternion in calibration.TABLE.items()))
-    return person["name"], person["kg"], job["model"], job.get("body", myo.RESEARCH), table
+    return person["name"], person["kg"], job["model"], table
 
 
 def sized(job, person, rig, path):
@@ -129,7 +129,7 @@ def sized(job, person, rig, path):
     key = sized_key(job, person)
     if key not in SIZED:
         size = Size(rig)
-        _, scales = myo.person_file(job["model"], size, person["kg"], path, body=job.get("body", myo.RESEARCH))
+        _, scales = myo.person_file(job["model"], size, person["kg"], path)
         SIZED[key] = size, path.read_text(), scales
     return SIZED[key]
 

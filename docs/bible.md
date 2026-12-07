@@ -19,7 +19,11 @@ skeletons and solvers. MOTOR is a standardised solver between them (the paper's 
 
 - **One input**: any physical-AI body (SOMA, SMPL, MHR, Kimodo, a video estimator), read as a mesh, segment rotations
   and joint centres.
-- **One model**: MyoFullBody.
+- **One model**: MyoFullBody, as the commercial body (#29, the owner's decision of 2026-12-07): its MoBL-ARMS arms
+  and hands (non-commercial licence) replaced by Seth 2019's shoulder and arm, Holzbaur 2005's elbow muscles and Lee
+  2015's hand (`motor.commercial`). No solve uses MoBL-ARMS; the vendored source keeps its files only as the input
+  `commercial` strips. From #16 to #29 a job could choose the research body (MyoFullBody as published); a job naming
+  it is now refused.
 - **One output**: biomechanics' conventions (ISB angles, joint moments, ground reaction forces, muscle forces), readable
   by OpenSim users.
 - **One stack**: it runs on the physical-AI stack, Newton and MuJoCo Warp.
@@ -93,6 +97,8 @@ There is no separate held-out section: the comparison is the proof. Until the so
 the paper is a gap. LabValidation is fetched from its source under its own licence and never committed; no recording
 of a patient or participant enters this repository. The dataset, every run's outputs and the tables made from them
 live in object storage, read and written there by the runs; no copy is kept on a local disk (owner, 2026-11-19).
+Every measure taken before #29 (2026-12-07) was on the research body (MoBL-ARMS's arms); the paper's counts and
+results are measured again on the commercial body or marked a gap.
 
 ## build/release
 
