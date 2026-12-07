@@ -15,7 +15,7 @@ import numpy as np
 from scipy.linalg import cho_factor, cho_solve, eigvalsh, qr
 from scipy.optimize import least_squares
 from scipy.sparse import csc_matrix, diags, lil_matrix
-from scipy.sparse.linalg import splu
+from scipy.sparse.linalg import LinearOperator, cg, splu
 from scipy.spatial.transform import Rotation
 
 from motor.fit._frames import BOUND_SLACK, held_change, weights
@@ -28,6 +28,12 @@ NEWTON_ITERATIONS = 8  # conjugate gradient steps a Newton step takes at most (c
 NEWTON_SETTLED = 1e-3  # a Newton step is solved once its equations' residual is this share of the gradient
 NEWTON_TRUSTED = (0.5, 2.0)  # the cost's low along a Newton step, in its lengths, within which the step is taken
 # (2026-12-07, g03's seed step: near the low 0.93 to 1.006; far off it, where Newton's model failed, 0.002 to 0.33)
+NEWTON_NEAR = (0.25, 4.0)  # Gauss-Newton's own line low, in its lengths, within which a Newton step is tried: far off
+# the low a refused try took up to 18 gradients (mid_tall's seed step on the card, 2026-12-07: the low at 0.06 to 0.29
+# of Gauss-Newton's step for 32 rounds, the polish 50 s, Gauss-Newton's alone 18 s; tried only within this, 25 s, the
+# same 50 rounds and end); on g03's seed step, before Newton settled it, the lows were 0.29 to 4.17
+LENGTHENED_MOST = 8.0  # Gauss-Newton's steps a step's line low is taken at most (`lined`): twice the longest of 183
+# lines measured on seven commercial seed bodies (4.17, g03's on the card, 2026-12-07)
 CURVE_STEP = 1e-6  # the largest move a direction's central differences of the exact gradient take (`curved`)
 STALLED_ROUNDS = 8  # rounds with no new lowest free gradient after which the polish stands at float64's floor
 FLOOR = 1e-8  # the free gradient a stalled polish may stand at (14 of 70 tuning cases stood at 1.5e-10 to 7.45e-10 the
@@ -487,12 +493,13 @@ def off_bounds(unknowns, keep, bounds):
 
 
 def polished(problem, unknowns, keep, bounds):
-    """`unknowns` moved by steps on the told unknowns off their bounds: a Newton step (`newton`) where the cost's low
-    along it (`lined`) lies within NEWTON_TRUSTED of its length, else the Gauss-Newton step (the exact float64
-    Jacobian, `problem.exact`: the host's or `_card._level2_wide`'s, a sparse direct solve) to the cost's low along it;
-    each halved until the cost falls and kept within the bounds, the frames put on the connects at the start and after
-    each step (`Problem.closed`), until their gradient is under POLISHED, or the lowest it reached once
-    STALLED_ROUNDS find none lower and that is under FLOOR; raises when POLISH_ROUNDS do neither."""
+    """`unknowns` moved by steps on the told unknowns off their bounds: a Newton step (`newton`), tried where the
+    cost's low along Gauss-Newton's step lies within NEWTON_NEAR of its length, where the low along its own (`lined`)
+    lies within NEWTON_TRUSTED of its length, else the Gauss-Newton step (the exact float64 Jacobian, `problem.exact`:
+    the host's or `_card._level2_wide`'s, a sparse direct solve) to the cost's low along it; each halved until the
+    cost falls and kept within the bounds, the frames put on the connects at the start and after each step
+    (`Problem.closed`), until their gradient is under POLISHED, or the lowest it reached once STALLED_ROUNDS find none
+    lower and that is under FLOOR; raises when POLISH_ROUNDS do neither."""
     low, high = bounds
     found = problem.closed(unknowns.copy())
     best, lowest, since = found, np.inf, 0
@@ -509,9 +516,13 @@ def polished(problem, unknowns, keep, bounds):
             return best
         normal = splu((matrix.T @ matrix).tocsc())
         gauss = normal.solve(-gradient)
-        step = trusted(problem, found, free, newton(problem, found, free, gradient, gauss, normal), bounds, gradient)
+        length = lined(problem, found, free, gauss, bounds, gradient)
+        step = None
+        if length is not None and NEWTON_NEAR[0] <= length <= NEWTON_NEAR[1]:
+            solved = newton(problem, found, free, gradient, gauss, normal)
+            step = trusted(problem, found, free, solved, bounds, gradient)
         if step is None:
-            step = gauss * (lined(problem, found, free, gauss, bounds, gradient) or 1.0)
+            step = gauss * (length or 1.0)
         moved = descended(problem, found, free, step, (low, high))
         found = problem.closed(moved if moved is not found else steadied(problem, found, free, step, (low, high),
                                                                          gradient))
@@ -534,32 +545,37 @@ def curved(problem, unknowns, free, direction):
     return (free_gradient(problem, ahead, free) - free_gradient(problem, behind, free)) / (2 * size)
 
 
+class Unbent(Exception):
+    """Conjugate gradients met a direction the cost's Hessian does not curve up along (`newton`)."""
+
+
 def newton(problem, unknowns, free, gradient, gauss, normal):
-    """The Newton step on the `free` unknowns (the cost's Hessian, `curved`, against -`gradient`) by conjugate
+    """The Newton step on the `free` unknowns (the cost's Hessian, `curved`, against -`gradient`) by scipy's conjugate
     gradients preconditioned by Gauss-Newton's matrix (its factor `normal`), from Gauss-Newton's step `gauss`; None
-    when they meet a direction the Hessian does not curve up along or NEWTON_ITERATIONS leave the equations' residual
-    over NEWTON_SETTLED of the gradient. Where the residuals' second-order term cancels most of Gauss-Newton's
-    curvature its steps fall short, 0.96 a round (slim_long_legged's seed step: scapula abduction nearly parallel to
-    winging), and where two directions differ in it they zigzag even when each is taken to its line's low (g03's
-    seed step on the card, 2026-12-07: 0.43 and 1.07 of Gauss-Newton's curvature alternating, 0.68 a round, standing
-    at 3.9e-10); Newton's step takes both at once (g03: 7.9e-8 to 7.3e-13 in two)."""
-    step = gauss.copy()
-    left = -gradient - curved(problem, unknowns, free, step)
-    direction = normal.solve(left)
-    fitted = float(left @ direction)
-    for _iteration in range(NEWTON_ITERATIONS):
-        if np.linalg.norm(left) <= NEWTON_SETTLED * np.linalg.norm(gradient):
-            return step
-        bent = curved(problem, unknowns, free, direction)
-        curvature = float(direction @ bent)
-        if curvature <= 0:
-            return None
-        step = step + fitted / curvature * direction
-        left = left - fitted / curvature * bent
-        preconditioned = normal.solve(left)
-        fitted, last = float(left @ preconditioned), fitted
-        direction = preconditioned + fitted / last * direction
-    return step if np.linalg.norm(left) <= NEWTON_SETTLED * np.linalg.norm(gradient) else None
+    when they meet a direction the Hessian does not curve up along (`bent`) or NEWTON_ITERATIONS leave the equations'
+    residual over NEWTON_SETTLED of the gradient. Where the residuals' second-order term cancels most of
+    Gauss-Newton's curvature its steps fall short, 0.96 a round (slim_long_legged's seed step: scapula abduction
+    nearly parallel to winging), and where two directions differ in it they zigzag even when each is taken to its
+    line's low (g03's seed step on the card, 2026-12-07: 0.43 and 1.07 of Gauss-Newton's curvature alternating, 0.68
+    a round, standing at 3.9e-10); Newton's step takes both at once (g03: 7.9e-8 to 7.3e-13 in two)."""
+    size = len(free)
+    hessian = LinearOperator((size, size), lambda direction: bent(problem, unknowns, free, direction), dtype=float)
+    preconditioner = LinearOperator((size, size), normal.solve, dtype=float)
+    try:
+        step, unsolved = cg(hessian, -gradient, x0=gauss.copy(), rtol=NEWTON_SETTLED, maxiter=NEWTON_ITERATIONS,
+                            M=preconditioner)
+    except Unbent:
+        return None
+    return None if unsolved else step
+
+
+def bent(problem, unknowns, free, direction):
+    """The cost's Hessian times `direction` (`curved`); raises Unbent where it does not curve up along it (scipy's
+    conjugate gradients have no exit there)."""
+    product = curved(problem, unknowns, free, direction)
+    if float(direction @ product) <= 0:
+        raise Unbent
+    return product
 
 
 def trusted(problem, unknowns, free, step, bounds, gradient):
@@ -573,11 +589,12 @@ def trusted(problem, unknowns, free, step, bounds, gradient):
 def lined(problem, unknowns, free, step, bounds, gradient):
     """The length, in `step`s, to where the cost's slope along `step` (on the `free` entries) crosses zero, by the
     secant of that slope at its start (`gradient`) and at the step's end (the exact gradient there), shortened to the
-    bounds: when the whole step stays within the bounds and on the connects (its closure within OPEN_MOST), starts
-    downhill and the slope rises along it; else None. Both ways: Gauss-Newton's own length overshoots where the
-    residuals' curvature adds to the cost's (g01's commercial squat on the processors, 2026-12-06: the cost's
-    curvature along it 1.91 times Gauss-Newton's, the polish 0.912 a round, alternating, standing at 1.59e-9 after 80
-    rounds; cut, 7.2e-11 in 33) and falls short where it takes from it (g03's seed step: 0.43 of it)."""
+    bounds and to LENGTHENED_MOST: when the whole step stays within the bounds and on the connects (its closure within
+    OPEN_MOST), starts downhill, the slope rises along it and the point taken is on the connects too; else None.
+    Both ways: Gauss-Newton's own length overshoots where the residuals' curvature adds to the cost's (g01's
+    commercial squat on the processors, 2026-12-06: the cost's curvature along it 1.91 times Gauss-Newton's, the
+    polish 0.912 a round, alternating, standing at 1.59e-9 after 80 rounds; cut, 7.2e-11 in 33) and falls short where
+    it takes from it (g03's seed step: 0.43 of it)."""
     low, high = bounds
     ended = unknowns.copy()
     ended[free] += step
@@ -594,7 +611,11 @@ def lined(problem, unknowns, free, step, bounds, gradient):
     for edge, rising in ((high[free], step > 0), (low[free], step < 0)):
         if rising.any():
             room = min(room, float(np.min((edge[rising] - unknowns[free][rising]) / step[rising])))
-    return min(start_slope / (start_slope - end_slope), room)
+    length = min(start_slope / (start_slope - end_slope), room, LENGTHENED_MOST)
+    taken = unknowns.copy()
+    taken[free] += length * step
+    closure = problem.closure(taken)
+    return None if closure is not None and closure.left > OPEN_MOST else length
 
 
 def descended(problem, unknowns, free, step, bounds):

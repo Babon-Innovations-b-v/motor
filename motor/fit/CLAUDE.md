@@ -32,7 +32,13 @@ staying the judged measure; one kernel for the CPU and the card), `_frozen.py` m
   0.03 to 1.6 %, step cosine at least 0.99987, the start set's own card-against-host gap 9.3e-5. Speed per body
   (one set, six bodies sharing the card): the card's solve 1.2 to 2.6 s plus the polish 0.1 to 0.7 s, 1.84 s
   median, against scipy's plus polish 4.1 to 6.6 s, 5.4 s median (38 s against 100 s over the 19); `told` 0.3 to
-  0.5 s either way. No other handwritten solver.
+  0.5 s either way. No other handwritten solver. The polish's Newton step (`_constants.newton`, the owner's "Yes,
+  with SciPy", 2026-12-07) is scipy's conjugate gradients (`scipy.sparse.linalg.cg`) on a `LinearOperator` for J'J
+  plus the residuals' second-order term (central differences of the exact gradient), preconditioned by J'J's
+  factor, never a loop of our own. The measured reason: Gauss-Newton's step taken to its line's low zigzags where
+  two directions differ in that term (g03's commercial seed step on the card: 0.43 and 1.07 of Gauss-Newton's
+  curvature alternating, the polish raising at 1.11e-9 after 80 rounds); with the Newton step it settles in 20
+  rounds at 2.8e-11.
 - **Weights are OpenSim's IK's** (InverseKinematicsSolver, Simbody's OrientationSensors and Markers goals): each goal
   normalised by its own count, here two goals (the turns, and the landmarks' markers, each weighed by its
   trust); the turns are the main term. Never tune a weight to pass a gate. The markers' goal's sum is each

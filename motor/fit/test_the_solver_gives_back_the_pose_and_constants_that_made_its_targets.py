@@ -181,6 +181,9 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-12-07) _constants.lined only cutting (a length over 1 given as None; Newton's step then untrusted too): the
   falling-short toy (FELL_SHORT, `Bent`) stands at a free gradient of 5.65e-6 after POLISH_ROUNDS and the polish
   raises (level_2_ends_settled red); so g03's commercial seed step on the card raised at 1.11e-9.
+- (2026-12-07) _constants.newton returning None at once (Gauss-Newton's step to its line's low alone): the zigzagging
+  toy (ZIGZAG, `Bent`) stands at a free gradient of 2.83e-6 after POLISH_ROUNDS (0.85 a round) and the polish raises
+  (level_2_ends_settled red); so g03's commercial seed step on the card stood at 3.9e-10.
 - (2026-12-06) the refits (level_3_on_the_card_reads_minks_own_model_at_the_shoulder red each, `gimbal_off_its_poses`):
   `_frames.Frames.reseeded`'s mirrors dropped: random 1's 10 frames off, cost up to 1.72, all four paths; its slides
   dropped: random 1's frame 23 (cost 2.1e-2), all four; `_frames.REFIT_ROUNDS` 1: random 1's frame 25 (1.6e-2), mink's
@@ -268,9 +271,10 @@ FAR_OPEN = {"prot": 1.0, "abd": -1.0, "upward": 1.0, "wing": 1.0}
 # Jacobian is checked again (2026-12-06: 0.144 off differences when the closure released them, 1.2e-10 pinned)
 BOUND_OPEN = {"prot": -1.0, "elev": -1.0, "abd": -1.0, "upward": -1.0, "wing": -1.0}
 SETTLED_GRADIENT = 1e-10  # the free gradient level 2 ends at, absolute (2026-10-30: scipy's trf/lsmr alone left 2.5e-7)
-# one-unknown toys (`Bent`), residuals x - a, bend x^2 + b, (a, bend, b), started at BENT_START: low at x = 1
+# toys of one unknown a shape (`Bent`), residuals x - a, bend x^2 + b, (a, bend, b), started at BENT_START: low at 1
 OVERSHOT = (5.5, 1.0, 1.25)  # the cost's curvature 9.5, Gauss-Newton's 5: its step overshoots
 FELL_SHORT = (-3.5, -1.0, 3.25)  # the cost's curvature 0.5, Gauss-Newton's 5: its step falls short (0.9 a round)
+ZIGZAG = (FELL_SHORT, OVERSHOT)  # two unknowns, 0.1 and 1.9 of Gauss-Newton's curvature: its line's low zigzags
 BENT_START = 1.1
 # level 2 on the girdle (`level_2_ends_settled`), its shoulder blade's bodies one group (GIRDLE_BLADE: its inside joints
 # unknowns, their moves opening the connect): the AC joint closed on every solved frame within LEVEL2_CLOSED_MM, scipy's
@@ -1547,23 +1551,29 @@ def level_2_ends_settled():
 
 
 class Bent:
-    """A one-unknown problem, residuals x - a and bend x^2 + b (`shape` (a, bend, b)), as `polished` reads a problem:
-    OVERSHOT's Gauss-Newton step overshoots its low (the cost's curvature there 1.9 times Gauss-Newton's, each plain
-    step 0.9 of the last, turned back), FELL_SHORT's falls short of it (0.1 times, each plain step 0.9 of the last)."""
+    """A problem of one unknown a shape, each with residuals x - a and bend x^2 + b (`shapes`, each (a, bend, b)), as
+    `polished` reads a problem: OVERSHOT's Gauss-Newton step overshoots its low (the cost's curvature there 1.9 times
+    Gauss-Newton's, each plain step 0.9 of the last, turned back), FELL_SHORT's falls short of it (0.1 times, each
+    plain step 0.9 of the last); ZIGZAG's two unknowns, one of each, differ in it, so Gauss-Newton's step taken to its
+    line's low zigzags."""
 
-    def __init__(self, shape):
-        self.shape = shape
+    def __init__(self, shapes):
+        self.shapes = shapes
 
     def residuals(self, unknowns):
-        """The two residuals at `unknowns`."""
+        """The two residuals of each unknown at `unknowns`."""
         import numpy as np
-        offset, bend, rest = self.shape
-        return np.array([unknowns[0] - offset, bend * unknowns[0] ** 2 + rest])
+        return np.array([value for unknown, (offset, bend, rest) in zip(unknowns, self.shapes)
+                         for value in (unknown - offset, bend * unknown ** 2 + rest)])
 
     def exact(self, unknowns):
         """Their Jacobian (sparse)."""
-        from scipy.sparse import csr_matrix
-        return csr_matrix([[1.0], [2 * self.shape[1] * unknowns[0]]])
+        from scipy.sparse import lil_matrix
+        matrix = lil_matrix((2 * len(self.shapes), len(self.shapes)))
+        for index, (unknown, (_offset, bend, _rest)) in enumerate(zip(unknowns, self.shapes)):
+            matrix[2 * index, index] = 1.0
+            matrix[2 * index + 1, index] = 2 * bend * unknown
+        return matrix.tocsr()
 
     def closed(self, unknowns):
         """No connects: `unknowns` as given."""
@@ -1576,15 +1586,16 @@ class Bent:
 
 def level_2_settles_past_an_overshoot():
     """`polished` from BENT_START settles under SETTLED_GRADIENT within POLISH_ROUNDS where Gauss-Newton's step
-    overshoots (OVERSHOT: 5 rounds; plain Gauss-Newton steps took 120, 2026-12-06) and where it falls short
-    (FELL_SHORT): the problems found."""
+    overshoots (OVERSHOT: 5 rounds; plain Gauss-Newton steps took 120, 2026-12-06), where it falls short (FELL_SHORT)
+    and where it zigzags (ZIGZAG: Newton's step, 6 rounds, 2026-12-07): the problems found."""
     import numpy as np
     from motor.fit._constants import polished
-    problems, bounds = [], (np.array([-np.inf]), np.array([np.inf]))
-    for name, shape in (("overshooting", OVERSHOT), ("falling short", FELL_SHORT)):
-        problem = Bent(shape)
+    problems = []
+    for name, shapes in (("overshooting", (OVERSHOT,)), ("falling short", (FELL_SHORT,)), ("zigzagging", ZIGZAG)):
+        problem = Bent(shapes)
+        bounds = (np.full(len(shapes), -np.inf), np.full(len(shapes), np.inf))
         try:
-            found = polished(problem, np.array([BENT_START]), np.array([0]), bounds)
+            found = polished(problem, np.full(len(shapes), BENT_START), np.arange(len(shapes)), bounds)
         except ArithmeticError as error:
             problems.append(f"the {name} toy's polish raised: {error}")
             continue
