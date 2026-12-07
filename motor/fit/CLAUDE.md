@@ -17,7 +17,9 @@ staying the judged measure; one kernel for the CPU and the card), `_frozen.py` m
   and connects, Seth's AC joint; OpenSim's default; the card holds the connects too, `_card/CLAUDE.md`; given a
   connect every pose is put back on the equalities after its step and the steps judged, `_frames.closed`, the
   owner's "push on" of 2026-12-06: the step's linearisation alone cycled on the closed girdle loop; level 2 holds
-  them exactly too, every frame's coordinates put on them, `_constants.Problem.closure`, `_card/CLAUDE.md`),
+  them exactly too, every frame's coordinates put on them, `_constants.Problem.closure`, `_card/CLAUDE.md`; level 1's
+  adjoint differentiates level 3 by its KKT system with them, `level1/_adjoint/_bodies.level3_body`, and level 2
+  through that closure as it stands, 2026-12-08, `level1/_adjoint/CLAUDE.md`),
   `ConfigurationLimit` on the leading joints only, `DofFreezingTask` for the fingers; the
   constants by scipy's `least_squares` with bounds. No handwritten iterative solver here; never bring one back.
   One exception, the owner's (2026-11-03, "yes make", #70 comment 6607949871, to the card plan's step 2 in comment

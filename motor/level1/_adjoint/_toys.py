@@ -357,3 +357,139 @@ class FreeSites(CostedSites):
             rows.append([self.costs[0] * (turn - 0.3)])
         rows.append(place[0] * unknowns[:2])
         return np.concatenate(rows)
+
+
+HELD_FRAMES, HELD_POSE = 3, 5  # level 3 holding a connect (`ConnectedSites`): frames, a frame's pose
+HELD_TARGETS = 0.4 * np.sin(np.arange(HELD_FRAMES * HELD_POSE).reshape(HELD_FRAMES, HELD_POSE) + 0.7)
+HELD_WEIGHTS = np.array([1.0, 1.5, 0.8, 1.2, 0.6])
+HELD_LAID = np.array([0.1, -0.2, 0.05, 0.15, -0.1])  # the taped outer (the sites' offsets) at theta zero
+HELD_COLUMNS = np.array([[1.0, 0.0, 0.3], [0.0, 1.0, -0.2], [0.5, 0.2, 0.0], [0.0, -0.4, 1.0], [0.3, 0.0, 0.6]])
+HELD_PRIOR = 0.2
+
+
+class ConnectedSites:
+    """A `TapedSites` stand-in (float64, by hand) holding a connect: each copy (frame) a pose q of 5 with rows
+    w (f(q) - target - laid) and a prior HELD_PRIOR |q - 0.3|^2, its two gaps h(q, c) = (q0 - sin(q1) q2 - c,
+    q3 - q1 q2 - c / 2) held exactly, c level 2's one move (after the pose in the inner point); given multipliers
+    the cost is the Lagrangian, as `TapedSites(connects=)`'s."""
+    copies, gap_count = HELD_FRAMES, 2 * HELD_FRAMES
+    constants = type("Moves", (), {"size": 1})
+
+    def __init__(self):
+        self.last = np.zeros(self.gap_count)
+
+    @staticmethod
+    def split(inner):
+        """(poses frames x 5, the move c) from the inner point."""
+        return np.asarray(inner[:-1], dtype=float).reshape(HELD_FRAMES, HELD_POSE), float(inner[-1])
+
+    @staticmethod
+    def rows(poses, laid):
+        """Each frame's weighed rows w (f(q) - target - laid) (frames x 5)."""
+        q0, q1, q2, q3, q4 = poses.T
+        seen = np.stack([np.sin(q0) + q2, q1 * q3, np.cos(q4) + q0 * q1, q3 + q4 ** 2, q2 * q4], axis=1)
+        return HELD_WEIGHTS * (seen - HELD_TARGETS - laid)
+
+    @staticmethod
+    def row_jacobians(poses):
+        """d rows / d q per frame (frames x 5 x 5)."""
+        q0, q1, q2, q3, q4 = poses.T
+        zero, one = np.zeros(len(poses)), np.ones(len(poses))
+        found = np.stack([np.stack([np.cos(q0), zero, one, zero, zero], axis=1),
+                          np.stack([zero, q3, zero, q1, zero], axis=1),
+                          np.stack([q1, q0, zero, zero, -np.sin(q4)], axis=1),
+                          np.stack([zero, zero, zero, one, 2 * q4], axis=1),
+                          np.stack([zero, zero, q4, zero, q2], axis=1)], axis=1)
+        return HELD_WEIGHTS[None, :, None] * found
+
+    @staticmethod
+    def gaps_at(poses, move):
+        """Each frame's two gaps (frames x 2)."""
+        q0, q1, q2, q3, _ = poses.T
+        return np.stack([q0 - np.sin(q1) * q2 - move, q3 - q1 * q2 - 0.5 * move], axis=1)
+
+    @staticmethod
+    def gap_jacobians(poses):
+        """d gaps / d q per frame (frames x 2 x 5)."""
+        q0, q1, q2, q3, _ = poses.T
+        zero, one = np.zeros(len(poses)), np.ones(len(poses))
+        return np.stack([np.stack([one, -np.cos(q1) * q2, -np.sin(q1), zero, zero], axis=1),
+                         np.stack([zero, -q2, -q1, one, zero], axis=1)], axis=1)
+
+    def gradient(self, inner, laid, multipliers=None):
+        """The Lagrangian's gradient over (poses, c), its gaps kept for `gaps`."""
+        poses, move = self.split(inner)
+        held = np.zeros((HELD_FRAMES, 2)) if multipliers is None else np.asarray(multipliers).reshape(HELD_FRAMES, 2)
+        self.last = self.gaps_at(poses, move).ravel()
+        by_pose = (np.einsum("kr,krp->kp", self.rows(poses, laid), self.row_jacobians(poses))
+                   + HELD_PRIOR * (poses - 0.3) + np.einsum("kg,kgp->kp", held, self.gap_jacobians(poses)))
+        return np.concatenate([by_pose.ravel(), [-np.sum(held[:, 0]) - 0.5 * np.sum(held[:, 1])]])
+
+    def outer_gradient(self, inner, laid, multipliers=None):
+        """d cost / d laid (the gaps read no offset)."""
+        poses, _ = self.split(inner)
+        return -np.sum(HELD_WEIGHTS * self.rows(poses, laid), axis=0)
+
+    def gaps(self):
+        """The gaps at the last gradient."""
+        return self.last
+
+    def residuals(self, inner, laid):
+        """The rows, flat."""
+        return self.rows(self.split(inner)[0], laid).ravel()
+
+
+class FlatChart:
+    """`RootTurns`' chart as the identity (a pose with no free root), `HELD_FRAMES` copies."""
+
+    def __init__(self, pose):
+        self.full_pose, self.per_copy = np.asarray(pose, dtype=float), len(pose) // HELD_FRAMES + 1
+
+    def reduced(self):
+        return self.full_pose.copy()
+
+    def full(self, reduced):
+        return np.asarray(reduced, dtype=float)
+
+    def pulled(self, reduced, gradient):
+        return np.asarray(gradient, dtype=float)
+
+
+def connected_solved(outer):
+    """`ConnectedSites`' poses (frames x 5) solved on the connect at level 3's outer point (theta, c), by BFGS over
+    the free (q1, q2, q4) with q0 and q3 put on the gaps: the re-solve, never the KKT system."""
+    laid, move = HELD_LAID + HELD_COLUMNS @ outer[:3], outer[3]
+
+    def poses_of(free):
+        q1, q2, q4 = np.asarray(free).reshape(HELD_FRAMES, 3).T
+        return np.stack([np.sin(q1) * q2 + move, q1, q2, q1 * q2 + 0.5 * move, q4], axis=1)
+
+    def cost(free):
+        poses = poses_of(free)
+        return 0.5 * (np.sum(ConnectedSites.rows(poses, laid) ** 2) + HELD_PRIOR * np.sum((poses - 0.3) ** 2))
+
+    def gradient(free):
+        q1, q2, _ = np.asarray(free).reshape(HELD_FRAMES, 3).T
+        poses = poses_of(free)
+        by_pose = (np.einsum("kr,krp->kp", ConnectedSites.rows(poses, laid), ConnectedSites.row_jacobians(poses))
+                   + HELD_PRIOR * (poses - 0.3))
+        return np.stack([by_pose[:, 0] * np.cos(q1) * q2 + by_pose[:, 1] + by_pose[:, 3] * q2,
+                         by_pose[:, 0] * np.sin(q1) + by_pose[:, 2] + by_pose[:, 3] * q1, by_pose[:, 4]],
+                        axis=1).ravel()
+
+    found = scipy.optimize.minimize(cost, np.full(3 * HELD_FRAMES, 0.3), jac=gradient, method="BFGS",
+                                    options={"gtol": 1e-13, "maxiter": 10000})
+    return poses_of(found.x)
+
+
+def connected_body():
+    """`_bodies.level3_body` over `ConnectedSites` at its solve (theta and c zero), no entry held."""
+    from motor.level1._adjoint._bodies import Pinned, level3_body
+    pose = connected_solved(np.zeros(4)).ravel()
+    return level3_body("held", ConnectedSites(), FlatChart(pose), Pinned(pose, np.zeros(pose.size, dtype=bool)),
+                       lambda theta: HELD_LAID + HELD_COLUMNS @ theta, 3, HELD_FRAMES, columns=HELD_COLUMNS, step=1e-5)
+
+
+def connected_re_solved(outer):
+    """`ConnectedSites`' rows at its re-solve at level 3's outer point (theta, c)."""
+    return ConnectedSites.rows(connected_solved(outer), HELD_LAID + HELD_COLUMNS @ outer[:3]).ravel()

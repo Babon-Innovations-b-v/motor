@@ -199,7 +199,8 @@ def taped_sites(clip, model, rows, targets, constants=None, fitting=None):
     lays it: each frame's marker sites (link, site_pos, its place cost, its target point), turn rows (link,
     site_quat x y z w, the turn cost, its target turn) and, with `evaluation.SKIN_ROWS`, bones-in-skin rows
     (`skin_rows`), copy by copy, with
-    `frame_couplings` at the solved `rows`, the skin's closest features held at them (`TapedSites.hold_skin`);
+    `frame_couplings` at the solved `rows`, the skin's closest features held at them (`TapedSites.hold_skin`), and the
+    connects the card holds (`frame_connects`; none on a body without);
     `constants` (`level2_constants`) puts level 2's moves after the pose; `fitting` (the clip's `Fitting`) tapes its
     weights too (`trusted_outer`), the outer the offsets then the trusts and globals."""
     from scipy.spatial.transform import Rotation
@@ -220,11 +221,30 @@ def taped_sites(clip, model, rows, targets, constants=None, fitting=None):
                        turns=(turn_links, np.full(len(turn_links), clip.turn_cost), wanted, turn_offsets),
                        couplings=frame_couplings(clip, rows), constants=constants, trusted=fitting is not None,
                        ends=ends, copies=frames,
-                       skin=skin_rows(clip, targets, frames) if evaluation.SKIN_ROWS else None)
+                       skin=skin_rows(clip, targets, frames) if evaluation.SKIN_ROWS else None,
+                       connects=frame_connects(clip, frames))
     outer = np.concatenate([offsets, tail])
     pose = np.asarray(pose_of(frame_couplings(clip, rows), rows), dtype=np.float64)
     sites.hold_skin(np.concatenate([pose, np.zeros(0 if sites.constants is None else sites.constants.size)]), outer)
     return sites, outer
+
+
+def frame_connects(clip, frames):
+    """`TapedSites`' `connects=` on `per_frame_model`: the clip's model's connects (`fit/_card/_level2.connects`,
+    Seth's acromioclavicular joint) on Newton's links as the card holds them (`_clip.connect_objectives`), copy by
+    copy (first links, first points, second links, second points); None without any."""
+    from motor.fit._card._level2 import connects
+    found = connects(clip.mjm)
+    if not found:
+        return None
+    shift = np.repeat(np.arange(frames) * clip.model.body_count, len(found))
+
+    def links(end):
+        return np.tile([clip.body[clip.mjm.body(connect[end]).name] for connect in found], frames) + shift
+
+    def points(end):
+        return np.tile([connect[end] for connect in found], (frames, 1))
+    return links(0), points(1), links(2), points(3)
 
 
 def skin_rows(clip, targets, frames):

@@ -132,6 +132,47 @@ class _SkinRows:
                   outputs=[self.residual_rows, cost], device=self.links.device)
 
 
+@wp.kernel
+def _connect_cost(body_q: wp.array[wp.transform], first_links: wp.array[wp.int32], first_points: wp.array[wp.vec3],
+                  second_links: wp.array[wp.int32], second_points: wp.array[wp.vec3],
+                  multipliers: wp.array[wp.vec3], gaps: wp.array[wp.vec3], cost: wp.array[wp.float32]):
+    """Each connect's gap (the first link's point less the second's, as the card's `_connect_residuals`) and its
+    multiplier's share of the Lagrangian, multiplier . gap, added into `cost`."""
+    row = wp.tid()
+    gap = (wp.transform_point(body_q[first_links[row]], first_points[row])
+           - wp.transform_point(body_q[second_links[row]], second_points[row]))
+    gaps[row] = gap
+    wp.atomic_add(cost, 0, wp.dot(multipliers[row], gap))
+
+
+class _Connects:
+    """Level 3's held connects (Seth's acromioclavicular joint, `fit/_card/_objective.ConnectPerProblem`): each row a
+    first link and point and a second link and point (in their links' frames), copy by copy; held exactly by the card,
+    so they enter the cost as the Lagrangian's multiplier . gap, the multipliers given at each evaluation (zero when
+    not), and their gaps are read off the last evaluation."""
+
+    def __init__(self, device, first_links, first_points, second_links, second_points):
+        def links(values):
+            return wp.array(np.asarray(values, dtype=np.int32), dtype=wp.int32, device=device)
+
+        def points(values):
+            return wp.array(np.asarray(values, dtype=np.float32).reshape(-1, 3), dtype=wp.vec3, device=device)
+
+        self.first_links, self.first_points = links(first_links), points(first_points)
+        self.second_links, self.second_points = links(second_links), points(second_points)
+        self.size = 3 * len(first_links)
+        self.multipliers = wp.zeros(len(first_links), dtype=wp.vec3, device=device)
+        self.gaps = wp.zeros(len(first_links), dtype=wp.vec3, device=device, requires_grad=True)
+
+    def launch(self, body_q, cost, multipliers):
+        """Each connect's gap, and multiplier . gap added into `cost` (`multipliers` flat, 3 a row; None: zero)."""
+        self.multipliers.assign(np.zeros(self.size, dtype=np.float32).reshape(-1, 3) if multipliers is None
+                                else np.asarray(multipliers, dtype=np.float32).reshape(-1, 3))
+        wp.launch(_connect_cost, dim=self.first_links.shape[0],
+                  inputs=[body_q, self.first_links, self.first_points, self.second_links, self.second_points,
+                          self.multipliers], outputs=[self.gaps, cost], device=self.first_links.device)
+
+
 COUPLING_TERMS = 5
 
 
@@ -230,10 +271,13 @@ weights, replacing `weights` at every evaluation. `ends` (with `trusted`): the l
 "end weight", then "marker goal": each site weighs sqrt(goal * trust / sum of trusts), an end's trust "end weight"
 times the landmarks' mean (`fit.fitting` and `fit/_card/_objective`'s markers' goal). `copies` (a body batched per
 frame): the sites are that many copies of one frame's, copy by copy, and `outer` is one copy's (its sites' offsets, then
-its trusts), laid on every copy, so each copy's last `ends` sites are its ends and its weights are its own frame's."""
+its trusts), laid on every copy, so each copy's last `ends` sites are its ends and its weights are its own frame's.
+`connects` (`_Connects`' arguments after the device, copy by copy): the connects level 3 holds exactly; the cost is
+then the Lagrangian, its multipliers given to `gradient` and `outer_gradient` (zero when not, the plain cost), and
+`gaps` reads the last evaluation's (`gap_count` of them; 0 without connects)."""
 
     def __init__(self, model, links, weights, targets, turns=None, couplings=None, constants=None, trusted=False, ends=None,
-                 copies=1, skin=None):
+                 copies=1, skin=None, connects=None):
         self.model = model
         self.copies = copies
         self.trusted = trusted
@@ -251,6 +295,8 @@ its trusts), laid on every copy, so each copy's last `ends` sites are its ends a
         self.couplings = _Couplings(device, *couplings) if couplings is not None else None
         self.constants = _Constants(model, *constants) if constants is not None else None
         self.skin = _SkinRows(device, *skin) if skin is not None else None
+        self.connects = _Connects(device, *connects) if connects is not None else None
+        self.gap_count = self.connects.size if self.connects is not None else 0
 
     def _split(self, inner):
         """The pose and level 2's moves from `inner` (the moves empty when no constants are given)."""
@@ -267,9 +313,9 @@ its trusts), laid on every copy, so each copy's last `ends` sites are its ends a
         trusts = np.concatenate([trusts, np.full(self.ends, end_weight * trusts.mean())])
         return np.sqrt(goal * trusts / max(trusts.sum(), 1e-12)).astype(np.float32)
 
-    def _evaluate(self, inner, outer):
+    def _evaluate(self, inner, outer, multipliers=None):
         """Forward kinematics at `inner` (the pose, then level 2's moves), then the sites' residuals and cost with
-        offsets `outer` (flat)."""
+        offsets `outer` (flat), the connects' `multipliers` times their gaps in it."""
         pose, moves = self._split(inner)
         if self.couplings is None:
             self.model.joint_q.assign(pose.astype(np.float32))
@@ -293,6 +339,8 @@ its trusts), laid on every copy, so each copy's last `ends` sites are its ends a
             self.turns.launch(self.state.body_q, self.cost)
         if self.skin is not None:
             self.skin.launch(self.state.body_q, self.cost)
+        if self.connects is not None:
+            self.connects.launch(self.state.body_q, self.cost, multipliers)
 
     def hold_skin(self, inner, outer):
         """Every bone point's closest skin feature held as it is at (`inner`, `outer`), level 3's solve: the cost is
@@ -304,11 +352,12 @@ its trusts), laid on every copy, so each copy's last `ends` sites are its ends a
             self._evaluate(inner, outer)
             self.skin.held = True
 
-    def gradient(self, inner, outer):
-        """d cost / d inner at (`inner`, `outer`) by the tape's backward pass: the pose's, then level 2's moves'."""
+    def gradient(self, inner, outer, multipliers=None):
+        """d cost / d inner at (`inner`, `outer`) by the tape's backward pass: the pose's, then level 2's moves'; the
+        Lagrangian's with the connects' `multipliers`."""
         tape = wp.Tape()
         with tape:
-            self._evaluate(inner, outer)
+            self._evaluate(inner, outer, multipliers)
         tape.backward(self.cost)
         pose = self.model.joint_q if self.couplings is None else self.couplings.pose
         found = pose.grad.numpy().astype(np.float64)
@@ -334,12 +383,13 @@ its trusts), laid on every copy, so each copy's last `ends` sites are its ends a
         return np.concatenate([found, [ends_share / end_weight + total_back * self.ends * mean,
                                        shares.sum() / goal]])
 
-    def outer_gradient(self, inner, outer):
+    def outer_gradient(self, inner, outer, multipliers=None):
         """d cost / d outer at (`inner`, `outer`) by the tape's backward pass: each site offset's grad summed over the
-        copies, then (`trusted`) the weights' grads through `_weighed`."""
+        copies, then (`trusted`) the weights' grads through `_weighed`; the Lagrangian's with the connects'
+        `multipliers`."""
         tape = wp.Tape()
         with tape:
-            self._evaluate(inner, outer)
+            self._evaluate(inner, outer, multipliers)
         tape.backward(self.cost)
         sites = self.links.shape[0] // self.copies
         found = self.offsets.grad.numpy().astype(np.float64).reshape(self.copies, sites * 3).sum(axis=0)
@@ -348,6 +398,12 @@ its trusts), laid on every copy, so each copy's last `ends` sites are its ends a
             found = np.concatenate([found, self._weighed_back(np.asarray(outer)[3 * sites:], weight_grad)])
         tape.zero()
         return found
+
+    def gaps(self):
+        """The connects' gaps (m, 3 a connect, copy by copy) at the last evaluation; none without connects."""
+        if self.connects is None:
+            return np.zeros(0)
+        return self.connects.gaps.numpy().astype(np.float64).ravel()
 
     def residuals(self, inner, outer):
         """The sites' weighted residuals, then the turn rows' (rows x 3), then the skin's, flat."""

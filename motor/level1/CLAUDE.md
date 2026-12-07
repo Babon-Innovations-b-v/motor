@@ -90,6 +90,11 @@ A trial point a body's level 3 does not stop on (an evaluation's None) is refuse
   `python -m motor.level1` refuses a case whose job.json names a `"body"` other than `"commercial"` (`myo.named`), so
   a run folder made for the research body fails before any unknown is laid out. The run's table.json is the
   commercial body's landmark table. The command runs in MOTOR's own Python (MuJoCo too).
+- **The exact blocks hold the commercial body's connects (2026-12-08)**: run motor-commercial-20261206b's first exact
+  step stopped on every tuning body (19 of 19) at level 3's stationarity check (short_kimodo 2.95e-05 over 1e-05):
+  the adjoint differentiated level 3 on its plain gradient, which holds the acromioclavicular connect's force. Level
+  3's Body is now its KKT system (each frame's multipliers after its pose, `_adjoint/CLAUDE.md`); level 2 needed
+  nothing (its rows are already on the connects through `fit/_constants.Problem.closure`).
 - Judged only as the whole solver after level 1, against main, on the check bodies; never by the landmark distances
   the solver pulls on.
 - The bone's long axis is the body's own y (`LONG_AXIS`, OpenSim's convention for MyoFullBody's long bones).

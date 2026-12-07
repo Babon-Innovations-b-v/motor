@@ -39,7 +39,22 @@ once, seen red, reverted), 2026-12-06: `TapedMeasures.region_rows`' floor seed d
 the deepest frame alone (the old one-row-a-clip floor): the_taped_measures_rows_equal_differences_of_the_case_residuals
 red. Breaks (each applied once, seen red, reverted), 2026-12-06: the floor row counting the frame held at a leg joint's
 range end (`depths[~self.floor_kept] = 0.0` dropped, the frame count all frames), and its seed dividing by every frame
-rather than the kept ones: the same check red."""
+rather than the kept ones: the same check red.
+
+Level 3 holding a connect (Seth's acromioclavicular joint, 2026-12-08; every commercial tuning body's block stopped
+at "level 3's gradient 2.95e-05 at its solve over 1e-05": the plain gradient holds the connect's force): on a toy of
+three frames, five coordinates and two gaps a frame (`_toys.ConnectedSites` through `_bodies.level3_body`), the KKT
+columns (`implicit_jacobian`, and `_check_columns`' adjoint route: `adjoint_solve` then `transposed_mixed` off
+`products`) equal central differences of the rows re-solved on the connect (BFGS over the coordinates the gaps leave
+free) to 1e-4 of the largest entry (1.05e-5 measured), and along each outer unknown with the coordinates' implicit
+derivative the gaps do not open (under 1e-6 a unit, 1.4e-11 measured; c alone opens them at 1); the plain gradient
+there is 0.38, the free one under 1e-8, and the unconstrained columns with the tolerance waived sit 0.40 off. Breaks (each applied once, seen red, reverted), in
+`_bodies.py`: `level3_body` holding no connect (the plain gradient, `Held` of 0 gaps) and its multipliers zeroed
+(`held_multipliers` times 0) red at the stationarity assert (0.38); the gaps left out of the gradient (zeros) red,
+a singular KKT block; `products`' outer gradient without the multipliers red (0.48 against 1.45). In `_taped.py`
+(`_check_taped`'s connect case: the Lagrangian's taped gradient over the pose and level 2's moves against central
+differences, 6.1e-5; its gaps the points eval_fk places): `_connect_cost` without its multiplier term red (0.94),
+the gap without its second point red (the gaps' assert)."""
 import json
 
 import numpy as np
@@ -368,6 +383,31 @@ def level_2_calibration_sites_turn_as_the_recalibrated_table_and_are_put_back():
     assert np.array_equal(fitting.model.site_quat, kept)
 
 
+def level_3_holding_a_connect_gives_the_columns_of_its_re_solves_on_the_connect():
+    body, outer = toys.connected_body(), np.zeros(4)
+    chart, multipliers = body.held.split(body.inner)
+    plain = body.gradient(body.held.joined(chart, np.zeros(multipliers.size)), outer)
+    assert np.abs(plain).max() > 0.1 and _adjoint.gradient_norm(body.gradient, body.inner, outer) < 1e-8
+    re_solved = _adjoint.by_columns(toys.connected_re_solved, outer, 1e-4)
+    implicit = _adjoint.implicit_jacobian(body.residuals, body.gradient, body.inner, outer, body.frames,
+                                          body.pose_size, (1e-5, 1e-5), 1e-8)
+    by_chart = _adjoint.by_columns(lambda point: body.residuals(body.held.joined(point, multipliers), outer), chart,
+                                   1e-6)
+    lifted = _adjoint.adjoint_solve(body, outer, body.held.rows(by_chart).T, (1e-5, 1e-5), 1e-8)
+    direct = _adjoint.by_columns(lambda point: body.residuals(body.inner, point), outer, 1e-6)
+    adjoint = direct - _adjoint.transposed_mixed(body, lifted, outer, 1e-5)  # `_check_columns`' route
+    assert np.abs(re_solved[:, 3]).max() > 0.1  # the connect's own move (c) moves the rows
+    for found in (implicit, adjoint):
+        assert np.abs(found - re_solved).max() < 1e-4 * np.abs(re_solved).max()
+    # the coordinates' derivative stays on the connect: along (dz/dtheta_j, e_j) the gaps do not open
+    moved = -_adjoint.inner_motion(body.gradient, body.inner, outer, body.frames, body.pose_size, (1e-5, 1e-5), 1e-8)
+    for unknown in range(outer.size):
+        sides = [body.held.split(body.gradient(body.inner + sign * 1e-5 * moved[:, unknown],
+                                               outer + sign * 1e-5 * np.eye(outer.size)[unknown]))[1]
+                 for sign in (1, -1)]
+        assert np.abs(sides[0] - sides[1]).max() / 2e-5 < 1e-6
+
+
 CASES = (implicit_columns_equal_re_solved_differences,
          given_rows_give_the_implicit_columns_without_residual_calls,
          schur_solve_equals_the_dense_solve,
@@ -388,7 +428,8 @@ CASES = (implicit_columns_equal_re_solved_differences,
          level_2_arrow_off_j_and_r_equals_the_differenced_arrow,
          level_2_products_off_sited_costs_equal_the_differenced_mixed_term,
          level_2_free_site_products_off_h_equal_the_differenced_mixed_term,
-         level_2_calibration_sites_turn_as_the_recalibrated_table_and_are_put_back)
+         level_2_calibration_sites_turn_as_the_recalibrated_table_and_are_put_back,
+         level_3_holding_a_connect_gives_the_columns_of_its_re_solves_on_the_connect)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)

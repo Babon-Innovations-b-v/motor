@@ -226,4 +226,29 @@ switching = np.abs(columns(1e-3) - columns(2.5e-4)).max() / np.abs(columns(2.5e-
 assert switching > 1e-2, f"the point's nearest sheet does not switch within the steps ({switching})"
 gaps += [held_steps, np.abs(held - free).max() / np.abs(free).max()]
 print("CREASE held steps", held_steps, "found each time", switching, "held gradient", gaps[-1])
+# a connect held (Seth's acromioclavicular joint as the card holds it): the last link's point on the second's, with
+# level 2's constants; the cost given multipliers is the Lagrangian, its gaps the points' as placed by eval_fk
+constant.residuals(np.concatenate([pose, np.zeros(9)]), outer)  # the shared model's joint_X_p back at rest
+connected =_taped.TapedSites(model, [1, 3, 3], [1.0, 2.0, 0.5], [[0.1, 0.2, 0.5], [0.3, -0.2, 1.0], [0.0, 0.1, 0.8]],
+                              turns, None, ([0, 2], [2]), connects=([3], [[0.05, 0.1, 0.2]], [1], [[0.1, 0.0, 0.25]]))
+held_by = np.array([0.7, -1.2, 0.4])
+connected.residuals(moved_inner, outer)
+placed = connected.state.body_q.numpy().astype(float)
+def world(link, point):
+    return placed[link, :3] + Rotation.from_quat(placed[link, 3:7]).apply(point)
+by_hand = world(3, [0.05, 0.1, 0.2]) - world(1, [0.1, 0.0, 0.25])
+assert np.abs(by_hand).max() > 1e-2 and np.abs(connected.gaps() - by_hand).max() < 1e-6, (connected.gaps(), by_hand)
+assert np.abs(connected.gradient(moved_inner, outer) - constant.gradient(moved_inner, outer)).max() < 1e-6, \
+    "the connect moves the cost without multipliers"
+connected.gradient(moved_inner, outer, held_by)
+connected_taped = connected.gradient(moved_inner, outer, held_by)
+def lagrangian(moved):
+    found = connected.residuals(moved, outer)
+    return 0.5 * float(found @ found) + float(held_by @ connected.gaps())
+connected_differences = np.array([(lagrangian(moved_inner + step * np.eye(width)[axis])
+                                   - lagrangian(moved_inner - step * np.eye(width)[axis])) / (2 * step)
+                                  for axis in range(width)])
+assert np.abs(connected_differences - constant_differences)[-3:].max() > 1e-3, "the inside joint does not move the gap"
+gaps.append(np.abs(connected_taped - connected_differences).max() / np.abs(connected_differences).max())
+print("CONNECT", gaps[-1])
 print("GAP", max(gaps))

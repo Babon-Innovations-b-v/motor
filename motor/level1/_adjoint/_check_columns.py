@@ -296,9 +296,11 @@ def case_block(case, found, body):
                                                                                              fitting.inside)))
     joined = np.concatenate([np.zeros(len(entries)), np.zeros(body.solved.size)])
     norm = gradient_norm(level3.gradient, level3.inner, joined)
-    if norm > TOLERANCE:  # off its optimum H, g_theta and every column are another function's derivative (#78)
+    print(json.dumps({"case": case, "level 3 stationarity": norm}), flush=True)
+    if norm > TOLERANCE:  # off its optimum H, g_theta and every column are another function's derivative (#78);
+        # with connects held, the gradient they leave free and their gaps (`_bodies.level3_body`)
         raise Unconverged(f"{case}: level 3's gradient {norm:.3g} at its solve over {TOLERANCE:.3g}")
-    lifted, _ = factored_solve(level3, differenced_arrow(level3, joined, STEPS[0]), np.asarray(by_poses, dtype=float).T)
+    lifted, _ = factored_solve(level3, differenced_arrow(level3, joined, STEPS[0]), level3.held.rows(by_poses).T)
     direct = np.zeros((len(values), len(entries)))  # R_theta: the skins and turns read no entry of level 1 (no centre
     # moves them; an end's shift moves only its fit marker, and the table it is judged on is read from the centres)
     both = np.hstack([direct, by_constants]) - timed(

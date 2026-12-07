@@ -127,6 +127,61 @@ class Pinned:
         return kept
 
 
+class Held:
+    """Level 3's inner unknowns with the connects it holds (`TapedSites(connects=)`, Seth's acromioclavicular joint):
+    each frame's block is its chart pose (`chart` entries) then its connects' multipliers (`gaps` entries, 3 a
+    connect), so the Body's gradient is the Lagrangian's stationarity and the gaps (the KKT system) and H its
+    block-arrow KKT matrix. Without connects (`gaps` 0) every map gives its argument back unchanged."""
+
+    def __init__(self, frames, chart, gaps):
+        self.frames, self.chart, self.gaps = int(frames), int(chart), int(gaps)
+        self.size = self.chart + self.gaps
+
+    def split(self, inner):
+        """(the chart poses, the multipliers), each flat frame by frame, from the Body's `inner`."""
+        if not self.gaps:
+            return inner, np.zeros(0)
+        blocks = np.asarray(inner, dtype=float).reshape(self.frames, self.size)
+        return blocks[:, :self.chart].ravel(), blocks[:, self.chart:].ravel()
+
+    def joined(self, chart, multipliers):
+        """The Body's inner (or gradient) from the chart part and the multipliers' (or gaps') part, frame by frame."""
+        if not self.gaps:
+            return chart
+        return np.concatenate([np.asarray(chart, dtype=float).reshape(self.frames, self.chart),
+                               np.asarray(multipliers, dtype=float).reshape(self.frames, self.gaps)], axis=1).ravel()
+
+    def rows(self, rows):
+        """Derivative rows over the chart poses as rows over the Body's inner, every multiplier's column zero (no row
+        reads a multiplier)."""
+        if not self.gaps:
+            return rows
+        rows = np.asarray(rows, dtype=float)
+        return np.stack([self.joined(row, np.zeros(self.frames * self.gaps)) for row in rows])
+
+
+def held_multipliers(gradient, held, chart):
+    """Each frame's connect multipliers at level 3's solve, the chart point `chart`: the least squares lambda of
+    g + A^T lambda = 0 on the frame's free entries (`gradient(multipliers)` the Body's at `chart`, its chart part
+    linear in them, so A^T's columns are its change for a unit multiplier of every frame at once), the KKT point the
+    card's held rows solve to. Raises where a frame's free entries do not move all its gaps (A short of full rank: no
+    multiplier, a singular KKT block)."""
+    base = held.split(gradient(held.joined(chart, np.zeros(held.frames * held.gaps))))[0].reshape(held.frames, -1)
+    across = np.zeros((held.frames, held.chart, held.gaps))
+    for gap in range(held.gaps):
+        unit = np.zeros((held.frames, held.gaps))
+        unit[:, gap] = 1.0
+        moved = held.split(gradient(held.joined(chart, unit.ravel())))[0].reshape(held.frames, -1)
+        across[:, :, gap] = moved - base
+    found = []
+    for frame in range(held.frames):
+        multipliers, _, rank, _ = np.linalg.lstsq(across[frame], -base[frame], rcond=None)
+        if rank < held.gaps:
+            raise ValueError(f"frame {frame}: its free entries move {rank} of its {held.gaps} connect gaps")
+        found.append(multipliers)
+    return np.concatenate(found)
+
+
 def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, step=1e-4, moved=None):
     """Level 3 as a `Body` over the poses only (`turns`' chart, `pinned`'s held entries kept), its outer point
     (theta, c): theta level 1's `size` unknowns, `placed(theta)` the taped outer (`sites`' offsets), c level 2's moves
@@ -135,11 +190,16 @@ def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, 
     taped outer with c too: the group ends laid again on the bodies level 2 moved (#78). With `columns` (placed's
     linear columns, taped outer x `size`) the Body has `products`: w^T dg/d(theta, c) for each weight column w, d/dq
     of d cost / d(theta, c) along w (H's symmetry), two taped outer gradients a column at the pose moved by `step`
-    along w (normed), never one per theta."""
+    along w (normed), never one per theta. With connects held (`sites.gap_count`) each frame's block carries its
+    multipliers after its chart pose (`Held`, the Body's `held`; R_q's rows laid by `held.rows`): the gradient is the
+    Lagrangian's (the gradient the connects leave free, zero at the solve) then the gaps, the inner point the solve
+    with `held_multipliers` (at theta and c zero), so the implicit derivative is the KKT system's and stays on the
+    connects."""
     from motor.level1._adjoint import Body
+    held = Held(frames, turns.per_copy - 1, sites.gap_count // frames)
 
-    def joined(inner, outer):
-        return np.concatenate([turns.full(pinned.whole(inner)), np.asarray(outer, dtype=float)[size:]])
+    def joined(chart, outer):
+        return np.concatenate([turns.full(pinned.whole(chart)), np.asarray(outer, dtype=float)[size:]])
 
     def offsets(outer):
         outer = np.asarray(outer, dtype=float)
@@ -147,18 +207,27 @@ def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, 
         return laid if moved is None else laid + np.asarray(moved) @ outer[size:]
 
     def gradient(inner, outer):
-        found = sites.gradient(joined(inner, outer), offsets(outer))
-        return pinned.gradient(inner, turns.pulled(pinned.whole(inner), found[:turns.full_pose.size]))
+        chart, multipliers = held.split(inner)
+        found = sites.gradient(joined(chart, outer), offsets(outer), multipliers)
+        return held.joined(pinned.gradient(chart, turns.pulled(pinned.whole(chart), found[:turns.full_pose.size])),
+                           sites.gaps())
 
     def residuals(inner, outer):
-        return sites.residuals(joined(inner, outer), offsets(outer))
+        return sites.residuals(joined(held.split(inner)[0], outer), offsets(outer))
 
-    body = Body(name, residuals, gradient, turns.reduced(), frames, turns.per_copy - 1)
+    inner = turns.reduced()
+    if held.gaps:
+        base = np.zeros(size + (sites.constants.size if sites.constants is not None else 0))
+        inner = held.joined(inner, held_multipliers(lambda point: gradient(point, base), held, inner))
+    body = Body(name, residuals, gradient, inner, frames, held.size)
+    body.held = held
     if columns is not None:
         def outer_gradient(inner, outer):
-            point, laid = joined(inner, outer), offsets(outer)
-            by_outer = sites.outer_gradient(point, laid)
-            moves = sites.gradient(point, laid)[turns.full_pose.size:] if sites.constants is not None else np.zeros(0)
+            chart, multipliers = held.split(inner)
+            point, laid = joined(chart, outer), offsets(outer)
+            by_outer = sites.outer_gradient(point, laid, multipliers)
+            moves = (sites.gradient(point, laid, multipliers)[turns.full_pose.size:] if sites.constants is not None
+                     else np.zeros(0))
             if moved is not None:
                 moves = moves + np.asarray(moved).T @ by_outer
             return np.concatenate([np.asarray(columns).T @ by_outer, moves])

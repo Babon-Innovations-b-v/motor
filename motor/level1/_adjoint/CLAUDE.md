@@ -9,6 +9,21 @@ the inner gradient g(z, theta) over z = (every frame's pose, then the body's con
   (the card study measured Gauss-Newton alone 22.4 % off, the full one 0.19 % from a re-solve).
 - H is read block-arrow: one pose coordinate of every frame stepped together, then each constant alone
   (2 x (pose size + constants) gradients, not 2 x inner size); solved by the Schur step over the constants.
+- **Level 3 holding a connect is differentiated by its KKT system (2026-12-08)**: on the commercial body (Seth's
+  acromioclavicular joint, a MuJoCo connect level 3 holds exactly) every exact block stopped at its first check,
+  short_kimodo "level 3's gradient 2.95e-05 at its solve over 1e-05", 19 of 19 tuning bodies on the cluster: the
+  plain gradient holds the connect's force, and its unconstrained derivative is wrong besides (0.40 off re-solves on
+  the toy with the tolerance waived). `TapedSites(connects=)` (`_real.frame_connects`, the card's own connects
+  copy by copy) adds multiplier . gap to the taped cost (the Lagrangian) and reads the gaps; `_bodies.level3_body`
+  lays each frame's multipliers after its chart pose (`Held`), its gradient the Lagrangian's then the gaps, its
+  inner point the solve with the least-squares multipliers (`held_multipliers`), so `arrow_hessian` reads each
+  frame's KKT block, the stationarity check judges the gradient the connects leave free (and the gaps), never a
+  looser TOLERANCE, and dz/dtheta meets the linearised connects; R_q's rows get zero multiplier columns
+  (`held.rows`). Without connects every map is the identity (the research body bit for bit). Level 2 has no such
+  gap: `fit/_constants.Problem.residuals` already reads the frames put on the connects (`closure`) plus their gap
+  rows, so its J^T r is the free gradient (the polish's) and the adjoint differences that same function; on the fit
+  test's girdle (AC connect) level 2's body gradient is 9.6e-13 at its solve and `constant_motion` 6.5e-5 off
+  re-solves. Test: the KKT columns of a toy holding two gaps a frame equal re-solved differences to 1.05e-5.
 - **Level 1's rows are the bones inside the skin and the turns (2026-11-03, the owner: "aim at bones in skin, and
   segment orientation to bone group orientation error, aswell")**: `case_rows(skins, turns, frames=)` gives raw rows
   (skin regions, then turn groups; `level1.weights` scales them), `TapedMeasures.region_rows` one backward pass a

@@ -135,10 +135,10 @@ level2 = level2_at_base(chosen)
 solved = level2.inner[level2.frames * level2.pose_size:]
 if solved.size != sites.constants.size:
     raise ValueError(f"level 2 has {solved.size} constants, the taped sites {sites.constants.size}")
-level3 = shifted(level3_body("heavy_kimodo", sites, turns, pinned, lambda theta: offsets + column * theta[0], 1,
-                             len(rows)), solved)
-implicit = chained_rows(level2, level3, (by_poses, np.zeros((len(by_poses), 1)), by_constants), np.zeros(1), STEPS,
-                        TOLERANCE)[:, 0]
+unshifted = level3_body("heavy_kimodo", sites, turns, pinned, lambda theta: offsets + column * theta[0], 1, len(rows))
+level3 = shifted(unshifted, solved)
+implicit = chained_rows(level2, level3, (unshifted.held.rows(by_poses), np.zeros((len(by_poses), 1)), by_constants),
+                        np.zeros(1), STEPS, TOLERANCE)[:, 0]
 implicit_seconds = time.time() - began
 sides = []
 for sign in (1, -1):
