@@ -182,6 +182,18 @@ def held_multipliers(gradient, held, chart):
     return np.concatenate(found)
 
 
+SETTLE_STEP = 1e-4  # `settled`'s Hessian differences, as `_check_columns`' arrow (its STEPS[0])
+
+
+def settled(gradient, inner, frames, pose_size, step=SETTLE_STEP):
+    """`inner` (frames blocks of `pose_size`, no constants) moved by one Newton step of `gradient` (of the inner point
+    alone): each frame's `arrow_hessian` block solved against minus its gradient there."""
+    from motor.level1._adjoint import arrow_hessian
+    blocks, _, _ = arrow_hessian(lambda point, _: gradient(point), inner, None, frames, pose_size, step)
+    moves = np.linalg.solve(blocks, -np.asarray(gradient(inner), dtype=float).reshape(frames, pose_size, 1))
+    return np.asarray(inner, dtype=float) + moves.ravel()
+
+
 def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, step=1e-4, moved=None):
     """Level 3 as a `Body` over the poses only (`turns`' chart, `pinned`'s held entries kept), its outer point
     (theta, c): theta level 1's `size` unknowns, `placed(theta)` the taped outer (`sites`' offsets), c level 2's moves
@@ -194,7 +206,10 @@ def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, 
     multipliers after its chart pose (`Held`, the Body's `held`; R_q's rows laid by `held.rows`): the gradient is the
     Lagrangian's (the gradient the connects leave free, zero at the solve) then the gaps, the inner point the solve
     with `held_multipliers` (at theta and c zero), so the implicit derivative is the KKT system's and stays on the
-    connects."""
+    connects. The inner point is then `settled` (one Newton step at theta and c zero) onto the tape's own stationary
+    point: the card's float32 solve stops short of it (the commercial short_kneel, 2026-12-08: frames 188 and 191
+    2.5e-5 and 2.9e-5 on L3_L4_FE, 2e-5 to 4e-5 rad away; one step leaves every frame under 8.4e-7, the tape's float32
+    floor 6e-7)."""
     from motor.level1._adjoint import Body
     held = Held(frames, turns.per_copy - 1, sites.gap_count // frames)
 
@@ -216,9 +231,10 @@ def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, 
         return sites.residuals(joined(held.split(inner)[0], outer), offsets(outer))
 
     inner = turns.reduced()
+    base = np.zeros(size + (sites.constants.size if sites.constants is not None else 0))
     if held.gaps:
-        base = np.zeros(size + (sites.constants.size if sites.constants is not None else 0))
         inner = held.joined(inner, held_multipliers(lambda point: gradient(point, base), held, inner))
+    inner = settled(lambda point: gradient(point, base), inner, frames, held.size)
     body = Body(name, residuals, gradient, inner, frames, held.size)
     body.held = held
     if columns is not None:

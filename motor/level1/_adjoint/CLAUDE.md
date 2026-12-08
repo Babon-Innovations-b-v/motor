@@ -24,6 +24,20 @@ the inner gradient g(z, theta) over z = (every frame's pose, then the body's con
   rows, so its J^T r is the free gradient (the polish's) and the adjoint differences that same function; on the fit
   test's girdle (AC connect) level 2's body gradient is 9.6e-13 at its solve and `constant_motion` 6.5e-5 off
   re-solves. Test: the KKT columns of a toy holding two gaps a frame equal re-solved differences to 1.05e-5.
+- **Level 3's inner point is settled onto the tape's own optimum (2026-12-08)**: with the KKT fix the short body's
+  block still stopped at short_kneel, "level 3's gradient 2.93e-05 at its solve over 1e-05" (and g03_pickup at
+  1.09e-05; g03's other clips 6.9e-6 to 8.8e-6). Measured on short_kneel (210 frames): two frames over, 188 and 191
+  (2.5e-5, 2.9e-5 on L3_L4_FE and L3_L4_LB, 0.09 rad inside their ranges, not held; root turn next), every other
+  frame about 4e-6 on L3_L4_FE; the connect's gaps 2.4e-7 m (float32), its multipliers 5e-3; no skin rows (level 1
+  runs without); the tape's float32 floor (the free gradient moved by one float32 rounding of the pose) 6e-7. One
+  Newton step on each frame's KKT block (2e-5 to 4e-5 rad on 188 and 191, over 1e-6 on all 210) left every frame
+  under 8.4e-7 and the cost 4e-8 of itself lower: the card's float32 solve (with connects every step judged) stops
+  short of the tape's stationary point, not the connect, not a bound. `_bodies.level3_body` now `settled`s its inner
+  point by that one step (`arrow_hessian`'s blocks at theta and c zero) before any use, TOLERANCE unchanged and
+  judged at the point differentiated; one step does not reach a fit that stopped far off, so `refused` still
+  stops it. Short body's block after (`_check_columns`, 11 clips in 560 s): kneel 8.8e-7, the others 8.3e-7 to
+  1.26e-6; short_kimodo's block's largest 0.62818 against 0.62815 before. Test: a toy's poses 1e-5 off its re-solve
+  settled to 2.1e-9 of it.
 - **Level 1's rows are the bones inside the skin and the turns (2026-11-03, the owner: "aim at bones in skin, and
   segment orientation to bone group orientation error, aswell")**: `case_rows(skins, turns, frames=)` gives raw rows
   (skin regions, then turn groups; `level1.weights` scales them), `TapedMeasures.region_rows` one backward pass a

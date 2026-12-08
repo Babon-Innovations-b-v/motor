@@ -54,7 +54,11 @@ refuses its rows); its multipliers zeroed (`held_multipliers` times 0) red at th
 a singular KKT block; `products`' outer gradient without the multipliers red (0.48 against 1.45). In `_taped.py`
 (`_check_taped`'s connect case: the Lagrangian's taped gradient over the pose and level 2's moves against central
 differences, 6.1e-5; its gaps the points eval_fk places): `_connect_cost` without its multiplier term red (0.94),
-the gap without its second point red (the gaps' assert)."""
+the gap without its second point red (the gaps' assert).
+Level 3 stopped short of its optimum (2026-12-08: the commercial short_kneel's block stopped at "level 3's gradient
+2.93e-05 at its solve over 1e-05", the card's float32 solve 2e-5 to 4e-5 rad off the tape's stationary point on two
+frames): the toy's poses 1e-5 off its re-solve, on the connect, are `_bodies.settled` by `level3_body` onto it (2.1e-9
+off, its gradient 1.1e-9); `settled` giving the point back unchanged red (1.1e-5 off, gradient 7.0e-5)."""
 import json
 
 import numpy as np
@@ -408,6 +412,19 @@ def level_3_holding_a_connect_gives_the_columns_of_its_re_solves_on_the_connect(
         assert np.abs(sides[0] - sides[1]).max() / 2e-5 < 1e-6
 
 
+def level_3_stopped_short_of_its_optimum_is_settled_onto_it():
+    from motor.level1._adjoint._bodies import Pinned, level3_body
+    solved = toys.connected_solved(np.zeros(4))
+    short = solved.copy()  # the free coordinates 1e-5 off, put back on the connect as the card's poses are
+    short[:, [1, 2, 4]] += 1e-5
+    short[:, 0], short[:, 3] = np.sin(short[:, 1]) * short[:, 2], short[:, 1] * short[:, 2]
+    pose = short.ravel()
+    body = level3_body("short", toys.ConnectedSites(), toys.FlatChart(pose), Pinned(pose, np.zeros(pose.size, bool)),
+                       lambda theta: toys.HELD_LAID + toys.HELD_COLUMNS @ theta, 3, toys.HELD_FRAMES)
+    assert np.abs(body.held.split(body.inner)[0] - solved.ravel()).max() < 1e-7  # the re-solve's (2.1e-9 measured)
+    assert _adjoint.gradient_norm(body.gradient, body.inner, np.zeros(4)) < 1e-8
+
+
 CASES = (implicit_columns_equal_re_solved_differences,
          given_rows_give_the_implicit_columns_without_residual_calls,
          schur_solve_equals_the_dense_solve,
@@ -429,7 +446,8 @@ CASES = (implicit_columns_equal_re_solved_differences,
          level_2_products_off_sited_costs_equal_the_differenced_mixed_term,
          level_2_free_site_products_off_h_equal_the_differenced_mixed_term,
          level_2_calibration_sites_turn_as_the_recalibrated_table_and_are_put_back,
-         level_3_holding_a_connect_gives_the_columns_of_its_re_solves_on_the_connect)
+         level_3_holding_a_connect_gives_the_columns_of_its_re_solves_on_the_connect,
+         level_3_stopped_short_of_its_optimum_is_settled_onto_it)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)
