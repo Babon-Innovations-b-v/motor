@@ -39,7 +39,9 @@ PLACES = 2  # decimals of the rounded copy
 # up, the median of six; the card's total could not be read alone: l1h's ten processes beside it).
 # What a caller's `shares` asks for each kind: that peak rounded up to 0.1 GB, no margin.
 SETS_CARD_GB = 1.4  # a `_card_sets` of one set: mempool 0.984 + 0.34 (189 s)
-BLOCKS_CARD_GB = 0.9  # a `_check_columns` body: mempool 0.503 + 0.34 (359 s, 175 s of it level 2's host solve)
+BLOCKS_CARD_GB = 1.4  # a `_check_columns` body, its whole process on the card (2026-12-08, the commercial body: level 3
+# holding the AC connects by KKT blocks, 76c22bc): tall_heavy 1.36 GB, g10 1.33 GB over the card's idle use, each alone;
+# 0.9 (mempool 0.503 + 0.34, the research body) let 19 bodies at once overrun an L4's 24 GB and failed bodies at random
 CHUNK_CARD_GB = 4.0  # a `_card_sets` of a full CHUNK of nudged sets: CHUNK's note (~3.7 own)
 TWO_WORD_MOTIONS = ("arms_raise", "sit_stand")  # motions whose name holds an underscore
 SKIN_ROWS = False  # level 1 tunes on level 3 without its skin rows; the stage (`motor.run`) holds them (#70 2026-11-01:
