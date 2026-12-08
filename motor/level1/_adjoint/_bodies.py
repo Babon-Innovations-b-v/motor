@@ -186,12 +186,19 @@ SETTLE_STEP = 1e-4  # `settled`'s Hessian differences, as `_check_columns`' arro
 
 
 def settled(gradient, inner, frames, pose_size, step=SETTLE_STEP):
-    """`inner` (frames blocks of `pose_size`, no constants) moved by one Newton step of `gradient` (of the inner point
-    alone): each frame's `arrow_hessian` block solved against minus its gradient there."""
+    """`inner` (frames blocks of `pose_size`, no constants; a frame's gradient reads its own block only) with each
+    frame moved by one Newton step of `gradient` (of the inner point alone), its `arrow_hessian` block solved against
+    minus its gradient there, where the step lowers that frame's largest gradient entry; a frame whose step raises it
+    keeps its point (g19_kneel's frame 127, 2026-12-08: at 7e-7, the tape's float32 floor, its near-singular block
+    read that noise into a 0.02 rad step that left 4.8e-4 and its connect 8.4e-5 m open)."""
     from motor.level1._adjoint import arrow_hessian
+    inner = np.asarray(inner, dtype=float)
     blocks, _, _ = arrow_hessian(lambda point, _: gradient(point), inner, None, frames, pose_size, step)
-    moves = np.linalg.solve(blocks, -np.asarray(gradient(inner), dtype=float).reshape(frames, pose_size, 1))
-    return np.asarray(inner, dtype=float) + moves.ravel()
+    found = np.asarray(gradient(inner), dtype=float).reshape(frames, pose_size)
+    stepped = inner + np.linalg.solve(blocks, -found[:, :, None]).ravel()
+    after = np.asarray(gradient(stepped), dtype=float).reshape(frames, pose_size)
+    lowered = np.abs(after).max(axis=1) < np.abs(found).max(axis=1)
+    return np.where(np.repeat(lowered, pose_size), stepped, inner)
 
 
 def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, step=1e-4, moved=None):
@@ -209,7 +216,7 @@ def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, 
     connects. The inner point is then `settled` (one Newton step at theta and c zero) onto the tape's own stationary
     point: the card's float32 solve stops short of it (the commercial short_kneel, 2026-12-08: frames 188 and 191
     2.5e-5 and 2.9e-5 on L3_L4_FE, 2e-5 to 4e-5 rad away; one step leaves every frame under 8.4e-7, the tape's float32
-    floor 6e-7)."""
+    floor 6e-7), each frame only where the step lowers its gradient."""
     from motor.level1._adjoint import Body
     held = Held(frames, turns.per_copy - 1, sites.gap_count // frames)
 

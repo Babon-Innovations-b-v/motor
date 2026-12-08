@@ -37,7 +37,13 @@ the inner gradient g(z, theta) over z = (every frame's pose, then the body's con
   judged at the point differentiated; one step does not reach a fit that stopped far off, so `refused` still
   stops it. Short body's block after (`_check_columns`, 11 clips in 560 s): kneel 8.8e-7, the others 8.3e-7 to
   1.26e-6; short_kimodo's block's largest 0.62818 against 0.62815 before. Test: a toy's poses 1e-5 off its re-solve
-  settled to 2.1e-9 of it.
+  settled to 2.1e-9 of it. The step is kept per frame only where it lowers that frame's largest gradient entry
+  (2026-12-08): on the cluster 18 of 19 bodies passed with it, g19 stopped at "g19_kneel: level 3's gradient
+  0.000467": at the card's own point its frame 127 was at 7.0e-7 (gaps 7e-8 m), its right girdle in a far pose
+  (clav_prot_r 1.88, clav_elev_r -1.36, scapula_abduction_r -1.73, at its -pi end from frame 128 on) whose KKT block
+  is near singular, so the step read the float32 noise into 0.02 rad of scapula_abduction_r and left 4.8e-4 with the
+  connect 8.4e-5 m open. Kept per frame: g19_kneel 1.06e-6, short_kneel 7.6e-7 (the body's level 2 from all 15
+  clips). Test: a frame at 1e-7 on a 1e-5 slope bending cubically keeps its point (the unkept step moves it 1e-2).
 - **Level 1's rows are the bones inside the skin and the turns (2026-11-03, the owner: "aim at bones in skin, and
   segment orientation to bone group orientation error, aswell")**: `case_rows(skins, turns, frames=)` gives raw rows
   (skin regions, then turn groups; `level1.weights` scales them), `TapedMeasures.region_rows` one backward pass a

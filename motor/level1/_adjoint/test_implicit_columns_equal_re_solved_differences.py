@@ -423,6 +423,14 @@ def level_3_stopped_short_of_its_optimum_is_settled_onto_it():
                        lambda theta: toys.HELD_LAID + toys.HELD_COLUMNS @ theta, 3, toys.HELD_FRAMES)
     assert np.abs(body.held.split(body.inner)[0] - solved.ravel()).max() < 1e-7  # the re-solve's (2.1e-9 measured)
     assert _adjoint.gradient_norm(body.gradient, body.inner, np.zeros(4)) < 1e-8
+    # a frame at its floor on a near-flat block keeps its point: its Newton step would raise its gradient
+    from motor.level1._adjoint._bodies import settled
+
+    def gradient(point):  # frame 0 a unit spring to 1, frame 1 at 1e-7 on a 1e-5 slope bending cubically
+        return np.array([point[0] - 1.0, 1e-7 + 1e-5 * point[1] + point[1] ** 3])
+
+    found = settled(gradient, np.array([1.0 + 1e-5, 0.0]), 2, 1)
+    assert abs(found[0] - 1.0) < 1e-12 and found[1] == 0.0
 
 
 CASES = (implicit_columns_equal_re_solved_differences,
