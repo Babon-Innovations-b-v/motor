@@ -37,6 +37,7 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 - (2026-11-10, #98) sized's femur places moved to SOMA's hip joints apart after sizing (9cca1f06's `hip_width`): the
   hips 0.2 m apart, not the pelvis' 0.15.
 - (2026-12-03, #16) scales' tied group given 1.0, not its host's scale: the tied shins 0.4 m, not 0.5.
+- (2026-12-09, #1289) posed_lengths' `model.site_pos[:] = ...` dropped: the site stays 0.1 m out on a body scaled 0.5.
 - (2026-12-06, #16: the pelvis' width across its hips) scales' `**self.hips_across(source)` dropped: "the
   pelvis scaled [0.75, 0.75, 0.75], not 1.2 across its hips"; hips_off's `scales["pelvis"][across]` made
   `scales["pelvis"][1]` (the length's): "the hips 0.2400 m apart, the pelvis' scale puts them 0.1500".
@@ -395,10 +396,33 @@ def a_tied_group_takes_its_hosts_scale():
             if abs(found[group] - length) > 0.001]
 
 
+def a_site_moves_with_its_bodys_scale_while_sizing():
+    """A site 0.1 m out on a body scaled 0.5 stands 0.05 m out while `posed_lengths` reads the lengths (Seth's AC
+    connect is two sites: left at the source's size, an evenly scaled 0.42 body's stood 9.5 mm apart and was refused),
+    and back at 0.1 m after."""
+    import mujoco
+    import numpy as np
+    from motor import sizing
+    spec = mujoco.MjSpec()
+    bone = spec.worldbody.add_body(name="bone", pos=[0, 0, 0])
+    bone.add_geom(size=[0.05, 0, 0])
+    bone.add_joint(type=mujoco.mjtJoint.mjJNT_HINGE, axis=[1, 0, 0])
+    bone.add_site(name="end", pos=[0.1, 0, 0])
+    model, seen = spec.compile(), []
+    kept = sizing.myo_lengths
+    sizing.myo_lengths = lambda found, scales, table: seen.append(found.site_pos[0].copy()) or {}
+    try:
+        sizing.posed_lengths(model, {"bone": np.full(3, 0.5)}, {})
+    finally:
+        sizing.myo_lengths = kept
+    faults = [] if np.allclose(seen[0], [0.05, 0, 0]) else [f"the site at {seen[0].tolist()} while sizing, not 0.05 out"]
+    return faults + ([] if np.allclose(model.site_pos[0], [0.1, 0, 0]) else ["the site not put back"])
+
+
 CASES = (every_group_is_somas_length_mass_and_centre, a_joint_placed_body_keeps_its_centre_where_its_parent_puts_it,
          a_mesh_is_filled_once_and_sizes_alike, a_limb_is_as_wide_as_its_girth_asks,
          a_box_stretched_unevenly_has_the_stretched_boxs_inertia, a_body_on_its_inertias_edge_is_kept_off_it,
-         a_tied_group_takes_its_hosts_scale)
+         a_tied_group_takes_its_hosts_scale, a_site_moves_with_its_bodys_scale_while_sizing)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)

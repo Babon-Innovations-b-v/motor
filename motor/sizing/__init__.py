@@ -48,7 +48,7 @@ OWN_PLACED = {"torso"}
 # placed by its parent's scale, the torso's 0.917 on the mean body dropped C7/T1 33 mm under the neck's 0.998, its
 # cervical bones stood 35 mm over the torso's top at rest and the neck's length scale was never asked to reach SOMA's.
 JOINT_PLACED = {"neck": "C7_T1"}
-SCALE_RANGE = (0.5, 2.0)  # a bone group's scale's bounds
+SCALE_RANGE = (0.1, 2.0)  # a bone group's scale's bounds (the floor 0.5 until 2026-12-09: #1289's 62 cm fetus, torso 0.42)
 # More SOMA bone lines a group's volume is given by, beyond its stretch: the hips' line for the pelvis.
 MORE_LINES = {"Hips": (("LeftLeg", "RightLeg"),)}
 # The limb groups whose bones' width is sized from SOMA's girth (#70, 2026-11-01: the coordinator's decision; env1's
@@ -129,9 +129,10 @@ def myo_lengths(model, scales, table=None):
 
 def posed_lengths(model, scales, table=None):
     """`myo_lengths` of the model as `sized` would place it (a body's place by its parent's scale, OWN_PLACED's by
-    its own, joint anchors by their body's, a slide joint's coupling by its body's parent's), the model left as it
-    was."""
-    kept = model.body_pos.copy(), model.jnt_pos.copy(), model.eq_data.copy()
+    its own, joint anchors and sites by their body's, a slide joint's coupling by its body's parent's), the model left
+    as it was. Sites unscaled (before 2026-12-09) left Seth's AC connect's two ends at the source's size: an even
+    0.42 body's stood 9.5 mm apart, refused (#1289's fetus)."""
+    kept = model.body_pos.copy(), model.jnt_pos.copy(), model.eq_data.copy(), model.site_pos.copy()
     name = [mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, body) for body in range(model.nbody)]
     even = np.ones(3)
     above = np.array([even] + [scales.get(name[model.body_parentid[body]], even) for body in range(1, model.nbody)])
@@ -143,6 +144,8 @@ def posed_lengths(model, scales, table=None):
         model.body_pos[_body_id(model, body)] = place
     model.jnt_pos[:] = kept[1] * np.array([scales.get(name[model.jnt_bodyid[joint]], even)
                                           for joint in range(model.njnt)])
+    model.site_pos[:] = kept[3] * np.array([scales.get(name[model.site_bodyid[site]], even)
+                                           for site in range(model.nsite)]).reshape(-1, 3)
     for equality in range(model.neq):
         joint = model.eq_obj1id[equality]
         if model.eq_type[equality] == mujoco.mjtEq.mjEQ_JOINT and model.jnt_type[joint] == mujoco.mjtJoint.mjJNT_SLIDE:
@@ -152,7 +155,7 @@ def posed_lengths(model, scales, table=None):
     try:
         return myo_lengths(model, scales, table)
     finally:
-        model.body_pos[:], model.jnt_pos[:], model.eq_data[:] = kept
+        model.body_pos[:], model.jnt_pos[:], model.eq_data[:], model.site_pos[:] = kept
 
 
 def body_scales(model, scales, table=None, spreads=None, fixed=None):

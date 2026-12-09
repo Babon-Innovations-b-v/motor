@@ -89,3 +89,7 @@ body by body; `path_lengths` reads each muscle's path for OpenSim's muscle scali
   their largest principal inertia exactly the other two's sum; sizing and weigh keep it, the written 6 digits tipped it
   past by about 1e-8, and SolverMuJoCo's compile failed the clip ('inertia must satisfy A + B >= C') by how its
   scales rounded. Each body's largest is kept 1e-5 under the sum before writing; more than 1e-4 over raises.
+- **Sites scale with their body while sizing** (`posed_lengths`, 2026-12-09, #1289): before, only `sized` scaled
+  them, so Seth's AC connect's two sites stood at the source's size during the scale solve, closed by the girdle's
+  hinges near 1 and refused below about 0.5 (an even 0.42 body 9.5 mm apart). `SCALE_RANGE`'s floor is 0.1 (0.5
+  before): a 62 cm fetus sizes to a torso of 0.42, femur 0.45, its toes at the floor.
