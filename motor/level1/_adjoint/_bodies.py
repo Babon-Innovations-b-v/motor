@@ -183,6 +183,9 @@ def held_multipliers(gradient, held, chart):
 
 
 SETTLE_STEP = 1e-4  # `settled`'s Hessian differences, as `_check_columns`' arrow (its STEPS[0])
+# `settled`'s Newton steps in turn, each kept per frame only where it lowers that frame's gradient: the commercial
+# short_slim_lunge's frame 164 (2026-12-09, level 1's batch 2) stood at 1.06e-5 after one, 3.5e-7 after two
+SETTLE_STEPS = 2
 
 
 def settled(gradient, inner, frames, pose_size, step=SETTLE_STEP):
@@ -216,7 +219,7 @@ def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, 
     connects. The inner point is then `settled` (one Newton step at theta and c zero) onto the tape's own stationary
     point: the card's float32 solve stops short of it (the commercial short_kneel, 2026-12-08: frames 188 and 191
     2.5e-5 and 2.9e-5 on L3_L4_FE, 2e-5 to 4e-5 rad away; one step leaves every frame under 8.4e-7, the tape's float32
-    floor 6e-7), each frame only where the step lowers its gradient."""
+    floor 6e-7), each frame only where the step lowers its gradient, `SETTLE_STEPS` steps in turn."""
     from motor.level1._adjoint import Body
     held = Held(frames, turns.per_copy - 1, sites.gap_count // frames)
 
@@ -241,7 +244,8 @@ def level3_body(name, sites, turns, pinned, placed, size, frames, columns=None, 
     base = np.zeros(size + (sites.constants.size if sites.constants is not None else 0))
     if held.gaps:
         inner = held.joined(inner, held_multipliers(lambda point: gradient(point, base), held, inner))
-    inner = settled(lambda point: gradient(point, base), inner, frames, held.size)
+    for _ in range(SETTLE_STEPS):
+        inner = settled(lambda point: gradient(point, base), inner, frames, held.size)
     body = Body(name, residuals, gradient, inner, frames, held.size)
     body.held = held
     if columns is not None:
