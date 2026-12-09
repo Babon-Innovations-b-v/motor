@@ -48,6 +48,9 @@ Breaks (each applied once, seen red, reverted), in MOTOR, 2026-12-03:
 - run_all's `len(running) < most` made `<= most`: an_evaluation_runs_every_tuning_body red.
 - Unkept.found's gone-folder test dropped: a_set_a_body_did_not_converge_on red (the second call reads the first
   call's mark).
+Breaks (each applied once, seen red, reverted), 2026-12-09:
+- blocked's or measured_many's `started` using `here` whatever `start` is given: a caller's runner elsewhere is never
+  asked, the body's process runs on this machine (a_given_start red).
 """
 import json
 import pathlib
@@ -262,6 +265,37 @@ def a_set_a_body_did_not_converge_on_is_none_for_a_jacobian_and_fails_an_evaluat
         assert made == [{"tall_kimodo": {"joints mm": [1, 2, 3]}}]  # a kept piece whose folder went is made again
 
 
+def a_given_start_starts_every_bodys_block_and_set_process_in_place_of_this_machine():
+    started = []
+
+    def start(command, log):  # a caller's runner elsewhere: here it writes each case's block and measures itself
+        arguments = worker_arguments(command)
+        for given in arguments:
+            if "=" not in given:
+                continue
+            case = given.split("=")[0]
+            if command[command.index("-m") + 1].endswith("_check_columns"):
+                np.savez(pathlib.Path(arguments[2]) / f"{case}.npz", block=np.zeros((1, 1)))
+            else:
+                folder = next(pathlib.Path(arguments[1]).glob("p*/s*")) / case
+                folder.mkdir(exist_ok=True)
+                (folder / evaluation.SOLVED).write_text(json.dumps({"joints mm": [1, 2, 3]}))
+        started.append((command[command.index("-m") + 1], pathlib.Path(log).name))
+        return subprocess.Popen(["true"])
+    cases = {"tall_kimodo": "/t.json", "tall_rigwalk": "/r.json", "short_kimodo": "/s.json"}
+    with tempfile.TemporaryDirectory() as folder:
+        root = pathlib.Path(folder)
+        blocks = evaluation.blocked({"set": 1}, {}, {"centres": {}}, cases, root / "exact", sys.executable, "/seeds",
+                                    free_gb=0, start=start)
+        found = evaluation.measured_many([({"set": 1}, {}, {"centres": {}})], cases, root / "sets", sys.executable,
+                                         "/seeds", free_gb=0, start=start)
+    assert sorted(blocks) == sorted(cases) and found[0]["short_kimodo"] == {"joints mm": [1, 2, 3]}
+    assert sorted(started) == [("motor.level1._adjoint._check_columns", "short.log"),
+                               ("motor.level1._adjoint._check_columns", "tall.log"),
+                               ("motor.level1._evaluation._card_sets", "sets-short.log"),
+                               ("motor.level1._evaluation._card_sets", "sets-tall.log")], started
+
+
 def the_copy_people_read_is_rounded_and_the_solvers_is_not():
     measures = {"joints mm": [1.234567, 2.0, 3.98765], "per joint mm": {"knee_l": [10.4444, 0.0]},
                "bones outside all %": 4.5771234, "fit seconds": 12, "recordings": ["/a.npz"]}
@@ -362,6 +396,7 @@ CASES = (an_evaluation_runs_every_tuning_body_once_two_at_most_at_once,
          every_set_of_a_jacobian_runs_in_one_card_process_a_body_and_gets_its_own_measures,
          a_jacobian_over_the_chunk_runs_its_chunks_in_one_process_a_body_each_set_keeping_its_own_measures,
          a_set_a_body_did_not_converge_on_is_none_for_a_jacobian_and_fails_an_evaluation,
+         a_given_start_starts_every_bodys_block_and_set_process_in_place_of_this_machine,
          the_copy_people_read_is_rounded_and_the_solvers_is_not, the_held_out_bodies_pass_within_ten_percent,
          a_clips_targets_are_made_once_per_landmark_set_and_never_written_in_place)
 

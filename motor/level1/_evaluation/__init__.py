@@ -292,20 +292,24 @@ def block_command(python, seeds_root, folder, cases):
     return capped(python, BLOCKS_WORKER, seeds_root, folder, folder, *[f"{case}={job}" for case, job in cases.items()])
 
 
+def here(command, log):
+    """A worker's `command` started on this machine, its output into the file `log` (the default `start`)."""
+    return subprocess.Popen(command, stdout=open(log, "w"), stderr=subprocess.STDOUT)
+
+
 def blocked(rows, weights, rest, cases, out, python, seeds_root, launch=None, most=SET_PROCESSES, shares=None,
-            store=None, **options):
+            store=None, start=None, **options):
     """{case: out/<case>.npz}, each case's exact block (rows x every unknown of `level1.layout(ends=)`) at one set,
     found in the store or made and kept (`kept_run`, kind `block`, keyed by the body's seeds too), one process a body
     side by side as `run_all` runs bodies (level 2 solved and factored once a body from all its clips, as the
     evaluations solve it; 2026-10-31: one process a case solved it from that case's clip alone, seven times a body),
     at most `most` side by side (SET_PROCESSES: every tuning body at once since 2026-11-01, MOST before); a failed
     body runs once more; raises when a case still misses its block. `launch(body, cases)` starts one (default:
-    `block_command` under out/<body>.log); each holds its card share (`shares`, a caller's of BLOCKS_CARD_GB) while
-    it runs."""
+    `block_command` under out/<body>.log, started by `start(command, log)`: `here` unless given, a caller's runs it
+    elsewhere and gives back a process's poll and returncode); each holds its card share (`shares`, a caller's of
+    BLOCKS_CARD_GB) while it runs."""
     def started(body, body_cases):
-        log = open(out / f"{body}.log", "w")
-        return subprocess.Popen(block_command(python, seeds_root, out, body_cases), stdout=log,
-                                stderr=subprocess.STDOUT)
+        return (start or here)(block_command(python, seeds_root, out, body_cases), out / f"{body}.log")
 
     def ran(bodies, ended):
         codes = run_all(bodies, out, python, launch=launch or started, most=most, shares=shares, ended=ended,
@@ -326,7 +330,7 @@ def sets_command(python, seeds_root, out, cases):
 
 
 def measured_many(sets, cases, out, python, seeds_root, launch=None, chunk=None, most=SET_PROCESSES,
-                  free_gb=FREE_GB, unconverged=False, shares=None, store=None):
+                  free_gb=FREE_GB, unconverged=False, shares=None, store=None, start=None):
     """[{case: honest measures}] for every set ([(rows, weights, rest)], as `measured` takes one), each case found in
     the store or made and kept (`kept_run`, kind `card`, keyed by the body's seeds too): one card process a body
     (`_card_sets`, card build step 6a: every set of that body in it, its start-up kept), at most `most` side by side
@@ -336,15 +340,13 @@ def measured_many(sets, cases, out, python, seeds_root, launch=None, chunk=None,
     every set seeded from `seeds_root`'s angles. out/p000/s00000.. hold the sets; raises when a set still misses a
     case; a set some body's level 3 did not stop on is None when `unconverged` (a Jacobian's nudged set:
     `level1._differences.jacobian` steps its columns the other way), else raises. `launch(body, cases)` starts one
-    (default: `sets_command` under out/sets-<body>.log); each holds its card share (`shares`, a caller's of
-    SETS_CARD_GB) while it runs."""
+    (default: `sets_command` under out/sets-<body>.log, started by `start` as `blocked`'s); each holds its card share
+    (`shares`, a caller's of SETS_CARD_GB) while it runs."""
     chunk = chunk or CHUNK
     folders = [out / f"p{index // chunk:03d}" / f"s{index:05d}" for index in range(len(sets))]
 
     def started(body, body_cases):
-        log = open(out / f"sets-{body}.log", "w")
-        return subprocess.Popen(sets_command(python, seeds_root, out, body_cases), stdout=log,
-                                stderr=subprocess.STDOUT)
+        return (start or here)(sets_command(python, seeds_root, out, body_cases), out / f"sets-{body}.log")
 
     def ran(bodies, ended):
         codes = run_all(bodies, out, python, launch=launch or started, most=most, free_gb=free_gb, shares=shares,

@@ -1,31 +1,33 @@
-"""python -m motor.level1 <run dir> --python <Newton's Python> [--hours H] [--card <seeds root> [--exact]]
-[--processes N] [--store <module:callable>] [--shares <module:callable>]: starts level 1 (#70, `level1.whole`) on the
-run dir's bodies. The run dir holds cases.json ({case: job.json}), split.json ({"tuning": [bodies], "check":
-[bodies]}), table.json (the starting landmark rows, each link its anatomical start) and rig.npz (SOMA's template rig,
-the calibration table's rest); it gets evals/ (the latest evaluations), checkpoint.jsonl (every evaluation and
-iteration; a restart resumes from its best; with a store each line is also kept under the run's key, `run_key`, and
-a run folder on any machine gets every kept line of its run back, so it resumes from the best anywhere), check.jsonl
-(the held-out score every --every iterations, 3 unless given, and at the end), steps.jsonl (each check against the
-one before: per-case paired changes of the honest measures, tuning and check bodies apart, verdicts past floor.json
-when the run dir has it, `level1._paired`), result_table.json (its trusts relative, the largest 1),
-result_weights.json, result_shifts.json (every segment end's shift, m, the person's frame) and held_out.json (the
-check bodies' score against the tuning bodies', accepted within 10 %).
+"""python -m motor.level1 <run dir> --python <Newton's Python> [--hours H] [--card <seeds root> [--exact]] [--processes
+N] [--store <module:callable>] [--shares <module:callable>] [--start <module:callable>]: starts level 1 (#70,
+`level1.whole`) on the run dir's bodies. The run dir holds cases.json ({case: job.json}), split.json ({"tuning":
+[bodies], "check": [bodies]}), table.json (the starting landmark rows, each link its anatomical start) and rig.npz
+(SOMA's template rig, the calibration table's rest); it gets evals/ (the latest evaluations), checkpoint.jsonl (every
+evaluation and iteration; a restart resumes from its best; with a store each line is also kept under the run's key,
+`run_key`, and a run folder on any machine gets every kept line of its run back, so it resumes from the best
+anywhere), check.jsonl (the held-out score every --every iterations, 3 unless given, and at the end), steps.jsonl
+(each check against the one before: per-case paired changes of the honest measures, tuning and check bodies apart,
+verdicts past floor.json when the run dir has it, `level1._paired`), result_table.json (its trusts relative, the
+largest 1), result_weights.json, result_shifts.json (every segment end's shift, m, the person's frame) and
+held_out.json (the check bodies' score against the tuning bodies', accepted within 10 %).
 
 --store names a caller's store (`module:callable`, called with no arguments; `_evaluation.Unkept`'s calls): every
 evaluation, block and seed found there or made and kept (`_evaluation.kept_run`), evals/ holding views of them;
-without it nothing is kept past the run. --shares names a caller's card shares (`module:callable`, called with
-(kind, card GB); `_evaluation.run_all`'s `shares`): each card process holds its own share while it runs, and
---hours counts no second a process waited for it. With --card every evaluation runs on the card
-(`_evaluation.measured_many`, seeded from the seeds root's angles), a Jacobian's nudged sets in one process, at most
---processes bodies side by side (`_evaluation.SET_PROCESSES` unless given: a machine with the cores runs every
+without it nothing is kept past the run. --shares names a caller's card shares (`module:callable`, called with (kind,
+card GB); `_evaluation.run_all`'s `shares`): each card process holds its own share while it runs, and --hours counts
+no second a process waited for it. --start names a caller's way to start a body's card process (`module:callable`,
+called with no arguments, giving `start(command, log)`, `_evaluation.blocked`'s): a caller runs each body's process
+on a machine of its own, this one only steering; none given, they run here. With --card every evaluation runs on the
+card (`_evaluation.measured_many`, seeded from the seeds root's angles), a Jacobian's nudged sets in one process, at
+most --processes bodies side by side (`_evaluation.SET_PROCESSES` unless given: a machine with the cores runs every
 tuning body at once); with --exact too the Jacobian is exact (`exact_stacked`: each tuning case's block,
 `_evaluation.blocked`, then the prior's columns). The unknowns are the links, trusts, every segment end's shift and
 the two global weights (`laid_out`: no group-end centres, which stay at MyoFullBody's own; owner, 2026-11-03: "what i
-didnt want anymore was joint centre to joint centre fitting, but segment ends ... is better": each end marker
-shifted on its holder body, `calibration._ends`, from its shift read at rest in SOMA's skin,
-`calibration.END_READS`, mirrored). The objective is the bones outside the skin and each segment's turn against its
-bone group, each over its start value (`level1.weights`); every evaluation's line also gives the joints, never tuned
-(`_evaluation.reported`). Any Python with numpy and scipy; the workers run in Newton's."""
+didnt want anymore was joint centre to joint centre fitting, but segment ends ... is better": each end marker shifted
+on its holder body, `calibration._ends`, from its shift read at rest in SOMA's skin, `calibration.END_READS`,
+mirrored). The objective is the bones outside the skin and each segment's turn against its bone group, each over its
+start value (`level1.weights`); every evaluation's line also gives the joints, never tuned (`_evaluation.reported`).
+Any Python with numpy and scipy; the workers run in Newton's."""
 import argparse
 import importlib
 import json
@@ -89,6 +91,7 @@ def arguments():
                         help="with --card: bodies' card processes side by side")
     parser.add_argument("--store", type=named, help="module:callable giving the store every piece is kept in")
     parser.add_argument("--shares", type=named, help="module:callable(kind, card GB) giving a kind's card shares")
+    parser.add_argument("--start", type=named, help="module:callable giving start(command, log) for card processes")
     given = parser.parse_args()
     if given.exact and not given.card:
         parser.error("--exact needs --card (the blocks are seeded from its angles)")
@@ -116,6 +119,7 @@ def main():
     jacobian_shares = shared("jacobian", evaluation.CHUNK_CARD_GB, given.card)
     shares = (sets_shares, blocks_shares, jacobian_shares)  # their card waits are not level 1's --hours
     store = given.store() if given.store else evaluation.Unkept()
+    start = given.start() if given.start else None
     kept_as = store.run_key(pathlib.Path(__file__), table, split, cases, run / "rig.npz",
                             {"every": given.every, "card": bool(given.card), "exact": given.exact})
 
@@ -130,7 +134,7 @@ def main():
             return evaluation.measured_many([worker_set(unknowns, entries, table, run / "rig.npz")], picked,
                                             run / "evals" / label, given.python, given.card,
                                             unconverged=unconverged, shares=sets_shares, most=given.processes,
-                                            store=store)[0]
+                                            store=store, start=start)[0]
         return evaluation.measured(*worker_set(unknowns, entries, table, run / "rig.npz"), picked,
                                    run / "evals" / label, given.python, store=store)
 
@@ -138,7 +142,7 @@ def main():
         return evaluation.measured_many([worker_set(unknowns, entries, table, run / "rig.npz") for unknowns in sets],
                                         evaluation.picked(cases, split, "tuning"), run / "evals" / "jacobian",
                                         given.python, given.card, unconverged=True, shares=jacobian_shares,
-                                        most=given.processes, store=store)
+                                        most=given.processes, store=store, start=start)
 
     def evaluate(unknowns):
         lines_kept()
@@ -157,7 +161,8 @@ def main():
         lines_kept()
         blocks = evaluation.blocked(*worker_set(unknowns, entries, table, run / "rig.npz"),
                                     evaluation.picked(cases, split, "tuning"), run / "evals" / "exact", given.python,
-                                    given.card, shares=blocks_shares, most=given.processes, store=store)
+                                    given.card, shares=blocks_shares, most=given.processes, store=store,
+                                    start=start)
         return exact_stacked(blocks, unknowns, entries)
 
     def check(unknowns):
