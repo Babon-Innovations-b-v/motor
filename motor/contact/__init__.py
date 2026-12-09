@@ -297,7 +297,7 @@ def pushes_all(model, states, ground, up, skin, chains):
     found = []
     for state in range(count):
         mine, heights, triangles = own[state], every_height[state], every_triangle[state]
-        over = mine[:, 1] - np.nan_to_num(heights, nan=np.inf) - credit[state]
+        over = mine[:, 1] - np.nan_to_num(heights, nan=-np.inf) - credit[state]
         touching = np.flatnonzero(over <= GAP)
         pairs = np.flatnonzero(np.isin(points, touching))
         at = carried[state, pairs] @ TO_OWN  # MuJoCo's frame (TO_OWN.T applied to each point)
@@ -331,7 +331,7 @@ def touching_all(model, states, ground, up, skin):
     credit = skin.credit_of(count)
     found = []
     for state in range(count):
-        over = own[state, :, 1] - np.nan_to_num(every_height[state], nan=np.inf) - credit[state]
+        over = own[state, :, 1] - np.nan_to_num(every_height[state], nan=-np.inf) - credit[state]
         touching = np.flatnonzero(over <= GAP)
         pairs = np.flatnonzero(np.isin(points, touching))
         at = carried[state, pairs] @ TO_OWN  # MuJoCo's frame
@@ -404,7 +404,7 @@ def pushes(model, data, ground, up, skin, frame=0):
     carried = skin.by_segment(model, data)
     own = np.einsum("vs,vsi->vi", skin.weights, carried)
     heights, triangles = standing(own, ground, body_reach(own))
-    over = own[:, 1] - np.nan_to_num(heights, nan=np.inf)
+    over = own[:, 1] - np.nan_to_num(heights, nan=-np.inf)
     if skin.credit is not None:
         over = over - skin.credit[frame % len(skin.credit)]
     for point in np.flatnonzero(over <= GAP):

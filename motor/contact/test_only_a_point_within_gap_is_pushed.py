@@ -39,6 +39,10 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
 2026-11-18 (#1):
 - feet_shares' `found[frames] = over` made `found[frames] = 0.5`: a step's left shares 0.5, not 1/6, 1/2, 5/6.
 - feet_shares' `/ ramp` made `/ 1.0`: a late foot's shares 0.333, 0.5, not 1/7, 1/3, 5/11.
+2026-12-09 (found by the fetal demo's run, a body with no ground under it):
+- pushes', pushes_all's or touching_all's `nan_to_num(..., nan=-np.inf)` made `nan=np.inf` (as it was): a point with
+  no ground under it reads as under the ground and touches (only_a_point_within_gap red; on a body away from its ground
+  every skin point touched every frame, 40 GB).
 
 Run: .venv/bin/python motor/contact/test_only_a_point_within_gap_is_pushed.py
 """
@@ -130,7 +134,8 @@ def only_a_point_within_gap_is_pushed():
     """The ball's skin (5 cm) with its bottom 4 mm over the ground: its one lowest point is pushed, along the four
     edges of the friction pyramid (normal up, plus or minus FRICTION across), each a fifth long (1 mm left of GAP's
     5); 6 mm over it, nothing is pushed. A touching foot is pushed from its sole
-    (`seen_standing_problems`); a registered skin lies on SOMA's (`registered_skin_problems`)."""
+    (`seen_standing_problems`); a registered skin lies on SOMA's (`registered_skin_problems`); a point with no
+    ground under it touches nothing (`no_ground_problems`)."""
     import numpy as np
     near, far = pushed(0.054, flat()), pushed(0.056, flat())
     problems = [] if len(near) == 1 and len(near[0][2]) == 4 else [f"4 mm over: {len(near)} points pushed"]
@@ -138,7 +143,26 @@ def only_a_point_within_gap_is_pushed():
                                 sorted([[0.0, 0.1, 0.2], [0.0, -0.1, 0.2], [0.1, 0.0, 0.2], [-0.1, 0.0, 0.2]])):
         problems.append(f"4 mm over: edges {[edge.tolist() for edge in near[0][2]]}")
     return problems + ([] if not far else [f"6 mm over: {len(far)} points pushed"]) + seen_standing_problems() + \
-        registered_skin_problems()
+        registered_skin_problems() + no_ground_problems()
+
+
+def no_ground_problems():
+    """The ball's skin 4 mm over a ground that is all off to its side (a 1 m square 20 m away, nothing under the
+    ball): no point has ground under it, so `pushes`, `pushes_all` and `touching_all` find none touching."""
+    import numpy as np
+    from motor import contact
+    from motor import ground as grounds
+    aside = flat() * 0.1 + np.array([20.0, 0.0, 0.0])
+    model, data = ball_at(0.054)
+    skin = skin_of(model, data)
+    states = {name: np.array([getattr(data, name).copy()]) for name in
+              ("xpos", "xmat", "cdof", "cvel", "subtree_com", "qvel")}
+    alone = contact.pushes(model, data, aside, grounds.normals(aside), skin)
+    together, _ = contact.pushes_all(model, states, aside, grounds.normals(aside), skin, contact.Chains(model))
+    touching = contact.touching_all(model, states, aside, grounds.normals(aside), skin)
+    return [f"{name}: {len(found)} points touch with no ground under them"
+            for name, found in (("pushes", alone), ("pushes_all", together[0]), ("touching_all", touching[0][0]))
+            if len(found)]
 
 
 def a_seat_carries_the_skin_on_it():
