@@ -24,7 +24,7 @@ DAMPING = 1e-9
 # level 1's global balance (#70): the markers' goal's (the landmarks' and the group ends' together) total weight against
 # the turns' goal's 1. OpenSim's IK weighs its goals equally, so 1: the turns stay the main term (#70) unless level 1's
 # least squares over many bodies, judged on following SOMA, finds otherwise; never set by hand to pass a score
-MARKER_GOAL = 2.1169
+MARKER_GOAL = 1.0821
 # poses whose skin measure a `SkinTask` keeps (#70 speed, 2026-11-05): a judged step asks its error twice and its QP
 # objective once at one pose, and a turned-back one asks again at the kept pose, ~3.3 closest-point launches a step
 # (pickup: 5,438 for 1,660 skin steps, 35 s of level 3's 50 on an L4); the kept pose and the trial are the two asked

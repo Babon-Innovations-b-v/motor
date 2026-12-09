@@ -38,9 +38,9 @@ Every point by its anatomical definition; never a licensed dataset's marker list
   down and the scapula the bones are Holzbaur's in the same frames (every point moved under 0.01 mm, on the new
   surface within 0.01 mm); the clavicle is Seth's (sternoclavicular 1.0 mm, acromioclavicular 20.7 mm: his clavicle
   125 mm to his AC joint, MoBL-ARMS's 138); the AC centre is Seth's own AC site on his scapula, 20 mm off its origin.
-  The commercial links and trusts are level 1's since 2026-12-05 (run motor-commercial-20261205b on 2c5d912, its best
-  point after 3 of 4 batches, stopped at the spend's limit: score 0.883 -> 0.570); the global weights it found (2.1161)
-  are the former research body's to 0.04 %, so MARKER_GOAL and END_WEIGHT stood one for both bodies.
+  The commercial links and trusts are level 1's since 2026-12-09 (run motor-commercial-20261206b on 6375b62, Seth's
+  AC connects held by level 3; its best point after batch 1, batch 2 stopped on one frame's exact block: cost 1.500 ->
+  1.214); with it MARKER_GOAL 2.1169 -> 1.0821 and END_WEIGHT 2.1169 -> 1.0521, the body's own.
 - The marker starting points embed the template's soft tissue; the solver fits where each marker sits on its bone.
 - Rule centres against SOMA's joints on the template (study, 2026-10-29): knee 2.1 mm, ankle 15.9, elbow 11.0, wrist
   4.5, mtp 27.3, hip 21.4, glenohumeral 21.8; the rule's bias between the two models 2 to 8 mm but the hip's 31.6.
