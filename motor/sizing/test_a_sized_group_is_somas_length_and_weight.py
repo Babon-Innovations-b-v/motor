@@ -38,6 +38,8 @@ Breaks (each applied once with the env linked into a sandbox home, seen red, rev
   hips 0.2 m apart, not the pelvis' 0.15.
 - (2026-12-03, #16) scales' tied group given 1.0, not its host's scale: the tied shins 0.4 m, not 0.5.
 - (2026-12-09, #1289) posed_lengths' `model.site_pos[:] = ...` dropped: the site stays 0.1 m out on a body scaled 0.5.
+- (2026-12-09, #1289) ungrouped_kg's `- frames` dropped and its rule made `model.body_mass[body] < FRAME_KG`: the
+  sized-down toy's every body counted ungrouped.
 - (2026-12-06, #16: the pelvis' width across its hips) scales' `**self.hips_across(source)` dropped: "the
   pelvis scaled [0.75, 0.75, 0.75], not 1.2 across its hips"; hips_off's `scales["pelvis"][across]` made
   `scales["pelvis"][1]` (the length's): "the hips 0.2400 m apart, the pelvis' scale puts them 0.1500".
@@ -419,10 +421,28 @@ def a_site_moves_with_its_bodys_scale_while_sizing():
     return faults + ([] if np.allclose(model.site_pos[0], [0.1, 0, 0]) else ["the site not put back"])
 
 
+def a_frame_is_light_in_the_source_not_once_sized():
+    """The toy's bodies (1 kg each, none a frame) sized down a thousandfold (1 g each, under FRAME_KG) are still bones:
+    `ungrouped_kg` counts only the bodies of no group (a thousandth of the source's), not the whole body; a 1 g body
+    in the source is a frame (#1289's fetus: every hand bone under FRAME_KG once sized kept no SOMA mass)."""
+    import mujoco
+    from motor import sizing
+    source = mujoco.MjModel.from_xml_string(toy_body())
+    small = mujoco.MjModel.from_xml_string(toy_body())
+    small.body_mass[:] = source.body_mass * 0.001
+    found, wanted = sizing.ungrouped_kg(small, TABLE, sizing.frames(source)), sizing.ungrouped_kg(source, TABLE) * 0.001
+    faults = [] if abs(found - wanted) < 1e-12 else [f"the sized-down toy's ungrouped mass {found} kg, not {wanted}"]
+    light = mujoco.MjSpec.from_string(toy_body())
+    light.body("sacrum").add_geom(size=[0.01, 0, 0], mass=0.001)
+    framed = sizing.frames(light.compile())
+    return faults + ([] if framed == {"sacrum"} else [f"the source's frames {sorted(framed)}, not the 1 g sacrum"])
+
+
 CASES = (every_group_is_somas_length_mass_and_centre, a_joint_placed_body_keeps_its_centre_where_its_parent_puts_it,
          a_mesh_is_filled_once_and_sizes_alike, a_limb_is_as_wide_as_its_girth_asks,
          a_box_stretched_unevenly_has_the_stretched_boxs_inertia, a_body_on_its_inertias_edge_is_kept_off_it,
-         a_tied_group_takes_its_hosts_scale, a_site_moves_with_its_bodys_scale_while_sizing)
+         a_tied_group_takes_its_hosts_scale, a_site_moves_with_its_bodys_scale_while_sizing,
+         a_frame_is_light_in_the_source_not_once_sized)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.__name__)

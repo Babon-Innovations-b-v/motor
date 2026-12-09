@@ -8,7 +8,7 @@
   pelvis and sacrum scaled across their hips so the ASIS bone points stand SOMA's skin ASIS apart less their soft
   tissue (HIPS_WIDTH, `Size.hips_across`; the owner, 2026-12-06);
 - each group's mass, centre of mass and inertia's trace from SOMA's segment volumes (`volumes`: Dempster's densities),
-  laid on the group's bodies (frames under FRAME_KG left out) in the model's own proportions, the centre carried
+  laid on the group's bodies (the source's frames under FRAME_KG left out) in the model's own proportions, the centre carried
   into the group's frame by the calibration table and the inertias scaled together to the trace (`weigh`); the
   bodies of no group (the kneecaps, the abdominal wrapper) keep the model's share;
 - each limb group's width (GIRTH_GROUPS; the two axes across its stretch) its length's scale times the person's girth
@@ -452,17 +452,19 @@ class Size:
         solved = least_squares(misses, start, bounds=(np.log(SCALE_RANGE[0]), np.log(SCALE_RANGE[1])), xtol=1e-10)
         return body_scales(source, group_scales(solved.x), self.table, spreads, fixed)
 
-    def weigh(self, spec, grown, scales, kg):
-        """Each group's bodies given its mass, centre of mass and inertia's trace from SOMA's volumes (`kg` the
-        groups' share of the person's mass); returns {group: inertia scale} (the factor on the bodies' own
-        inertias, its floor INERTIA_FLOOR)."""
+    def weigh(self, spec, grown, scales, kg, frames=frozenset()):
+        """Each group's bodies but `frames` (`frames` of the source) given its mass, centre of mass and inertia's
+        trace from SOMA's volumes (`kg` the groups' share of the person's mass); returns {group: inertia scale} (the
+        factor on the bodies' own inertias, its floor INERTIA_FLOOR); a group SOMA gives no mass is left as sized."""
         data = default_pose(grown, Couplings(grown))
         inertials = volumes.weighed(self.names, self.found, kg)
         bodies = {body.name: body for body in spec.bodies[1:]}
         factors = {}
         for group, ((start, _), (myo_start, _), held) in stretches(self.table).items():
             mass, centre, trace = inertials[group]
-            held = [name for name in held if grown.body_mass[_body_id(grown, name)] >= FRAME_KG]
+            if mass <= 0:  # SOMA gives the group no volume (#1289's fetus: its left toes, sized 1 g): left as sized
+                continue
+            held = [name for name in held if name not in frames]
             index = [_body_id(grown, name) for name in held]
             masses = grown.body_mass[index] * mass / max(grown.body_mass[index].sum(), 1e-12)
             names = [str(name) for name in self.rig["names"]]
@@ -490,19 +492,25 @@ class Size:
         return {group: [round(self.lengths[group], 4), round(found[group], 4)] for group in self.lengths}
 
 
-# A body under this mass is a frame, not a bone (MyoFullBody's phantoms and attachments, 1 g, some with inertias of
-# several kg m2): `weigh` leaves it as sized.
+# A body under this mass in the source is a frame, not a bone (MyoFullBody's phantoms and attachments, 1 g, some with
+# inertias of several kg m2): `weigh` leaves it as sized. Judged on the sized body until 2026-12-09, a 6.6 kg fetus's
+# (#1289) every hand bone and toe stood under it: its hands and toes kept no SOMA mass, their factor trace / 1e-12.
 FRAME_KG = 0.01
 INERTIA_FLOOR = 0.1  # the least factor on a group's own inertias (a group whose bodies' spread alone passes SOMA's)
 
 
-def ungrouped_kg(model, table=None):
+def frames(source):
+    """The source model's bodies under FRAME_KG (their names): frames, not bones, whatever size they are sized to."""
+    return frozenset(mujoco.mj_id2name(source, mujoco.mjtObj.mjOBJ_BODY, body) for body in range(1, source.nbody)
+                     if source.body_mass[body] < FRAME_KG)
+
+
+def ungrouped_kg(model, table=None, frames=frozenset()):
     """The mass of the model's bodies `weigh` leaves as sized (kg): those in no bone group (the kneecaps, the
-    abdominal wrapper) and the frames (under FRAME_KG)."""
-    held = {body for _, _, bodies in stretches(table).values() for body in bodies}
+    abdominal wrapper) and `frames`."""
+    held = {body for _, _, bodies in stretches(table).values() for body in bodies} - frames
     return float(sum(model.body_mass[body] for body in range(1, model.nbody)
-                     if mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, body) not in held
-                     or model.body_mass[body] < FRAME_KG))
+                     if mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, body) not in held))
 
 
 def assumed(model, scales, rig):

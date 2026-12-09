@@ -93,3 +93,8 @@ body by body; `path_lengths` reads each muscle's path for OpenSim's muscle scali
   them, so Seth's AC connect's two sites stood at the source's size during the scale solve, closed by the girdle's
   hinges near 1 and refused below about 0.5 (an even 0.42 body 9.5 mm apart). `SCALE_RANGE`'s floor is 0.1 (0.5
   before): a 62 cm fetus sizes to a torso of 0.42, femur 0.45, its toes at the floor.
+- **A frame is light in the source, not once sized** (`frames`, 2026-12-09, #1289): `weigh` and `ungrouped_kg` take
+  the source's bodies under `FRAME_KG`. Judged on the sized body, a 6.6 kg fetus's every hand bone and toe stood under
+  it: those groups kept no SOMA mass and their logged factor was SOMA's trace over 1e-12 (up to 8e7). A group SOMA
+  gives no volume (the fetus's left toes) is left as sized. The fetus now: every factor 0.1 to 1.14, many at
+  `INERTIA_FLOOR` (its bones' spread alone passes SOMA's small segments' inertia).

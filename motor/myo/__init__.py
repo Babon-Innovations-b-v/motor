@@ -22,7 +22,8 @@ from motor.commercial import commercial
 from motor.myo._fixes import full_muscles, multi_joint_bodies, renamed, split
 from motor.myo._movable import _knuckles, movable
 from motor.myo._rested import rested
-from motor.sizing import WRAPPER_KG, assumed, balanced, kept_bodies, path_lengths, sized, ungrouped_kg
+from motor.sizing import (WRAPPER_KG, assumed, balanced, frames, kept_bodies, path_lengths, sized,
+                          ungrouped_kg)
 
 SOURCE = "musclemimic_models/model/body/myofullbody.xml"
 COMMERCIAL = "commercial"  # the one body (#29): MyoFullBody with Seth's and Lee's arms (`motor.commercial`)
@@ -112,7 +113,9 @@ def written(body, path, constants=None):
     size, kg, model, scales, wrappers = body.size, body.kg, body.model, body.scales, body.wrappers
     spec = body.spec(constants.get("joints", {}) if constants else {})
     grown = spec.compile()
-    factors = size.weigh(spec, grown, scales, kg - wrappers * WRAPPER_KG - ungrouped_kg(grown, size.table))
+    held_out = frames(model)
+    factors = size.weigh(spec, grown, scales, kg - wrappers * WRAPPER_KG - ungrouped_kg(grown, size.table, held_out),
+                         held_out)
     balanced(spec)
     grown = spec.compile()
     stretch = path_lengths(grown) / body.rest  # both at the same rest
