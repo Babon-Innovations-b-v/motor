@@ -31,7 +31,8 @@ def run(args: list[str]) -> str:
 def graphql(query: str, **variables) -> dict:
     args = ["gh", "api", "graphql", "-f", f"query={query}"]
     for key, value in variables.items():
-        args += ["-F", f"{key}={value}"]
+        # -F types its value (a repo named "2099" would turn into a number), so only ints go through it.
+        args += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
     payload = json.loads(run(args) or "{}")
     if "errors" in payload:
         sys.exit(f"GraphQL failed: {json.dumps(payload['errors'])}")
@@ -86,7 +87,7 @@ def board_item(owner: str, name: str, issue: int, number: int) -> tuple[str, str
              repository(owner:$o,name:$n){ issue(number:$i){
                id projectItems(first:20){ nodes{ id project{ id number } } } } }
            }""",
-        o=owner, n=name, i=str(issue),
+        o=owner, n=name, i=int(issue),
     )
     issue_node = data["repository"]["issue"]
     if issue_node is None:

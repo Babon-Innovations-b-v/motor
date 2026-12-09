@@ -52,7 +52,7 @@ _DEFAULT_AREA_PREFIX = "area:"
 _LINE_NUMBER_REF = re.compile(r"\.md`?\s*(?::\d+|\(?(?:L|line\s+|regel\s+)\d+)", re.IGNORECASE)
 _GH_FLAGS = {"--label": "label", "-l": "label", "--assignee": "assignee", "-a": "assignee",
              "--body": "body", "-b": "body", "--body-file": "body_file", "-F": "body_file",
-             "--title": "title", "-t": "title"}
+             "--title": "title", "-t": "title", "--repo": "repo", "-R": "repo"}
 
 _ISSUE_HELP = (
     "BLOCKED: bare issue creation.\n"
@@ -444,7 +444,7 @@ def _check_gh_issue_change(tokens):
     action, number = _gh_issue_action(tokens)
     if not action:
         return
-    _, _, _, body = _gh_issue_fields(tokens)
+    _, _, _, body, _ = _gh_issue_fields(tokens)
     if not body:
         return
     config = _config()
@@ -486,9 +486,20 @@ def _check_duplicate(title, body, labels, config):
            "separate.")
 
 
-def _check_new_issue(title, labels, has_assignee, body):
-    """Every check a new issue goes through, in the order a person fixes them."""
+def _is_other_repo(target, config):
+    """True when ``target`` (owner/name, as -R or the GitHub tool names it) is a repository other than this one."""
+    here = str(config.get("repo") or "")
+    return bool(target and here) and target.strip().lower() != here.lower()
+
+
+def _check_new_issue(title, labels, has_assignee, body, target=""):
+    """Every check a new issue goes through, in the order a person fixes them. An issue filed in another
+    repository answers only to the rules every repository shares (an assignee and a category): this project's
+    areas, body rules and issue tree are not that repository's."""
     config = _config()
+    if _is_other_repo(target, config):
+        _check_labels(labels, has_assignee, {})
+        return
     _check_labels(labels, has_assignee, config)
     _check_issue_body(body, labels, config)
     _check_size(body, labels, config)
@@ -505,8 +516,9 @@ def _is_gh_issue_create(tokens):
 
 
 def _gh_issue_fields(tokens):
-    """The title, labels, whether an assignee is given, and the body of a ``gh issue create`` command."""
-    title, labels, has_assignee, body = "", [], False, ""
+    """The title, labels, whether an assignee is given, the body and the target repository (``-R``, or "") of a
+    ``gh issue create`` command."""
+    title, labels, has_assignee, body, repo = "", [], False, "", ""
     index = 0
     while index < len(tokens):
         key, _, inline = tokens[index].partition("=")
@@ -523,12 +535,14 @@ def _gh_issue_fields(tokens):
             body = value
         elif field == "title":
             title = value
+        elif field == "repo":
+            repo = value
         elif field == "body_file":
             try:
                 body = pathlib.Path(value).read_text()
             except OSError:
                 pass  # fail-open: an unreadable body file must not wedge the call
-    return title, labels, has_assignee, body
+    return title, labels, has_assignee, body, repo
 
 
 def _check_gh_issue_create(command):
@@ -547,8 +561,9 @@ def _check_mcp_create_issue(tool_input):
     labels = tool_input.get("labels") or []
     assignees = tool_input.get("assignees") or tool_input.get("assignee") or []
     labels = [labels] if isinstance(labels, str) else labels
+    owner, name = str(tool_input.get("owner") or ""), str(tool_input.get("repo") or "")
     _check_new_issue(str(tool_input.get("title") or ""), [str(label) for label in labels], bool(assignees),
-                     str(tool_input.get("body") or ""))
+                     str(tool_input.get("body") or ""), f"{owner}/{name}" if owner and name else "")
 
 
 def _git_invocations(command):

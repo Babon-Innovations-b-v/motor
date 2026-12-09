@@ -197,6 +197,19 @@
             "type": "command",
             "command": "h=\"$PWD/.claude/hooks\"; [ -f \"$h/dispatch.py\" ] || h=\"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks\"; [ -f \"$h/dispatch.py\" ] || exit 0; python3 \"$h/dispatch.py\"",
             "timeout": 200
+          },
+          {
+            "type": "command",
+            "command": "h=\"$PWD/.claude/hooks\"; [ -f \"$h/poke.py\" ] || h=\"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks\"; [ -f \"$h/poke.py\" ] || exit 0; python3 \"$h/poke.py\"",
+            "async": true,
+            "asyncRewake": true,
+            "rewakeSummary": "poke: quiet for an hour",
+            "timeout": 3900
+          },
+          {
+            "type": "command",
+            "command": "h=\"$PWD/.claude/hooks\"; [ -f \"$h/agent_close.py\" ] || h=\"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks\"; [ -f \"$h/agent_close.py\" ] || exit 0; python3 \"$h/agent_close.py\"",
+            "timeout": 5
           }
         ]
       }
