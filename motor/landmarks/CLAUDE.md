@@ -40,7 +40,11 @@ Every point by its anatomical definition; never a licensed dataset's marker list
   125 mm to his AC joint, MoBL-ARMS's 138); the AC centre is Seth's own AC site on his scapula, 20 mm off its origin.
   The commercial links and trusts are level 1's since 2026-12-09 (run motor-commercial-20261206b on 6375b62, Seth's
   AC connects held by level 3; its best point after batch 1, batch 2 stopped on one frame's exact block: cost 1.500 ->
-  1.214); with it MARKER_GOAL 2.1169 -> 1.0821 and END_WEIGHT 2.1169 -> 1.0521, the body's own.
+  1.214); with it MARKER_GOAL 2.1169 -> 1.0821 and END_WEIGHT 2.1169 -> 1.0521, the body's own. Since 2026-12-10 they
+  are run motor-commercial-20261209's (on 596c41a, resumed from that best; the kneel and lunge clips left out, owner
+  2026-12-09: Kimodo's deep kneels and lunges ask poses past the model's ranges, where level 3 cannot settle; 533
+  cases, three batches on one L4: cost on its case set 1.293 -> 1.025); MARKER_GOAL 1.0821 -> 1.9442, END_WEIGHT
+  1.0521 -> 1.8920.
 - The marker starting points embed the template's soft tissue; the solver fits where each marker sits on its bone.
 - Rule centres against SOMA's joints on the template (study, 2026-10-29): knee 2.1 mm, ankle 15.9, elbow 11.0, wrist
   4.5, mtp 27.3, hip 21.4, glenohumeral 21.8; the rule's bias between the two models 2 to 8 mm but the hip's 31.6.

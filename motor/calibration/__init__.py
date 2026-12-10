@@ -199,21 +199,21 @@ LAID_GROUPS = ("Head",)
 # reach, so the wrist stays at SOMA's Hand joint (the rule centre stands 4.5 mm off it on the template). Static like the
 # table: never per person.
 # Every shift above was tuned on MyoFullBody as published (MoBL-ARMS's arms, gone at #29). Since #16 every end's
-# shift is the commercial body's own level 1's (run motor-commercial-20261206b on 6375b62, Seth's AC connects held by
-# level 3; its best point after batch 1, batch 2 stopped on one frame's exact block: cost 1.500 -> 1.214), the wrists
-# unshifted.
-END_SHIFTS = {"L5_S1": (0, -6.8e-05, -3.8e-05), "L3_L4": (0, -2.2e-05, -8e-06),
-              "T12_L1": (0, 0.003961, -0.007992), "C7_T1": (0, -0.002039, 0.006005),
-              "mid_cervical": (0, 1.1e-05, -4e-06), "C0_C1": (0, 1.4e-05, 0.001006),
-              "sternoclavicular_l": (-7e-06, -2.8e-05, 0.001908),
-              "sternoclavicular_r": (7e-06, -2.8e-05, 0.001908),
-              "glenohumeral_l": (2.8e-05, -1.7e-05, 2.8e-05),
-              "glenohumeral_r": (-2.8e-05, -1.7e-05, 2.8e-05), "elbow_l": (2.3e-05, -2.9e-05, 0.002037),
-              "elbow_r": (-2.3e-05, -2.9e-05, 0.002037), "wrist_l": (0, 0, 0), "wrist_r": (0, 0, 0),
-              "hip_l": (3.2e-05, 0.000101, -0.000145), "hip_r": (-3.2e-05, 0.000101, -0.000145),
-              "knee_l": (-0.001962, 0.004011, -0.00621), "knee_r": (0.001962, 0.004011, -0.00621),
-              "ankle_l": (3.5e-05, -0.005972, 0.001779), "ankle_r": (-3.5e-05, -0.005972, 0.001779),
-              "mtp_l": (-0.006262, 0.003969, -0.012581), "mtp_r": (0.006262, 0.003969, -0.012581)}
+# shift is the commercial body's own level 1's (run motor-commercial-20261209 on 596c41a, Seth's AC connects held by
+# level 3, the kneel and lunge clips left out: 533 cases; resumed from motor-commercial-20261206b's best, three batches:
+# cost on its case set 1.293 -> 1.025), the wrists unshifted.
+END_SHIFTS = {"L5_S1": (0, -8e-06, -2.6e-05), "L3_L4": (0, -4e-06, -1.2e-05),
+              "T12_L1": (0, 0.003987, -0.008037), "C7_T1": (0, -0.002013, 0.005958),
+              "mid_cervical": (0, 1.4e-05, -1.3e-05), "C0_C1": (0, 1.4e-05, 0.000992),
+              "sternoclavicular_l": (-9.8e-05, 0.000104, 0.001742),
+              "sternoclavicular_r": (9.8e-05, 0.000104, 0.001742),
+              "glenohumeral_l": (0.000152, 0.000165, 9.1e-05),
+              "glenohumeral_r": (-0.000152, 0.000165, 9.1e-05), "elbow_l": (0.000179, 0.000149, 0.002138),
+              "elbow_r": (-0.000179, 0.000149, 0.002138), "wrist_l": (0, 0, 0), "wrist_r": (0, 0, 0),
+              "hip_l": (7e-06, 4e-05, -2.7e-05), "hip_r": (-7e-06, 4e-05, -2.7e-05),
+              "knee_l": (-0.001986, 0.004003, -0.006103), "knee_r": (0.001986, 0.004003, -0.006103),
+              "ankle_l": (1.4e-05, -0.005991, 0.001876), "ankle_r": (-1.4e-05, -0.005991, 0.001876),
+              "mtp_l": (-0.006414, 0.003248, -0.012712), "mtp_r": (0.006414, 0.003248, -0.012712)}
 # The leg's three ends (knee, ankle, mtp) are their reads with the shins on their line (2026-11-06, #70, the left's
 # read mirrored; END_READS), not level 1's l1n values, which were tuned on the skin-read shin row: knee (4, 5, -24.5)
 # mm, ankle (-1, -6, 1.5), mtp (-21, 4.8, -18). With them the calcaneus sat 11 to 15 mm off its place on the talus
