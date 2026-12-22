@@ -1,5 +1,5 @@
 """The commercial body (#13): MyoFullBody's spec with its MoBL-ARMS arms and hands (licensed for non-commercial use
-only) replaced by Seth 2019's converted shoulder and arm (vendor/seth2019/mujoco, CC BY 4.0, with Holzbaur 2005's elbow
+only; the vendored files come without them since 2026-12-22, a job's own model folder may still have them) replaced by Seth 2019's converted shoulder and arm (vendor/seth2019/mujoco, CC BY 4.0, with Holzbaur 2005's elbow
 muscles, BSD 3-clause) on each side.
 
 `commercial(spec)` edits a spec of MyoFullBody in place:
@@ -51,7 +51,8 @@ def without_arms(spec):
     spec deletes with a body every tendon, muscle, equality constraint and contact that names it (the test holds it)."""
     meshes = arm_meshes(spec)
     for root in ARM_ROOTS:
-        spec.delete(spec.body(root))
+        if spec.body(root) is not None:  # the vendored files come without them
+            spec.delete(spec.body(root))
     for element in [mesh for mesh in spec.meshes if mesh.name in meshes] + list(spec.keys):
         spec.delete(element)
     return spec
@@ -60,7 +61,7 @@ def without_arms(spec):
 def arm_meshes(spec):
     """The names of the meshes no geom outside MyoFullBody's arms draws (an asset stays in the model unused
     otherwise)."""
-    arm = {body.name for root in ARM_ROOTS for body in subtree(spec.body(root))}
+    arm = {body.name for root in ARM_ROOTS if spec.body(root) is not None for body in subtree(spec.body(root))}
     used_elsewhere = {geom.meshname for body in subtree(spec.worldbody) if body.name not in arm for geom in body.geoms
                       if geom.type == mujoco.mjtGeom.mjGEOM_MESH}
     return {mesh.name for mesh in spec.meshes} - used_elsewhere
@@ -75,7 +76,8 @@ def bare_holder(spec):
     holder.inertia = [0.0, 0.0, 0.0]
     holder.ipos = [0.0, 0.0, 0.0]
     holder.explicitinertial = True
-    spec.delete(spec.body(HANGER))
+    if spec.body(HANGER) is not None:
+        spec.delete(spec.body(HANGER))
     return spec
 
 

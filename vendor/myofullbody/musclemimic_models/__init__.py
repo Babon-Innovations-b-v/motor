@@ -7,8 +7,8 @@ __version__ = version("musclemimic-models")
 
 MODELS_DIR = Path(__file__).resolve().parent / "model"
 
+# Changed for MOTOR, 2026-12-22: "bimanual" (the arms alone) removed.
 REGISTRY = {
-    "bimanual": "arm/myoarm_bimanual.xml",
     "myofullbody": "body/myofullbody.xml",
 }
 

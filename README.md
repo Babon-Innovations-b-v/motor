@@ -23,7 +23,7 @@ Newton and MuJoCo Warp.
 MOTOR takes one physical-AI body, in SOMA's form (a skin mesh with its skin weights, the rig's segment frames every
 frame, the person's mass and height, the ground it may touch), and:
 
-1. **sizes** MyoFullBody (its bones, joints and 416 muscles) to the body: each bone group the length and mass of
+1. **sizes** MyoFullBody (its bones, joints and 444 muscles) to the body: each bone group the length and mass of
    the SOMA segment it covers (`motor/sizing`, `motor/myo`);
 2. **fits** it inside the skin: the segment rotations as the main target, about 100 anatomical landmarks defined from
    the ISB conventions placing the joint centres, the bones kept inside the skin; per-person constants solved once
@@ -90,6 +90,21 @@ MOTOR is being validated on OpenCap's public LabValidation dataset (single-camer
 force plates and EMG). That pipeline still lives in [SCORE](https://github.com/Babon-Innovations-b-v/score)
 (`tools/labval`), next to the video estimator and cloud runners it uses.
 
+Results on today's body (commit `018e37d`, scored 10 December 2026: 717 trials, 9 people, one phone camera a run),
+beside the paper's, which are from 7 and 9 November 2026 on the former body:
+
+| Mean absolute error | Today's body | Paper, former body | OpenCap, as published |
+|---|---|---|---|
+| Joint angles, 45 degree camera, no drop jumps | 6.1° | 5.6° | 4.8° (one camera) |
+| Vertical ground reaction force, both 45 degree cameras, % of body weight | 15.3 | 13.3 | 11.4 (two cameras) |
+| Joint moments, both 45 degree cameras, % of body weight × height | 2.27 | 2.17 | 1.22 (two cameras) |
+| Muscle activity against EMG, mean r | 0.27 | 0.23 | |
+| Solve time per recording, median, one L4 GPU | 94 s | 66 s | |
+
+The video input was made again between the two runs, so the difference is not the body's alone. The demo clips above and
+the paper's test with laboratory inputs are on the former body too. The tables:
+[`paper/motor/evidence/commercial-labval-2026-12-10.txt`](paper/motor/evidence/commercial-labval-2026-12-10.txt).
+
 ## Citation
 
 The demo clips at the top (MP4 and GIF) are in [`paper/motor/demos`](paper/motor/demos).
@@ -100,13 +115,13 @@ The paper is a working draft, not yet published (its source is [`paper/motor`](p
 
 ## Licence
 
-The code is MIT ([LICENSE](LICENSE)). **The MIT licence covers this repository's code only.** The vendored
-MyoFullBody model files in `vendor/myofullbody` keep their own licences, kept verbatim in
-`vendor/myofullbody/licenses/`: MuscleMimic Models and MyoSuite/myo_sim under Apache-2.0, and the arm and hand,
-derived from the MoBL-ARMS upper limb model, under a BSD 3-clause licence **for non-commercial use only** (commercial
-use needs a licence from its copyright holders). See [NOTICE](NOTICE) for every third-party part and its licence.
+The code is MIT ([LICENSE](LICENSE)). The body model has its own open licences, and **each allows commercial use, with
+credit**: MuscleMimic Models, MyoSuite and myo_sim (Apache-2.0) for the trunk, head and legs; Seth et al. 2019
+(CC BY 4.0) for the shoulder and arm; Holzbaur et al. 2005 (BSD 3-clause) for the elbow muscles; Lee et al. 2015 (MIT)
+for the hand. [NOTICE](NOTICE) lists every third-party part, its licence and what to credit.
 
-**So MyoFullBody, and a MOTOR run with it, is for research and other non-commercial use.** A commercial user needs
-the MoBL-ARMS holders' licence, or a body model without MoBL-ARMS's arm and hand.
+Until 7 December 2026 MOTOR solved on MyoFullBody's own arms and hands, derived from MoBL-ARMS and licensed for
+non-commercial use only. No run uses them any more, and their files left this repository on 22 December 2026; earlier
+commits still hold them, under that licence.
 
 MOTOR's code was written in SCORE (`score/stages/sim_body/inside`, commit `ae0f57ed6`) and moved here.

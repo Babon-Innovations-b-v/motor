@@ -21,8 +21,8 @@ skeletons and solvers. MOTOR is a standardised solver between them (the paper's 
   and joint centres.
 - **One model**: MyoFullBody, as the commercial body (#29, the owner's decision of 2026-12-07): its MoBL-ARMS arms
   and hands (non-commercial licence) replaced by Seth 2019's shoulder and arm, Holzbaur 2005's elbow muscles and Lee
-  2015's hand (`motor.commercial`). No solve uses MoBL-ARMS; the vendored source keeps its files only as the input
-  `commercial` strips. From #16 to #29 a job could choose the research body (MyoFullBody as published); a job naming
+  2015's hand (`motor.commercial`). Nothing of MoBL-ARMS is used or, since 2026-12-22, vendored; `commercial` still
+  strips it from a model folder a job brings. From #16 to #29 a job could choose the research body (MyoFullBody as published); a job naming
   it is now refused.
 - **One output**: biomechanics' conventions (ISB angles, joint moments, ground reaction forces, muscle forces), readable
   by OpenSim users.

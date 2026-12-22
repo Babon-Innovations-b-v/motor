@@ -9,31 +9,27 @@ Vendored in this repository
 ================================================================================
 
 vendor/myofullbody/musclemimic_models/
-  MyoFullBody as published by MuscleMimic Models 1.0.6 (github.com/amathislab/musclemimic_models), copied unchanged
-  from its wheel on PyPI:
+  MyoFullBody's trunk, head and legs, from MuscleMimic Models 1.0.6 (github.com/amathislab/musclemimic_models), its
+  wheel on PyPI:
     https://files.pythonhosted.org/packages/c2/bf/deaa309a8af26e759c6ff49340707279b1c814eb4fd2916fb0636bce3d7e/musclemimic_models-1.0.6-py3-none-any.whl
     sha256 88b096fe072bd5d2cfcc88ec43ffef27a73bc5a54e6699d3bda0e92a76a03bea
+  CHANGED (2026-12-22): its arms and hands, derived from the MoBL-ARMS upper limb model, are removed, with their
+  muscles, meshes, contacts and sensors, what they left on the thorax, the model that held the arms alone
+  (arm/myoarm_bimanual.xml) and MoBL-ARMS's licence text. Each changed file says so. Everything else is as published.
   Its licence and notice files are kept verbatim in vendor/myofullbody/licenses/:
     LICENSE     Apache License 2.0 (MuscleMimic Models)
     NOTICE      MuscleMimic Models' own notice: MyoSuite and myo_sim (MyoHub, Apache-2.0), MuJoCo (Apache-2.0), and the
-                OpenSim models the MyoSuite models were converted from
-    MoBL-ARMS.txt  the MoBL-ARMS upper limb model's licence
+                OpenSim models the MyoSuite models were converted from (it still names MoBL-ARMS and the finger
+                model: they are the published package's arms and hands, not in this repository)
 
-  The models MyoFullBody is derived from, and their licences (from MuscleMimic Models' NOTICE):
+  The models these parts are derived from, and their licences (from MuscleMimic Models' NOTICE):
     - MyoSuite, myo_sim (MyoHub): Apache License 2.0; every mesh (STL) comes from myo_sim.
     - Rajagopal full-body gait model (simtk.org/projects/full_body): MIT. Rajagopal et al. 2016,
       doi:10.1109/TBME.2016.2586891.
     - Constrained lumbar spine model (simtk.org/projects/lumbarspine): MIT. Bruno et al. 2015.
-    - Second-hand finger model (simtk.org/projects/hand_muscle): MIT. McFarland et al. 2019.
-    - MoBL-ARMS upper limb model (simtk.org/projects/upexdyn), the arm and hand: BSD 3-clause licence, released
-      SOLELY FOR NON-COMMERCIAL PURPOSES (research, academic, evaluation and personal uses); commercial use requires
-      a commercial licence from its copyright holders (North Carolina State University, Northwestern University,
-      Rehabilitation Institute of Chicago, Valparaiso University, Wake Forest University, Stanford University and
-      VA HCS). Its use must be acknowledged by citing Saul et al. 2015, doi:10.1080/10255842.2014.916698, and
-      McFarland et al. 2019, doi:10.1115/1.4043035. Full text: vendor/myofullbody/licenses/MoBL-ARMS.txt.
 
-  So: MyoFullBody's arm and hand, and with them MyoFullBody as a whole, may be used here for non-commercial purposes
-  only. MOTOR's MIT licence does not change that.
+  All of these allow commercial use. Commits before 2026-12-22 hold the removed arms and hands, which are licensed for
+  non-commercial use only (simtk.org/projects/upexdyn).
 
 vendor/seth2019/
   The thoracoscapular shoulder model of Seth A, Dong M, Matias R, Delp SL, "Muscle contributions to upper-extremity

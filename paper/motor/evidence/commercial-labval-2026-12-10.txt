@@ -1,0 +1,48 @@
+MOTOR on the commercial body, scored on LabValidation, 2026-12-10 (#25), averaged OpenCap's way.
+What: MOTOR 018e37d (level 1 run motor-commercial-20261209), one camera a run, the floor seen by MoGe-2, 717 of 719
+trials scored (2 stopped with a solver error, #16), 9 subjects; scored by SCORE's tools/labval. Below, its per-group
+tables merged per activity and camera set as in comparison-2026-11-09.txt: each activity's trials pooled (walking =
+natural + trunk sway), then the activities averaged with equal weight.
+Not a clean comparison of the two bodies: the GEM-X input was made again (2026-12-04) and MOTOR's fit changed between.
+Not rerun on this body: the moments with laboratory inputs (moments-labval-2026-11-09.txt, section 1).
+
+## MAE; GRF both feet summed, whole trial (%BW); angles the matched 15 (deg); moments OpenCap's 15 (%BW*ht)
+## Cam1
+activity                   trials    vert      ap      ml  angles15  moments15
+walking                        54   13.86   10.09    2.97      4.79       1.56
+squats                         17    6.02    3.92    3.11      6.63       2.31
+sit-to-stand                   18   18.44    5.02    3.27      6.90       1.99
+drop jump                      54   27.41    5.27    2.46      6.77       3.39
+mean, 4 activities                  16.43    6.08    2.95      6.27       2.32
+mean, no drop jumps                 12.77    6.35    3.12      6.11       1.96
+trial-pooled, 4 activities     143   18.62    6.90    2.83      6.02       2.40
+
+## Cam1+Cam3
+activity                   trials    vert      ap      ml  angles15  moments15
+walking                       108   13.95   10.84    3.26      4.75       1.61
+squats                         34    6.12    4.06    3.16      6.40       2.20
+sit-to-stand                   36   16.89    4.86    3.05      6.66       1.95
+drop jump                     108   24.35    5.16    2.45      6.46       3.30
+mean, 4 activities                  15.32    6.23    2.98      6.07       2.27
+mean, no drop jumps                 12.32    6.58    3.15      5.94       1.92
+trial-pooled, 4 activities     286   17.31    7.13    2.91      5.83       2.36
+
+## all five
+activity                   trials    vert      ap      ml  angles15  moments15
+walking                       270   13.41   10.95    3.21      4.78       1.59
+squats                         88    5.79    3.70    2.82      6.05       2.25
+sit-to-stand                   90   16.10    4.68    2.64      6.14       1.93
+drop jump                     269   21.68    5.17    2.30      6.31       3.23
+mean, 4 activities                  14.24    6.12    2.74      5.82       2.25
+mean, no drop jumps                 11.76    6.44    2.89      5.66       1.92
+trial-pooled, 4 activities     717   15.91    7.10    2.75      5.68       2.33
+
+## SCORE's own summary, every camera and trial pooled
+trials: 717 scored, 9 subjects
+angles: matched MAE 5.68 [5.28, 6.15] deg
+GRF vertical: both feet MAE 15.91 [14.98, 16.89] %BW, r 0.725
+GRF anterior-posterior: both feet MAE 7.10 [6.82, 7.38] %BW, r 0.316
+GRF medial-lateral: both feet MAE 2.75 [2.59, 2.92] %BW, r 0.267
+moments: OpenCap's 15 MAE 2.33 [2.20, 2.50] %BW*ht
+EMG: r 0.273 mean over 16 channels
+solve time: NVIDIA L4 median 94.3 s a trial (1.285 s/frame, 669 runs); NVIDIA H100 PCIe median 68.7 s a trial (0.879 s/frame, 48 runs)
